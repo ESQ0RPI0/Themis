@@ -7,6 +7,7 @@ Rldc is a .NET 10 typed-decision library modeled after the Laya/RLCD API.
 - `Rldc.Common` contains JSON-serializable records, question and answer contracts, enums, and deterministic utilities.
 - `Rldc.Core` contains decision providers, agents, routing, model lifecycle management, language detection, email helpers, and workflow services.
 - `Rldc` is the composition root with options and dependency-injection registration.
+- `Rldc.TorchSharp` loads validated local TorchScript bundles and runs typed decisions with TorchSharp.
 - `Rldc.Tests` contains focused MSTest coverage.
 
 ## Typed decisions
@@ -41,7 +42,7 @@ var request = new DecisionRequest(
 var result = await router.PredictAsync(request);
 ```
 
-`DeterministicDecisionInferenceProvider` is an offline provider for tests and integration wiring. A production model backend should implement `IDecisionInferenceProvider`; model loading and ML framework dependencies remain behind that boundary.
+`DeterministicDecisionInferenceProvider` is an offline provider for tests only. Production registration uses `Rldc.TorchSharp` and fails fast when a model bundle is not configured.
 
 `DecisionRequest.State` and `QuestionDefinition.Criteria` use `System.Text.Json.JsonElement`.
 Create them with `JsonSerializer.SerializeToElement` for explicit JSON-compatible values.
@@ -67,7 +68,75 @@ services.AddRldc(options =>
     options.DefaultModel = "english";
     options.AutoTaskDetection = true;
     options.ModelCacheCapacity = 2;
+    options.ModelBundlePath = @"C:\models\laya-local";
 });
 ```
 
-The package uses `System.Text.Json` and exposes backend-neutral contracts so a native ONNX Runtime, TorchSharp, or external-service provider can be added without changing the public decision model.
+For deterministic tests or development without model files, opt in explicitly:
+
+```csharp
+services.AddRldc(options => options.UseDeterministicProvider = true);
+```
+
+## Local TorchSharp bundles
+
+`Rldc.TorchSharp` uses TorchSharp 0.107.0 and Microsoft.ML.Tokenizers 2.0.0. The official
+Laya artifacts use a custom architecture/tokenizer, so they must be converted into this
+TorchScript bundle contract before use. Raw SafeTensors files are rejected rather than
+treated as compatible.
+
+Create a bundle directory containing `manifest.json`, the declared weights file, and the
+declared tokenizer file. The manifest schema is version `1`:
+
+```json
+{
+  "schemaVersion": 1,
+  "modelId": "laya-local",
+  "architecture": "custom-laya",
+  "weightsFile": "model.pt",
+  "tokenizerFile": "tokenizer.json",
+  "tokenizerFormat": "huggingface-tokenizer-json",
+  "scriptedModelFile": "model-scripted.pt",
+  "scriptedModelContract": {
+    "tokenIdsInput": "input_ids",
+    "attentionMaskInput": "attention_mask",
+    "sequenceLength": 128,
+    "choiceLogitsOutput": "choice_logits",
+    "scoreLogitsOutput": "score_logits",
+    "noulLogitsOutput": "noul_logits"
+  },
+  "inputShape": [1, 128],
+  "outputShapes": {
+    "choice": [1, 4],
+    "score": [1, 3],
+    "noul": [1, 1]
+  },
+  "files": [
+    { "path": "model.pt", "sha256": "...", "byteLength": 1234 },
+    { "path": "tokenizer.json", "sha256": "...", "byteLength": 5678 }
+  ]
+}
+```
+
+```csharp
+using Rldc.TorchSharp;
+
+using var provider = new TorchSharpDecisionInferenceProvider(@"C:\models\laya-local");
+```
+
+Missing files, path traversal, invalid dimensions, checksum/length mismatches, malformed
+tokenizer JSON, unsupported tokenizer model types, unsupported manifest versions, and
+incompatible typed heads throw `InvalidDataException`. The provider uses
+`Microsoft.ML.Tokenizers` 2.0.0 for the supported BPE `tokenizer.json` model shape and
+TorchSharp 0.107.0 to load `scriptedModelFile`.
+
+The converted TorchScript contract passes two `Int64` tensors to the module:
+`[batch, sequenceLength]` token IDs and attention masks. The module must return a tuple
+or tensor array in the declared choice/score/noul output order. Choice and score outputs
+are softmaxed; noul output is sigmoid-mapped. Criteria labels must match the corresponding
+logit width.
+
+The original Laya checkpoints remain explicitly unsupported: their custom Python
+architecture, tokenizer behavior, and heads are not inferred or fabricated here. Convert
+them into the documented TorchScript bundle first; otherwise construction or inference
+fails with a clear `InvalidDataException`/runtime compatibility error.

@@ -18,6 +18,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
+    <ProjectReference Include="..\Rldc\Rldc.csproj" />
+    <ProjectReference Include="..\Rldc.TorchSharp\Rldc.TorchSharp.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>

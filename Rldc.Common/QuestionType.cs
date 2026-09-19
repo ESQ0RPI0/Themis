@@ -1,4 +1,11 @@
 using System.Text.Json.Serialization;
 namespace Rldc.Common;
+
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum QuestionType { Choice, Score, Noul }
+/// <summary>Identifies the supported decision answer shapes.</summary>
+public enum QuestionType
+{
+    Choice,
+    Score,
+    Noul
+}

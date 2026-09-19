@@ -1,2 +1,13 @@
 namespace Rldc.Core;
-public sealed record DecisionRouterOptions(string DefaultModel = "english", bool AutoTaskDetection = false, int MaxLoaded = 1, string? DefaultLanguage = null);
+
+/// <summary>Configures model selection and the decision-agent cache.</summary>
+/// <param name="DefaultModel">Default model identifier used when no route is selected.</param>
+/// <param name="AutoTaskDetection">Whether known question sets select the typed-decisions model.</param>
+/// <param name="MaxLoaded">Maximum number of decision agents retained in memory.</param>
+/// <param name="DefaultLanguage">Optional language used by the default route.</param>
+public sealed record DecisionRouterOptions(
+    string DefaultModel = "english",
+    bool AutoTaskDetection = false,
+    int MaxLoaded = 1,
+    string? DefaultLanguage = null
+);
