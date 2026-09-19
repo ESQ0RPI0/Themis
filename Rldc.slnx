@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Rldc.Common/Rldc.Common.csproj" />
+  <Project Path="Rldc.Core/Rldc.Core.csproj" />
+  <Project Path="Rldc.Tests/Rldc.Tests.csproj" />
+  <Project Path="Rldc/Rldc.csproj" />
+</Solution>

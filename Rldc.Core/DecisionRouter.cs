@@ -1,0 +1,62 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Rldc.Common;
+
+namespace Rldc.Core;
+
+public sealed class DecisionRouter
+{
+    private readonly IDecisionInferenceProvider _provider;
+    private readonly DecisionRouterOptions _options;
+    private readonly ConcurrentDictionary<string, DecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _usage = [];
+    private readonly Lock _cacheLock = new();
+    private int _maxLoaded;
+
+    public DecisionRouter(IDecisionInferenceProvider provider, DecisionRouterOptions? options = null)
+    {
+        _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+        _options = options ?? new();
+        if (_options.MaxLoaded <= 0) throw new ArgumentOutOfRangeException(nameof(options));
+        _maxLoaded = _options.MaxLoaded;
+    }
+
+    public IReadOnlyList<string> Loaded { get { lock (_cacheLock) return _usage.ToArray(); } }
+    public DecisionAgent Load(string model) 
+    {
+        var canonical = CanonicalModel(model);
+        var agent = _agents.GetOrAdd(canonical, value => new DecisionAgent(value, _provider));
+        Touch(canonical);
+        Evict();
+        return agent; 
+    }
+    public IReadOnlyList<DecisionAgent> Preload(IEnumerable<string>? models = null) { var selected = models?.ToArray() ?? ["english", "multilingual", "typed-decisions"]; _maxLoaded = Math.Max(_maxLoaded, selected.Length); return selected.Select(Load).ToArray(); }
+    public void Attach(string model, DecisionAgent agent) { ArgumentNullException.ThrowIfNull(agent); var canonical = CanonicalModel(model); _agents[canonical] = agent; _maxLoaded = Math.Max(_maxLoaded, _agents.Count); Touch(canonical); Evict(); }
+    public void Unload(string? model = null) { if (model is null) { _agents.Clear(); lock (_cacheLock) _usage.Clear(); return; } var canonical = CanonicalModel(model); _agents.TryRemove(canonical, out _); lock (_cacheLock) _usage.Remove(canonical); }
+    public async Task<DecisionResponse> PredictAsync(DecisionRequest request, CancellationToken cancellationToken = default) 
+    { 
+        ArgumentNullException.ThrowIfNull(request);
+        var route = Route(request); 
+        var response = await Load(route.Model).PredictAsync(request, cancellationToken).ConfigureAwait(false); 
+        return response with { Routing = route }; 
+    }
+    public RoutingMetadata Route(DecisionRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!string.IsNullOrWhiteSpace(request.Model)) return new(CanonicalModel(request.Model), "explicit model", request.Language);
+        if (string.Equals(request.Task, "typed_decisions", StringComparison.OrdinalIgnoreCase) || string.Equals(request.Task, "typed-decisions", StringComparison.OrdinalIgnoreCase)) return new("typed-decisions", "explicit task", request.Language);
+        var workflow = MatchTypedWorkflow(request);
+        if (_options.AutoTaskDetection && workflow is not null) return new("typed-decisions", $"exact typed-workflow detection: {workflow}", request.Language, Workflow: workflow);
+        if (!string.IsNullOrWhiteSpace(request.Language)) return RouteLanguage(request.Language, "explicit language");
+        var stateText = request.State.ValueKind == JsonValueKind.String ? request.State.GetString() ?? string.Empty : request.State.ToString();
+        if (string.IsNullOrWhiteSpace(stateText)) return new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
+        var detected = LanguageDetector.Detect(stateText);
+        return detected.Script is not "unknown" ? RouteLanguage(detected.Language, "detected language/script", detected) : new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
+    }
+    private RoutingMetadata RouteLanguage(string language, string reason, LanguageInfo? detected = null) => new(language.Equals("en", StringComparison.OrdinalIgnoreCase) ? "english" : "multilingual", reason, language, detected?.Script);
+    private void Evict() { while (_agents.Count > _maxLoaded) { string? old; lock (_cacheLock) { old = _usage.FirstOrDefault(); if (old is not null) _usage.Remove(old); } if (old is null) break; _agents.TryRemove(old, out _); } }
+    private void Touch(string model) { lock (_cacheLock) { _usage.Remove(model); _usage.Add(model); } }
+    private static string? MatchTypedWorkflow(DecisionRequest request) { var ids = request.Questions.Keys.ToHashSet(StringComparer.Ordinal); foreach (var workflow in TypedWorkflows) if (ids.SetEquals(workflow.Value)) return workflow.Key; return null; }
+    private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> TypedWorkflows = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal) { ["agent_trace_observability"] = new HashSet<string>(["action", "needs_review", "outcome", "risk", "urgency"]), ["customer_service"] = new HashSet<string>(["action", "category", "churn_risk", "needs_human", "urgency"]), ["invoice_processing"] = new HashSet<string>(["discrepancy_severity", "disposition", "duplicate", "matches_order", "urgency"]), ["security_incidents"] = new HashSet<string>(["credential_compromise", "disposition", "severity", "true_positive", "urgency"]) };
+    private static string CanonicalModel(string model) => model.Trim().ToLowerInvariant() switch { "en" or "laya" or "base" or "default" => "english", "multi" or "ml" or "multilingual" or "laya-multilingual" => "multilingual", "typed" or "typed_decisions" or "typed-decisions" or "decisions" or "laya-typed-decisions" => "typed-decisions", var value => value };
+}
