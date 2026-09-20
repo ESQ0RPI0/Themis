@@ -1,10 +1,10 @@
 using System.Text.Json;
-using Rldc.TorchSharp;
+using Rldc.Inference;
 
 namespace Rldc.Tests;
 
 [TestClass]
-public sealed class TorchSharpArtifactBundleLoaderTests
+public sealed class InferenceArtifactBundleLoaderTests
 {
     private string _root = string.Empty;
 
@@ -27,10 +27,10 @@ public sealed class TorchSharpArtifactBundleLoaderTests
     {
         WriteBundle();
 
-        var bundle = new TorchSharpArtifactBundleLoader().Load(_root);
+        var bundle = new InferenceArtifactBundleLoader().Load(_root);
 
         Assert.AreEqual("fixture", bundle.Manifest.ModelId);
-        Assert.AreEqual(Path.Combine(_root, "model.pt"), bundle.GetArtifactPath("model.pt"));
+        Assert.AreEqual(Path.Combine(_root, "model.onnx"), bundle.GetArtifactPath("model.onnx"));
         bundle.Dispose();
     }
 
@@ -45,7 +45,7 @@ public sealed class TorchSharpArtifactBundleLoaderTests
             Path.Combine(_root, "manifest.json"),
             JsonSerializer.Serialize(manifest));
 
-        Assert.ThrowsExactly<InvalidDataException>(() => new TorchSharpArtifactBundleLoader().Load(_root));
+        Assert.ThrowsExactly<InvalidDataException>(() => new InferenceArtifactBundleLoader().Load(_root));
     }
 
     [TestMethod]
@@ -54,7 +54,7 @@ public sealed class TorchSharpArtifactBundleLoaderTests
         var missingPath = Path.Combine(_root, "missing");
 
         Assert.ThrowsExactly<DirectoryNotFoundException>(
-            () => new TorchSharpArtifactBundleLoader().Load(missingPath));
+            () => new InferenceArtifactBundleLoader().Load(missingPath));
     }
 
     [TestMethod]
@@ -68,21 +68,12 @@ public sealed class TorchSharpArtifactBundleLoaderTests
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
 
         Assert.ThrowsExactly<InvalidDataException>(
-            () => new TorchSharpArtifactBundleLoader().Load(_root));
-    }
-
-    [TestMethod]
-    public void Provider_WhenScriptedModelIsInvalid_ThrowsInvalidDataException()
-    {
-        WriteBundle();
-
-        Assert.ThrowsExactly<InvalidDataException>(
-            () => new TorchSharpDecisionInferenceProvider(_root));
+            () => new InferenceArtifactBundleLoader().Load(_root));
     }
 
     private void WriteBundle()
     {
-        File.WriteAllText(Path.Combine(_root, "model.pt"), "not-a-script-module");
+        File.WriteAllText(Path.Combine(_root, "model.onnx"), "not-an-onnx-model");
         File.WriteAllText(Path.Combine(_root, "weights.bin"), "fixture");
         File.WriteAllText(
             Path.Combine(_root, "tokenizer.json"),
@@ -100,12 +91,13 @@ public sealed class TorchSharpArtifactBundleLoaderTests
         {
             schemaVersion = 1,
             modelId = "fixture",
-            architecture = "torchscript-decision-fixture",
+            architecture = "onnx-decision-fixture",
+            runtime = "onnx",
             weightsFile = "weights.bin",
             tokenizerFile = "tokenizer.json",
             tokenizerFormat = "huggingface-tokenizer-json",
-            scriptedModelFile = "model.pt",
-            scriptedModelContract = new
+            onnxModelFile = "model.onnx",
+            typedHeadsModelContract = new
             {
                 tokenIdsInput = "input_ids",
                 attentionMaskInput = "attention_mask",
@@ -126,7 +118,7 @@ public sealed class TorchSharpArtifactBundleLoaderTests
             {
                 new { path = "weights.bin" },
                 new { path = "tokenizer.json" },
-                new { path = "model.pt" }
+                new { path = "model.onnx" }
             }
         };
 

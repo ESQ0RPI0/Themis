@@ -1,76 +1,71 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
-/// <summary>Loads and validates a local TorchSharp-compatible artifact bundle.</summary>
-public sealed class TorchSharpArtifactBundleLoader
+/// <summary>Loads and validates a local ONNX artifact bundle.</summary>
+public sealed class InferenceArtifactBundleLoader
 {
     private const int SupportedSchemaVersion = 1;
 
     /// <summary>Loads a bundle from a directory containing <c>manifest.json</c>.</summary>
     /// <param name="rootPath">Path to the model bundle directory.</param>
     /// <returns>A validated artifact bundle.</returns>
-    public TorchSharpArtifactBundle Load(string rootPath)
+    public InferenceArtifactBundle Load(string rootPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
         var fullRoot = Path.GetFullPath(rootPath);
         if (!Directory.Exists(fullRoot))
-            throw new DirectoryNotFoundException($"TorchSharp model bundle directory '{fullRoot}' was not found.");
+            throw new DirectoryNotFoundException($"ONNX model bundle directory '{fullRoot}' was not found.");
 
         var manifestPath = Path.Combine(fullRoot, "manifest.json");
         if (!File.Exists(manifestPath))
-            throw new InvalidDataException($"TorchSharp model bundle is missing '{manifestPath}'.");
+            throw new InvalidDataException($"ONNX model bundle is missing '{manifestPath}'.");
 
-        TorchSharpArtifactManifest? manifest;
+        InferenceArtifactManifest? manifest;
         try
         {
-            manifest = JsonSerializer.Deserialize<TorchSharpArtifactManifest>(
+            manifest = JsonSerializer.Deserialize<InferenceArtifactManifest>(
                 File.ReadAllText(manifestPath),
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException($"TorchSharp model manifest '{manifestPath}' is invalid JSON.", exception);
+            throw new InvalidDataException($"ONNX model manifest '{manifestPath}' is invalid JSON.", exception);
         }
 
         if (manifest is null)
-            throw new InvalidDataException($"TorchSharp model manifest '{manifestPath}' is empty.");
+            throw new InvalidDataException($"ONNX model manifest '{manifestPath}' is empty.");
 
         ValidateManifest(manifest);
         ValidateFile(fullRoot, manifest.WeightsFile, "weights");
         ValidateFile(fullRoot, manifest.TokenizerFile, "tokenizer");
-        if (manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
-            ValidateFile(fullRoot, manifest.OnnxModelFile!, "ONNX model");
-        else
-            ValidateFile(fullRoot, manifest.ScriptedModelFile, "scripted model");
+        ValidateFile(fullRoot, manifest.OnnxModelFile, "ONNX model");
         ValidateTokenizer(fullRoot, manifest);
         foreach (var artifact in manifest.Files)
             ValidateFile(fullRoot, artifact.Path, "declared artifact", artifact);
 
-        return new TorchSharpArtifactBundle(fullRoot, manifest);
+        return new InferenceArtifactBundle(fullRoot, manifest);
     }
 
-    private static void ValidateManifest(TorchSharpArtifactManifest manifest)
+    private static void ValidateManifest(InferenceArtifactManifest manifest)
     {
         if (manifest.SchemaVersion != SupportedSchemaVersion)
-            throw new InvalidDataException($"Unsupported TorchSharp manifest schema version {manifest.SchemaVersion}; expected {SupportedSchemaVersion}.");
+            throw new InvalidDataException($"Unsupported ONNX manifest schema version {manifest.SchemaVersion}; expected {SupportedSchemaVersion}.");
         if (string.IsNullOrWhiteSpace(manifest.ModelId))
-            throw new InvalidDataException("TorchSharp manifest modelId is required.");
+            throw new InvalidDataException("ONNX manifest modelId is required.");
         if (string.IsNullOrWhiteSpace(manifest.Architecture))
-            throw new InvalidDataException("TorchSharp manifest architecture is required.");
+            throw new InvalidDataException("ONNX manifest architecture is required.");
         if (!string.Equals(manifest.TokenizerFormat, "huggingface-tokenizer-json", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Unsupported tokenizer format '{manifest.TokenizerFormat}'.");
         if (string.IsNullOrWhiteSpace(manifest.WeightsFile))
-            throw new InvalidDataException("TorchSharp manifest weightsFile is required.");
+            throw new InvalidDataException("ONNX manifest weightsFile is required.");
         if (string.IsNullOrWhiteSpace(manifest.TokenizerFile))
-            throw new InvalidDataException("TorchSharp manifest tokenizerFile is required.");
+            throw new InvalidDataException("ONNX manifest tokenizerFile is required.");
         var runtime = manifest.Runtime.Trim().ToLowerInvariant();
-        if (runtime is not ("torchscript" or "onnx"))
-            throw new InvalidDataException($"Unsupported model runtime '{manifest.Runtime}'.");
-        if (runtime == "torchscript" && string.IsNullOrWhiteSpace(manifest.ScriptedModelFile))
-            throw new InvalidDataException("TorchScript manifests require scriptedModelFile.");
-        if (runtime == "onnx" && string.IsNullOrWhiteSpace(manifest.OnnxModelFile))
+        if (runtime != "onnx")
+            throw new InvalidDataException($"Unsupported model runtime '{manifest.Runtime}'. Only ONNX models are supported.");
+        if (string.IsNullOrWhiteSpace(manifest.OnnxModelFile))
             throw new InvalidDataException("ONNX manifests require onnxModelFile.");
         if (manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
         {
@@ -92,16 +87,16 @@ public sealed class TorchSharpArtifactBundleLoader
         }
         else if (manifest.ContractType.Equals("typed-heads", StringComparison.OrdinalIgnoreCase))
         {
-            var contract = manifest.ScriptedModelContract
-                ?? throw new InvalidDataException("Typed-head manifests require scriptedModelContract.");
+            var contract = manifest.TypedHeadsModelContract
+                ?? throw new InvalidDataException("Typed-head manifests require typedHeadsModelContract.");
             if (contract.SequenceLength <= 0)
-                throw new InvalidDataException("TorchSharp scripted model sequenceLength must be positive.");
+                throw new InvalidDataException("Typed-head ONNX model sequenceLength must be positive.");
             if (string.IsNullOrWhiteSpace(contract.TokenIdsInput) ||
                 string.IsNullOrWhiteSpace(contract.AttentionMaskInput) ||
                 string.IsNullOrWhiteSpace(contract.ChoiceLogitsOutput) ||
                 string.IsNullOrWhiteSpace(contract.ScoreLogitsOutput) ||
                 string.IsNullOrWhiteSpace(contract.NoulLogitsOutput))
-                throw new InvalidDataException("TorchSharp scripted model input and output names are required.");
+                throw new InvalidDataException("Typed-head ONNX model input and output names are required.");
         }
         else
         {
@@ -110,21 +105,21 @@ public sealed class TorchSharpArtifactBundleLoader
                 "Supported contracts are typed-heads, laya-v1, and transformers-sequence-classification-v1.");
         }
         if (manifest.InputShape is null)
-            throw new InvalidDataException("TorchSharp manifest inputShape is required.");
+            throw new InvalidDataException("ONNX manifest inputShape is required.");
         ValidateShape(manifest.InputShape, "inputShape");
         if (manifest.OutputShapes is null || manifest.OutputShapes.Count == 0)
-            throw new InvalidDataException("TorchSharp manifest must declare at least one output shape.");
+            throw new InvalidDataException("ONNX manifest must declare at least one output shape.");
         foreach (var (name, shape) in manifest.OutputShapes)
         {
             if (string.IsNullOrWhiteSpace(name) || shape is null)
-                throw new InvalidDataException("TorchSharp manifest outputShapes contains an invalid entry.");
+                throw new InvalidDataException("ONNX manifest outputShapes contains an invalid entry.");
             ValidateShape(shape, $"outputShapes.{name}");
         }
         if (manifest.Files is null || manifest.Files.Count == 0)
-            throw new InvalidDataException("TorchSharp manifest must declare its artifact files.");
+            throw new InvalidDataException("ONNX manifest must declare its artifact files.");
     }
 
-    private static void ValidateTokenizer(string rootPath, TorchSharpArtifactManifest manifest)
+    private static void ValidateTokenizer(string rootPath, InferenceArtifactManifest manifest)
     {
         var tokenizerPath = Path.GetFullPath(Path.Combine(rootPath, manifest.TokenizerFile));
         try
@@ -163,34 +158,34 @@ public sealed class TorchSharpArtifactBundleLoader
     private static void ValidateShape(IReadOnlyList<long> shape, string name)
     {
         if (shape.Count == 0 || shape.Any(dimension => dimension <= 0))
-            throw new InvalidDataException($"TorchSharp manifest {name} must contain only positive dimensions.");
+            throw new InvalidDataException($"ONNX manifest {name} must contain only positive dimensions.");
     }
 
     private static void ValidateFile(
         string rootPath,
         string relativePath,
         string role,
-        TorchSharpArtifactFile? expected = null)
+        InferenceArtifactFile? expected = null)
     {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
-            throw new InvalidDataException($"TorchSharp {role} path must be a non-empty relative path.");
+            throw new InvalidDataException($"ONNX {role} path must be a non-empty relative path.");
         var fullPath = Path.GetFullPath(Path.Combine(rootPath, relativePath));
         var rootWithSeparator = rootPath.EndsWith(Path.DirectorySeparatorChar)
             ? rootPath
             : rootPath + Path.DirectorySeparatorChar;
         if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"TorchSharp {role} path '{relativePath}' escapes the bundle root.");
+            throw new InvalidDataException($"ONNX {role} path '{relativePath}' escapes the bundle root.");
         if (!File.Exists(fullPath))
-            throw new InvalidDataException($"TorchSharp {role} file '{relativePath}' is missing.");
+            throw new InvalidDataException($"ONNX {role} file '{relativePath}' is missing.");
 
         var info = new FileInfo(fullPath);
         if (expected?.ByteLength is long byteLength && info.Length != byteLength)
-            throw new InvalidDataException($"TorchSharp artifact '{relativePath}' has length {info.Length}; expected {byteLength}.");
+            throw new InvalidDataException($"ONNX artifact '{relativePath}' has length {info.Length}; expected {byteLength}.");
         if (!string.IsNullOrWhiteSpace(expected?.Sha256))
         {
             var actualHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullPath)));
             if (!actualHash.Equals(expected.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"TorchSharp artifact '{relativePath}' has SHA-256 '{actualHash}'; expected '{expected.Sha256}'.");
+                throw new InvalidDataException($"ONNX artifact '{relativePath}' has SHA-256 '{actualHash}'; expected '{expected.Sha256}'.");
         }
     }
 }

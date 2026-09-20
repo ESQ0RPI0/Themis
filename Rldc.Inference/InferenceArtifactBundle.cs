@@ -1,14 +1,14 @@
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 /// <summary>Represents a validated local model bundle and its manifest.</summary>
-public sealed class TorchSharpArtifactBundle : IDisposable
+public sealed class InferenceArtifactBundle : IDisposable
 {
     private bool _disposed;
 
     /// <summary>Creates a bundle from a validated root path and manifest.</summary>
     /// <param name="rootPath">Absolute bundle root path.</param>
     /// <param name="manifest">Validated bundle manifest.</param>
-    internal TorchSharpArtifactBundle(string rootPath, TorchSharpArtifactManifest manifest)
+    internal InferenceArtifactBundle(string rootPath, InferenceArtifactManifest manifest)
     {
         RootPath = rootPath;
         Manifest = manifest;
@@ -18,7 +18,7 @@ public sealed class TorchSharpArtifactBundle : IDisposable
     public string RootPath { get; }
 
     /// <summary>Gets the validated bundle manifest.</summary>
-    public TorchSharpArtifactManifest Manifest { get; }
+    public InferenceArtifactManifest Manifest { get; }
 
     /// <summary>Gets an absolute path for a manifest-declared artifact.</summary>
     /// <param name="relativePath">Bundle-relative artifact path.</param>

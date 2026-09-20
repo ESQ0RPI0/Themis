@@ -1,4 +1,4 @@
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 /// <summary>Configures Hugging Face Hub model acquisition.</summary>
 public sealed class HuggingFaceModelSourceOptions

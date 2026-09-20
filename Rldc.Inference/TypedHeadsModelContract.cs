@@ -1,23 +1,23 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
-/// <summary>Describes the TorchScript inputs and typed logit outputs.</summary>
-public sealed record TorchScriptModelContract
+/// <summary>Describes the typed-head ONNX inputs and logit outputs.</summary>
+public sealed record TypedHeadsModelContract
 {
-    /// <summary>Gets the TorchScript input name for token IDs.</summary>
+    /// <summary>Gets the ONNX input name for token IDs.</summary>
     [JsonPropertyName("tokenIdsInput")]
     public required string TokenIdsInput { get; init; }
 
-    /// <summary>Gets the TorchScript input name for the attention mask.</summary>
+    /// <summary>Gets the ONNX input name for the attention mask.</summary>
     [JsonPropertyName("attentionMaskInput")]
     public required string AttentionMaskInput { get; init; }
 
-    /// <summary>Gets the optional TorchScript input name for token type IDs.</summary>
+    /// <summary>Gets the optional ONNX input name for token type IDs.</summary>
     [JsonPropertyName("tokenTypeIdsInput")]
     public string? TokenTypeIdsInput { get; init; }
 
-    /// <summary>Gets the maximum sequence length accepted by the scripted model.</summary>
+    /// <summary>Gets the maximum sequence length accepted by the ONNX model.</summary>
     [JsonPropertyName("sequenceLength")]
     public required int SequenceLength { get; init; }
 

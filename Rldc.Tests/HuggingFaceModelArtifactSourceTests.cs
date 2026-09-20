@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 using Rldc.Core;
-using Rldc.TorchSharp;
+using Rldc.Inference;
 
 namespace Rldc.Tests;
 
@@ -73,12 +73,12 @@ public sealed class HuggingFaceModelArtifactSourceTests
               "schemaVersion": 1,
               "modelId": "fixture",
               "architecture": "fixture",
-              "runtime": "torchscript",
+              "runtime": "onnx",
               "weightsFile": "weights.bin",
               "tokenizerFile": "tokenizer.json",
               "tokenizerFormat": "huggingface-tokenizer-json",
-              "scriptedModelFile": "model.pt",
-              "scriptedModelContract": {
+              "onnxModelFile": "model.onnx",
+              "typedHeadsModelContract": {
                 "tokenIdsInput": "input_ids",
                 "attentionMaskInput": "attention_mask",
                 "sequenceLength": 8,
@@ -95,12 +95,12 @@ public sealed class HuggingFaceModelArtifactSourceTests
               "files": [
                 { "path": "weights.bin" },
                 { "path": "tokenizer.json" },
-                { "path": "model.pt" }
+                { "path": "model.onnx" }
               ]
             }
             """,
             ["weights.bin"] = "weights",
-            ["model.pt"] = "script",
+            ["model.onnx"] = "onnx",
             ["tokenizer.json"] = """
             {
               "model": {

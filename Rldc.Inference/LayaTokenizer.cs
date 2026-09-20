@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.ML.Tokenizers;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 internal sealed class LayaTokenizer
 {

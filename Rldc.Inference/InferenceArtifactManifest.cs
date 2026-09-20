@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
-/// <summary>Defines the compatibility contract for a local TorchSharp model bundle.</summary>
-public sealed record TorchSharpArtifactManifest
+/// <summary>Defines the compatibility contract for a local ONNX model bundle.</summary>
+public sealed record InferenceArtifactManifest
 {
     /// <summary>Gets the manifest schema version.</summary>
     [JsonPropertyName("schemaVersion")]
@@ -19,7 +19,7 @@ public sealed record TorchSharpArtifactManifest
 
     /// <summary>Gets the runtime format used by the model file.</summary>
     [JsonPropertyName("runtime")]
-    public string Runtime { get; init; } = "torchscript";
+    public string Runtime { get; init; } = "onnx";
 
     /// <summary>Gets the model contract kind.</summary>
     [JsonPropertyName("contractType")]
@@ -37,17 +37,13 @@ public sealed record TorchSharpArtifactManifest
     [JsonPropertyName("tokenizerFormat")]
     public string TokenizerFormat { get; init; } = "huggingface-tokenizer-json";
 
-    /// <summary>Gets the TorchScript model file path relative to the bundle root.</summary>
-    [JsonPropertyName("scriptedModelFile")]
-    public string ScriptedModelFile { get; init; } = string.Empty;
-
-    /// <summary>Gets the optional ONNX model file path relative to the bundle root.</summary>
+    /// <summary>Gets the ONNX model file path relative to the bundle root.</summary>
     [JsonPropertyName("onnxModelFile")]
-    public string? OnnxModelFile { get; init; }
+    public required string OnnxModelFile { get; init; }
 
-    /// <summary>Gets the scripted model input and output contract.</summary>
-    [JsonPropertyName("scriptedModelContract")]
-    public TorchScriptModelContract? ScriptedModelContract { get; init; }
+    /// <summary>Gets the typed-head ONNX input and output contract.</summary>
+    [JsonPropertyName("typedHeadsModelContract")]
+    public TypedHeadsModelContract? TypedHeadsModelContract { get; init; }
 
     /// <summary>Gets the optional Laya ONNX tensor contract.</summary>
     [JsonPropertyName("layaModelContract")]
@@ -67,5 +63,5 @@ public sealed record TorchSharpArtifactManifest
 
     /// <summary>Gets the files whose presence and optional checksums are validated.</summary>
     [JsonPropertyName("files")]
-    public required IReadOnlyList<TorchSharpArtifactFile> Files { get; init; }
+    public required IReadOnlyList<InferenceArtifactFile> Files { get; init; }
 }

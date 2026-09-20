@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 /// <summary>Describes a standard Transformers sequence-classification ONNX contract.</summary>
 public sealed record TransformersOnnxModelContract

@@ -4,14 +4,14 @@ using System.Text;
 using System.Text.Json;
 using Rldc.Core;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
-/// <summary>Downloads and validates converted Rldc model bundles from Hugging Face Hub.</summary>
+/// <summary>Downloads and validates prepared Rldc ONNX bundles from Hugging Face Hub.</summary>
 public sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 {
     private readonly HttpClient _httpClient;
     private readonly HuggingFaceModelSourceOptions _options;
-    private readonly TorchSharpArtifactBundleLoader _bundleLoader = new();
+    private readonly InferenceArtifactBundleLoader _bundleLoader = new();
 
     /// <summary>Creates a Hugging Face artifact source.</summary>
     /// <param name="httpClient">HTTP client used for Hub downloads.</param>
@@ -66,9 +66,7 @@ public sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
                 .Select(file => file.Path)
                 .Append(manifest.WeightsFile)
                 .Append(manifest.TokenizerFile)
-                .Append(manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase)
-                    ? manifest.OnnxModelFile
-                    : manifest.ScriptedModelFile)
+                .Append(manifest.OnnxModelFile)
                 .Where(static path => !string.IsNullOrWhiteSpace(path))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
@@ -134,11 +132,11 @@ public sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         File.Move(temporaryPath, destinationPath, overwrite: true);
     }
 
-    private static TorchSharpArtifactManifest ReadManifest(string path)
+    private static InferenceArtifactManifest ReadManifest(string path)
     {
         try
         {
-            return JsonSerializer.Deserialize<TorchSharpArtifactManifest>(
+            return JsonSerializer.Deserialize<InferenceArtifactManifest>(
                        File.ReadAllText(path),
                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
                    ?? throw new InvalidDataException("Hugging Face manifest is empty.");

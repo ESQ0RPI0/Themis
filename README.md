@@ -1,172 +1,106 @@
 # Rldc
 
 Rldc is a .NET 10 typed-decision library modeled after the Laya/RLCD API.
+Production inference uses already prepared ONNX model bundles; the SDK does
+not export checkpoints or load SafeTensors files.
 
 ## Projects
 
-- `Rldc.Common` contains JSON-serializable records, question and answer contracts, enums, and deterministic utilities.
-- `Rldc.Core` contains decision providers, agents, routing, model lifecycle management, language detection, email helpers, and workflow services.
-- `Rldc` is the composition root with options and dependency-injection registration.
-- `Rldc.TorchSharp` acquires validated model bundles from local storage or Hugging Face Hub and runs typed decisions with TorchScript or ONNX Runtime.
-- `Rldc.Tests` contains focused MSTest coverage.
+- `Rldc.Common` contains decision contracts and deterministic utilities.
+- `Rldc.Core` contains routing, orchestration, and provider abstractions.
+- `Rldc` is the dependency-injection composition root.
+- `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
+- `Rldc.ModelTools` packages existing Hugging Face ONNX repositories and
+  validates prepared bundles.
+- `Rldc.Tests` contains MSTest coverage.
 
-## Typed decisions
+## Configure a model
 
-The primary API supports three question types:
-
-- `Choice` selects one named criterion and returns probabilities and confidence.
-- `Score` returns an expected ordinal score, legend, probabilities, and confidence.
-- `Noul` returns a calibrated-style probability that a statement is true.
-
-```csharp
-using System.Text.Json;
-using Rldc.Common;
-using Rldc.Core;
-
-var router = new DecisionRouter(new DeterministicDecisionInferenceProvider());
-var request = new DecisionRequest(
-    JsonSerializer.SerializeToElement(new { message = "The invoice was charged twice." }),
-    new Dictionary<string, QuestionDefinition>
-    {
-        ["category"] = new(
-            QuestionType.Choice,
-            "Which team should handle this message?",
-            JsonSerializer.SerializeToElement(new Dictionary<string, string>
-            {
-                ["billing"] = "payments and refunds",
-                ["technical"] = "bugs and outages"
-            }),
-        ["urgent"] = new(QuestionType.Noul, "Is the message urgent?")
-    });
-
-var result = await router.PredictAsync(request);
-```
-
-`DeterministicDecisionInferenceProvider` is an offline provider for tests only. Production registration uses `Rldc.TorchSharp` and fails fast when a model bundle is not configured.
-
-`DecisionRequest.State` and `QuestionDefinition.Criteria` use `System.Text.Json.JsonElement`.
-Create them with `JsonSerializer.SerializeToElement` for explicit JSON-compatible values.
-
-## Routing
-
-`DecisionRouter` applies this precedence:
-
-1. Explicit `model`.
-2. Explicit `task`.
-3. Exact typed-workflow detection when `AutoTaskDetection` is enabled.
-4. Explicit language.
-5. Script/language detection.
-6. Configured default model.
-
-It also supports model aliases and lazy model lifecycle operations: `Load`, `Preload`, `Attach`, `Unload`, and `Loaded`.
-
-## Dependency injection
+Real inference requires `RldcOptions.Model`:
 
 ```csharp
 services.AddRldc(options =>
 {
-    options.DefaultModel = "english";
-    options.AutoTaskDetection = true;
-    options.ModelCacheCapacity = 2;
-    options.ModelBundlePath = @"C:\models\laya-local";
+    options.Model = "laya-production";
+    options.ModelStorageDirectory = @"C:\models";
 });
 ```
 
-To acquire a converted model bundle from Hugging Face Hub on first inference:
+The name resolves to `C:\models\laya-production`, which must contain an
+Rldc-compatible `manifest.json` and ONNX bundle. Missing or incompatible
+bundles fail explicitly.
+
+To download a prepared bundle from Hugging Face:
 
 ```csharp
 services.AddRldc(options =>
 {
-    options.DefaultModel = "laya";
-    options.HuggingFaceRepositoryId = "owner/model-bundle";
-    options.HuggingFaceRevision = "a-commit-sha-or-tag";
+    options.Model =
+        "https://huggingface.co/my-org/laya-receptron/tree/<commit-sha>";
     options.HuggingFaceCacheDirectory = @"C:\models\cache";
-    // Prefer a secret provider or HF_TOKEN for private repositories.
-    options.HuggingFaceAccessToken = null;
+    options.HuggingFaceAccessToken = null; // or use HF_TOKEN
 });
 ```
 
-The Hub source uses the official `/{owner}/{repo}/resolve/{revision}/{file}`
-download endpoint and keeps Rldc's repository/revision validation, atomic cache
-writes, path checks, and bundle validation independent from any third-party Hub
-SDK. The `tryAGI/HuggingFace` package remains a possible replacement for the
-transport layer, but its client API and cache behavior are not required by the
-Rldc contracts.
+The repository must already contain `manifest.json`, the declared ONNX file,
+tokenizer, and any external ONNX data files. The SDK downloads and validates
+those files on a cache miss; it does not run a preparation script.
 
-For deterministic tests or development without model files, opt in explicitly:
+For deterministic tests only:
 
 ```csharp
 services.AddRldc(options => options.UseDeterministicProvider = true);
 ```
 
-## Local TorchSharp bundles
+## Prepare an existing ONNX repository
 
-`Rldc.TorchSharp` uses TorchSharp 0.107.0 and Microsoft.ML.Tokenizers 2.0.0. The official
-Laya artifacts use a custom architecture/tokenizer, so they must be converted into this
-TorchScript bundle contract before use. Raw SafeTensors files are rejected rather than
-treated as compatible.
+The upstream `receptron/laya-onnx` and `Mattepiu/laya-onnx` repositories are
+valid ONNX distributions but are not Rldc bundles because they do not contain
+`manifest.json`. Prepare one once with the C# tool:
 
-Create a bundle directory containing `manifest.json`, the declared weights file, and the
-declared tokenizer file. The manifest schema is version `1`:
-
-```json
-{
-  "schemaVersion": 1,
-  "modelId": "laya-local",
-  "architecture": "custom-laya",
-  "runtime": "torchscript",
-  "weightsFile": "model.pt",
-  "tokenizerFile": "tokenizer.json",
-  "tokenizerFormat": "huggingface-tokenizer-json",
-  "scriptedModelFile": "model-scripted.pt",
-  "scriptedModelContract": {
-    "tokenIdsInput": "input_ids",
-    "attentionMaskInput": "attention_mask",
-    "sequenceLength": 128,
-    "choiceLogitsOutput": "choice_logits",
-    "scoreLogitsOutput": "score_logits",
-    "noulLogitsOutput": "noul_logits"
-  },
-  "inputShape": [1, 128],
-  "outputShapes": {
-    "choice": [1, 4],
-    "score": [1, 3],
-    "noul": [1, 1]
-  },
-  "files": [
-    { "path": "model.pt", "sha256": "...", "byteLength": 1234 },
-    { "path": "tokenizer.json", "sha256": "...", "byteLength": 5678 }
-  ]
-}
+```powershell
+dotnet run --project .\Rldc.ModelTools -- pack `
+  --source https://huggingface.co/receptron/laya-onnx `
+  --model-file laya.onnx `
+  --tokenizer-file tokenizer/tokenizer.json `
+  --output .\artifacts\receptron-laya `
+  --sequence-length 512 `
+  --max-options 32
 ```
 
-For an ONNX bundle, set `"runtime": "onnx"` and replace
-`"scriptedModelFile"` with `"onnxModelFile"`. The declared input/output names
-and dimensions remain the compatibility contract, so the router and typed
-decision API do not change when switching model files or runtime backends.
+The command copies the existing ONNX graph, external data, tokenizer, and
+optional calibration configuration, discovers the graph's input/output names,
+calculates hashes, and writes `manifest.json`. It does not convert the model.
+Publish the resulting directory to a versioned Hugging Face repository or
+place it below `ModelStorageDirectory`.
 
-```csharp
-using Rldc.TorchSharp;
+Validate a prepared bundle and run deterministic choice, score, and noul
+fixtures:
 
-using var provider = new TorchSharpDecisionInferenceProvider(@"C:\models\laya-local");
+```powershell
+dotnet run --project .\Rldc.ModelTools -- validate `
+  --bundle .\artifacts\receptron-laya
 ```
 
-Missing files, path traversal, invalid dimensions, checksum/length mismatches, malformed
-tokenizer JSON, unsupported tokenizer model types, unsupported manifest versions, and
-incompatible typed heads throw `InvalidDataException`. The provider uses
-`Microsoft.ML.Tokenizers` 2.0.0 for the supported BPE `tokenizer.json` model shape and
-TorchSharp 0.107.0 to load `scriptedModelFile`.
+The C# tool replaces the previous Python importer and validation scripts.
+There is no Python dependency in the runtime or preparation workflow.
 
-The converted TorchScript contract passes two `Int64` tensors to the module:
-`[batch, sequenceLength]` token IDs and attention masks. The module must return a tuple
-or tensor array in the declared choice/score/noul output order. Choice and score outputs
-are softmaxed; noul output is sigmoid-mapped. Criteria labels must match the corresponding
-logit width.
+## Bundle contract
 
-The exporter provides separate contracts for the official Laya architecture and
-standard Transformers sequence-classification models. A Hugging Face repository
-with a custom architecture, such as a model declaring `GLiClassModel`, is not
-silently treated as a generic classifier: it must receive a dedicated adapter
-that defines its preprocessing and output mapping. Downloading
-`model.safetensors` alone does not make a model loadable by TorchSharp or ONNX
-Runtime.
+Every bundle uses `manifest.json` schema version `1` and declares:
+
+- `runtime: "onnx"`;
+- `contractType`, such as `laya-v1` or
+  `transformers-sequence-classification-v1`;
+- ONNX model and tokenizer paths;
+- contract-specific tensor names and dimensions;
+- declared files with optional SHA-256 and byte-length checks.
+
+The Laya contract uses `input_ids`, `attention_mask`, `marker_pos`,
+`marker_mask`, and `qtype`, with decision and action outputs. Rldc performs
+Laya preprocessing and maps the marker logits into typed choice, score, and
+noul answers.
+
+Raw ONNX, SafeTensors, arbitrary custom Transformers checkpoints, missing
+tokenizers, unsupported contracts, invalid paths, and missing manifests are
+rejected rather than guessed.

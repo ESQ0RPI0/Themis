@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Rldc.Common;
-using Rldc.TorchSharp;
+using Rldc.Inference;
 
 namespace Rldc.Tests;
 
@@ -15,7 +15,7 @@ public sealed class LayaOnnxIntegrationTests
         if (string.IsNullOrWhiteSpace(bundlePath))
             Assert.Inconclusive("Set RLDC_LAYA_ONNX_BUNDLE to run the opt-in real-model integration test.");
 
-        using var bundle = new TorchSharpArtifactBundleLoader().Load(bundlePath);
+        using var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         using var provider = new OnnxDecisionInferenceProvider(bundle);
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new { text = "integration fixture" }),
@@ -28,7 +28,7 @@ public sealed class LayaOnnxIntegrationTests
                 ["score"] = new(
                     QuestionType.Score,
                     "How strong is the evidence?",
-                    JsonSerializer.SerializeToElement(new[] { "weak", "moderate", "strong" })),
+                    JsonSerializer.SerializeToElement(new[] { "weak", "strong" })),
                 ["noul"] = new(
                     QuestionType.Noul,
                     "Does the statement hold?",

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
-using Rldc.TorchSharp;
+using Rldc.Inference;
 
 namespace Rldc.Tests;
 
@@ -36,8 +36,7 @@ public sealed class RldcServiceCollectionExtensionsTests
         var services = new ServiceCollection();
         services.AddRldc(options =>
         {
-            options.HuggingFaceRepositoryId = "owner/model";
-            options.HuggingFaceRevision = "revision";
+            options.Model = "https://huggingface.co/owner/model/tree/revision";
         });
         using var provider = services.BuildServiceProvider();
 

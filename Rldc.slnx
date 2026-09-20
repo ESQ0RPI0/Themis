@@ -2,6 +2,7 @@
   <Project Path="Rldc.Common/Rldc.Common.csproj" />
   <Project Path="Rldc.Core/Rldc.Core.csproj" />
   <Project Path="Rldc.Tests/Rldc.Tests.csproj" />
+  <Project Path="Rldc.ModelTools/Rldc.ModelTools.csproj" />
   <Project Path="Rldc/Rldc.csproj" />
-  <Project Path="Rldc.TorchSharp/Rldc.TorchSharp.csproj" />
+  <Project Path="Rldc.Inference/Rldc.Inference.csproj" />
 </Solution>

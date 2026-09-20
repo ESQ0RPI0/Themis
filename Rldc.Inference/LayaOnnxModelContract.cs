@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 /// <summary>Describes the tensor contract emitted by the Laya ONNX exporter.</summary>
 public sealed record LayaOnnxModelContract
@@ -40,4 +40,12 @@ public sealed record LayaOnnxModelContract
     /// <summary>Gets the maximum exported option count.</summary>
     [JsonPropertyName("maxOptions")]
     public required int MaxOptions { get; init; }
+
+    /// <summary>Gets the optional question-type calibration temperatures.</summary>
+    [JsonPropertyName("temperature")]
+    public IReadOnlyList<double>? Temperature { get; init; }
+
+    /// <summary>Gets the optional option-cardinality calibration temperatures.</summary>
+    [JsonPropertyName("temperatureByOptions")]
+    public IReadOnlyDictionary<string, double>? TemperatureByOptions { get; init; }
 }

@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 /// <summary>Describes one file required by a local model bundle.</summary>
-public sealed record TorchSharpArtifactFile
+public sealed record InferenceArtifactFile
 {
     /// <summary>Gets the bundle-relative file path.</summary>
     [JsonPropertyName("path")]

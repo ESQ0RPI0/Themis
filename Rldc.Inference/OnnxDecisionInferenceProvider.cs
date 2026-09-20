@@ -4,12 +4,12 @@ using Microsoft.ML.Tokenizers;
 using Rldc.Common;
 using Rldc.Core;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
 /// <summary>Runs typed decisions against a validated ONNX model bundle.</summary>
 public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
-    private readonly TorchSharpArtifactBundle _bundle;
+    private readonly InferenceArtifactBundle _bundle;
     private readonly InferenceSession _session;
     private readonly BpeTokenizer _tokenizer;
     private readonly LayaTokenizer? _layaTokenizer;
@@ -17,7 +17,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
 
     /// <summary>Loads an ONNX model and tokenizer from a validated bundle.</summary>
     /// <param name="bundle">Validated artifact bundle.</param>
-    public OnnxDecisionInferenceProvider(TorchSharpArtifactBundle bundle)
+    public OnnxDecisionInferenceProvider(InferenceArtifactBundle bundle)
     {
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
         if (!_bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
@@ -63,8 +63,8 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         if (_bundle.Manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
             return InferTransformersAsync(request, cancellationToken);
 
-        var contract = _bundle.Manifest.ScriptedModelContract
-            ?? throw new InvalidDataException("Typed-head ONNX manifests require scriptedModelContract.");
+        var contract = _bundle.Manifest.TypedHeadsModelContract
+            ?? throw new InvalidDataException("Typed-head ONNX manifests require typedHeadsModelContract.");
         var texts = request.Questions
             .Select(question => $"{request.State}\n{question.Value.Instructions}")
             .ToArray();
@@ -221,17 +221,24 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         for (var index = 0; index < questionIds.Length; index++)
         {
             var question = request.Questions[questionIds[index]];
+            var optionCount = question.Type == QuestionType.Noul
+                ? 2
+                : ExtractLayaLabels(question.Criteria).Count;
+            var temperature = GetLayaTemperature(question.Type, optionCount, contract);
+            var calibratedLogits = logits[index]
+                .Select(value => (float)(value / temperature))
+                .ToArray();
             answers[questionIds[index]] = question.Type switch
             {
                 QuestionType.Choice => CreateChoice(
                     question,
                     ExtractLayaLabels(question.Criteria),
-                    logits[index]),
+                    calibratedLogits),
                 QuestionType.Score => CreateScore(
                     question,
                     ExtractLayaLabels(question.Criteria),
-                    logits[index]),
-                QuestionType.Noul => CreateLayaNoul(logits[index].Take(2).ToArray()),
+                    calibratedLogits),
+                QuestionType.Noul => CreateLayaNoul(calibratedLogits.Take(2).ToArray()),
                 _ => throw new InvalidDataException($"Question '{questionIds[index]}' has unsupported type '{question.Type}'.")
             };
         }
@@ -240,6 +247,28 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             answers,
             _bundle.Manifest.ModelId,
             new(ids.Length, request.Questions.Count)));
+    }
+
+    private static double GetLayaTemperature(
+        QuestionType questionType,
+        int optionCount,
+        LayaOnnxModelContract contract)
+    {
+        var typeName = questionType switch
+        {
+            QuestionType.Choice => "choice",
+            QuestionType.Score => "score",
+            QuestionType.Noul => "noul",
+            _ => throw new InvalidDataException($"Unsupported Laya question type '{questionType}'.")
+        };
+        var key = $"{typeName}:{(optionCount <= 2 ? "2" : optionCount <= 5 ? "3-5" : optionCount <= 10 ? "6-10" : "11+")}";
+        if (contract.TemperatureByOptions?.TryGetValue(key, out var byOptions) == true && byOptions > 0)
+            return byOptions;
+        var index = (int)questionType;
+        if (contract.Temperature is not null && index >= 0 && index < contract.Temperature.Count &&
+            contract.Temperature[index] > 0)
+            return contract.Temperature[index];
+        return 1d;
     }
 
     /// <summary>Releases the ONNX session, tokenizer, and bundle.</summary>

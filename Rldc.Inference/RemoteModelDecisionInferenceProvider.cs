@@ -1,20 +1,21 @@
 using Rldc.Common;
 using Rldc.Core;
 
-namespace Rldc.TorchSharp;
+namespace Rldc.Inference;
 
-/// <summary>Lazily acquires a remote model and delegates inference to its declared runtime.</summary>
+/// <summary>Acquires a remote ONNX model and delegates inference to it.</summary>
 public sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
     private readonly IModelArtifactSource _artifactSource;
     private readonly ModelArtifactReference _reference;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
-    private readonly TorchSharpArtifactBundleLoader _bundleLoader = new();
+    private readonly InferenceArtifactBundleLoader _bundleLoader = new();
+    private readonly Task _initializationTask;
     private IDecisionInferenceProvider? _provider;
     private string? _modelId;
     private bool _disposed;
 
-    /// <summary>Creates a lazy remote model provider.</summary>
+    /// <summary>Creates a remote ONNX model provider and starts acquisition.</summary>
     /// <param name="artifactSource">Source used to acquire the model bundle.</param>
     /// <param name="reference">Remote model reference.</param>
     public RemoteModelDecisionInferenceProvider(
@@ -23,9 +24,10 @@ public sealed class RemoteModelDecisionInferenceProvider : IDecisionInferencePro
     {
         _artifactSource = artifactSource ?? throw new ArgumentNullException(nameof(artifactSource));
         _reference = reference ?? throw new ArgumentNullException(nameof(reference));
+        _initializationTask = EnsureInitializedAsync(CancellationToken.None);
     }
 
-    /// <summary>Acquires the configured model when the first inference request arrives.</summary>
+    /// <summary>Waits for model acquisition and evaluates a decision request.</summary>
     /// <param name="request">Decision request to evaluate.</param>
     /// <param name="model">Router model identifier.</param>
     /// <param name="cancellationToken">Token used to cancel acquisition or inference.</param>
@@ -38,7 +40,7 @@ public sealed class RemoteModelDecisionInferenceProvider : IDecisionInferencePro
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        await _initializationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
         return await _provider!.InferAsync(request, _modelId!, cancellationToken).ConfigureAwait(false);
     }
 
@@ -69,9 +71,7 @@ public sealed class RemoteModelDecisionInferenceProvider : IDecisionInferencePro
             try
             {
                 _modelId = bundle.Manifest.ModelId;
-                _provider = bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase)
-                    ? new OnnxDecisionInferenceProvider(bundle)
-                    : new TorchSharpDecisionInferenceProvider(bundle);
+                _provider = new OnnxDecisionInferenceProvider(bundle);
             }
             catch
             {
