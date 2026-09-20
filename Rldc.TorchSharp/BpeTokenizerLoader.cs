@@ -1,0 +1,27 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.ML.Tokenizers;
+
+namespace Rldc.TorchSharp;
+
+internal static class BpeTokenizerLoader
+{
+    public static BpeTokenizer Load(string tokenizerPath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
+        var model = document.RootElement.GetProperty("model");
+        var vocabulary = model.GetProperty("vocab").GetRawText();
+        var merges = string.Join(
+            Environment.NewLine,
+            model.GetProperty("merges").EnumerateArray().Select(merge => merge.ValueKind switch
+            {
+                JsonValueKind.String => merge.GetString()!,
+                JsonValueKind.Array when merge.GetArrayLength() == 2 =>
+                    $"{merge[0].GetString()} {merge[1].GetString()}",
+                _ => throw new InvalidDataException("BPE tokenizer merge entries must be strings or two-item arrays.")
+            }));
+        using var vocabularyStream = new MemoryStream(Encoding.UTF8.GetBytes(vocabulary));
+        using var mergesStream = new MemoryStream(Encoding.UTF8.GetBytes(merges));
+        return BpeTokenizer.Create(vocabularyStream, mergesStream);
+    }
+}

@@ -33,11 +33,15 @@ public sealed class TorchSharpDecisionInferenceProvider : IDecisionInferenceProv
         try
         {
             _module = jit.load(_bundle.GetArtifactPath(_bundle.Manifest.ScriptedModelFile));
-            _tokenizer = CreateTokenizer(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
+            if (!_bundle.Manifest.Runtime.Equals("torchscript", StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException("TorchSharpDecisionInferenceProvider requires a torchscript manifest runtime.");
+            _tokenizer = BpeTokenizerLoader.Load(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
         }
-        catch (Exception exception) when (exception is not InvalidDataException and not NotSupportedException)
+        catch (Exception exception) when (exception is not InvalidDataException)
         {
             _bundle.Dispose();
+            if (exception is NotSupportedException)
+                throw;
             throw new InvalidDataException(
                 $"TorchScript bundle '{_bundle.RootPath}' could not be loaded by TorchSharp.",
                 exception);
@@ -64,12 +68,14 @@ public sealed class TorchSharpDecisionInferenceProvider : IDecisionInferenceProv
         if (!model.Equals(ModelId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Model '{model}' does not match bundle modelId '{ModelId}'.");
         ValidateTypedRequest(request);
+        var contract = _bundle.Manifest.ScriptedModelContract
+            ?? throw new InvalidDataException("TorchScript manifests require scriptedModelContract.");
 
         var texts = request.Questions
             .Select(question => $"{request.State}\n{question.Value.Instructions}")
             .ToArray();
         var inputIds = texts.Select(Tokenize).ToArray();
-        var sequenceLength = _bundle.Manifest.ScriptedModelContract.SequenceLength;
+        var sequenceLength = contract.SequenceLength;
         var ids = new long[texts.Length * sequenceLength];
         var masks = new long[ids.Length];
         for (var row = 0; row < inputIds.Length; row++)
@@ -85,11 +91,11 @@ public sealed class TorchSharpDecisionInferenceProvider : IDecisionInferenceProv
 
         using var tokenTensor = tensor(ids, new long[] { texts.Length, sequenceLength }, ScalarType.Int64);
         using var maskTensor = tensor(masks, new long[] { texts.Length, sequenceLength }, ScalarType.Int64);
-        using var tokenTypeTensor = _bundle.Manifest.ScriptedModelContract.TokenTypeIdsInput is null
+        using var tokenTypeTensor = contract.TokenTypeIdsInput is null
             ? null
             : tensor(new long[ids.Length], new long[] { texts.Length, sequenceLength }, ScalarType.Int64);
         using var guard = no_grad();
-        var inputs = _bundle.Manifest.ScriptedModelContract.TokenTypeIdsInput is null
+        var inputs = contract.TokenTypeIdsInput is null
             ? new object[] { tokenTensor, maskTensor }
             : [tokenTensor, maskTensor, tokenTypeTensor!];
         var output = _module.call(inputs);
@@ -130,17 +136,6 @@ public sealed class TorchSharpDecisionInferenceProvider : IDecisionInferenceProv
     {
         var encoded = _tokenizer.EncodeToIds(text, false, false);
         return encoded.ToArray().Select(static id => (long)id).ToArray();
-    }
-
-    private static BpeTokenizer CreateTokenizer(string tokenizerPath)
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
-        var model = document.RootElement.GetProperty("model");
-        var vocabulary = model.GetProperty("vocab").GetRawText();
-        var merges = model.GetProperty("merges").GetRawText();
-        using var vocabularyStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(vocabulary));
-        using var mergesStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(merges));
-        return BpeTokenizer.Create(vocabularyStream, mergesStream);
     }
 
     private static IReadOnlyList<TorchTensor> ExtractTensors(object output)

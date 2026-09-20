@@ -17,6 +17,14 @@ public sealed record TorchSharpArtifactManifest
     [JsonPropertyName("architecture")]
     public required string Architecture { get; init; }
 
+    /// <summary>Gets the runtime format used by the model file.</summary>
+    [JsonPropertyName("runtime")]
+    public string Runtime { get; init; } = "torchscript";
+
+    /// <summary>Gets the model contract kind.</summary>
+    [JsonPropertyName("contractType")]
+    public string ContractType { get; init; } = "typed-heads";
+
     /// <summary>Gets the weights file path relative to the bundle root.</summary>
     [JsonPropertyName("weightsFile")]
     public required string WeightsFile { get; init; }
@@ -31,11 +39,23 @@ public sealed record TorchSharpArtifactManifest
 
     /// <summary>Gets the TorchScript model file path relative to the bundle root.</summary>
     [JsonPropertyName("scriptedModelFile")]
-    public required string ScriptedModelFile { get; init; }
+    public string ScriptedModelFile { get; init; } = string.Empty;
+
+    /// <summary>Gets the optional ONNX model file path relative to the bundle root.</summary>
+    [JsonPropertyName("onnxModelFile")]
+    public string? OnnxModelFile { get; init; }
 
     /// <summary>Gets the scripted model input and output contract.</summary>
     [JsonPropertyName("scriptedModelContract")]
-    public required TorchScriptModelContract ScriptedModelContract { get; init; }
+    public TorchScriptModelContract? ScriptedModelContract { get; init; }
+
+    /// <summary>Gets the optional Laya ONNX tensor contract.</summary>
+    [JsonPropertyName("layaModelContract")]
+    public LayaOnnxModelContract? LayaModelContract { get; init; }
+
+    /// <summary>Gets the optional standard Transformers ONNX contract.</summary>
+    [JsonPropertyName("transformersModelContract")]
+    public TransformersOnnxModelContract? TransformersModelContract { get; init; }
 
     /// <summary>Gets the expected input tensor shape.</summary>
     [JsonPropertyName("inputShape")]

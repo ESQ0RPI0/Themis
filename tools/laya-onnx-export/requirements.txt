@@ -1,0 +1,7 @@
+laya==0.3.4
+onnx>=1.16
+onnxscript>=0.5
+onnxruntime>=1.18
+torch>=2.0
+huggingface_hub>=0.20
+safetensors>=0.4

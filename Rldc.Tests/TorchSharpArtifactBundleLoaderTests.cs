@@ -49,6 +49,29 @@ public sealed class TorchSharpArtifactBundleLoaderTests
     }
 
     [TestMethod]
+    public void Load_WhenDirectoryDoesNotExist_ThrowsDirectoryNotFoundException()
+    {
+        var missingPath = Path.Combine(_root, "missing");
+
+        Assert.ThrowsExactly<DirectoryNotFoundException>(
+            () => new TorchSharpArtifactBundleLoader().Load(missingPath));
+    }
+
+    [TestMethod]
+    public void Load_WhenContractIsUnsupported_ThrowsInvalidDataException()
+    {
+        WriteBundle();
+        var manifestPath = Path.Combine(_root, "manifest.json");
+        var manifest = JsonSerializer.Deserialize<Dictionary<string, object>>(
+            File.ReadAllText(manifestPath))!;
+        manifest["contractType"] = "unknown-v1";
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
+
+        Assert.ThrowsExactly<InvalidDataException>(
+            () => new TorchSharpArtifactBundleLoader().Load(_root));
+    }
+
+    [TestMethod]
     public void Provider_WhenScriptedModelIsInvalid_ThrowsInvalidDataException()
     {
         WriteBundle();

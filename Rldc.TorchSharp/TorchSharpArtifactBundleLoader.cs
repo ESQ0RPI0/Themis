@@ -40,7 +40,10 @@ public sealed class TorchSharpArtifactBundleLoader
         ValidateManifest(manifest);
         ValidateFile(fullRoot, manifest.WeightsFile, "weights");
         ValidateFile(fullRoot, manifest.TokenizerFile, "tokenizer");
-        ValidateFile(fullRoot, manifest.ScriptedModelFile, "scripted model");
+        if (manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
+            ValidateFile(fullRoot, manifest.OnnxModelFile!, "ONNX model");
+        else
+            ValidateFile(fullRoot, manifest.ScriptedModelFile, "scripted model");
         ValidateTokenizer(fullRoot, manifest);
         foreach (var artifact in manifest.Files)
             ValidateFile(fullRoot, artifact.Path, "declared artifact", artifact);
@@ -62,18 +65,50 @@ public sealed class TorchSharpArtifactBundleLoader
             throw new InvalidDataException("TorchSharp manifest weightsFile is required.");
         if (string.IsNullOrWhiteSpace(manifest.TokenizerFile))
             throw new InvalidDataException("TorchSharp manifest tokenizerFile is required.");
-        if (string.IsNullOrWhiteSpace(manifest.ScriptedModelFile))
-            throw new InvalidDataException("TorchSharp manifest scriptedModelFile is required.");
-        var contract = manifest.ScriptedModelContract
-            ?? throw new InvalidDataException("TorchSharp manifest scriptedModelContract is required.");
-        if (contract.SequenceLength <= 0)
-            throw new InvalidDataException("TorchSharp scripted model sequenceLength must be positive.");
-        if (string.IsNullOrWhiteSpace(contract.TokenIdsInput) ||
-            string.IsNullOrWhiteSpace(contract.AttentionMaskInput) ||
-            string.IsNullOrWhiteSpace(contract.ChoiceLogitsOutput) ||
-            string.IsNullOrWhiteSpace(contract.ScoreLogitsOutput) ||
-            string.IsNullOrWhiteSpace(contract.NoulLogitsOutput))
-            throw new InvalidDataException("TorchSharp scripted model input and output names are required.");
+        var runtime = manifest.Runtime.Trim().ToLowerInvariant();
+        if (runtime is not ("torchscript" or "onnx"))
+            throw new InvalidDataException($"Unsupported model runtime '{manifest.Runtime}'.");
+        if (runtime == "torchscript" && string.IsNullOrWhiteSpace(manifest.ScriptedModelFile))
+            throw new InvalidDataException("TorchScript manifests require scriptedModelFile.");
+        if (runtime == "onnx" && string.IsNullOrWhiteSpace(manifest.OnnxModelFile))
+            throw new InvalidDataException("ONNX manifests require onnxModelFile.");
+        if (manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
+        {
+            var layaContract = manifest.LayaModelContract
+                ?? throw new InvalidDataException("Laya manifests require layaModelContract.");
+            if (layaContract.SequenceLength <= 0 || layaContract.MaxOptions < 2)
+                throw new InvalidDataException("Laya model sequenceLength and maxOptions must be positive.");
+        }
+        else if (manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
+        {
+            var transformersContract = manifest.TransformersModelContract
+                ?? throw new InvalidDataException("Transformers manifests require transformersModelContract.");
+            if (transformersContract.SequenceLength <= 0 || transformersContract.LabelCount <= 0)
+                throw new InvalidDataException("Transformers sequenceLength and labelCount must be positive.");
+            if (string.IsNullOrWhiteSpace(transformersContract.TokenIdsInput) ||
+                string.IsNullOrWhiteSpace(transformersContract.AttentionMaskInput) ||
+                string.IsNullOrWhiteSpace(transformersContract.LogitsOutput))
+                throw new InvalidDataException("Transformers model input and output names are required.");
+        }
+        else if (manifest.ContractType.Equals("typed-heads", StringComparison.OrdinalIgnoreCase))
+        {
+            var contract = manifest.ScriptedModelContract
+                ?? throw new InvalidDataException("Typed-head manifests require scriptedModelContract.");
+            if (contract.SequenceLength <= 0)
+                throw new InvalidDataException("TorchSharp scripted model sequenceLength must be positive.");
+            if (string.IsNullOrWhiteSpace(contract.TokenIdsInput) ||
+                string.IsNullOrWhiteSpace(contract.AttentionMaskInput) ||
+                string.IsNullOrWhiteSpace(contract.ChoiceLogitsOutput) ||
+                string.IsNullOrWhiteSpace(contract.ScoreLogitsOutput) ||
+                string.IsNullOrWhiteSpace(contract.NoulLogitsOutput))
+                throw new InvalidDataException("TorchSharp scripted model input and output names are required.");
+        }
+        else
+        {
+            throw new InvalidDataException(
+                $"Unsupported model contract '{manifest.ContractType}'. " +
+                "Supported contracts are typed-heads, laya-v1, and transformers-sequence-classification-v1.");
+        }
         if (manifest.InputShape is null)
             throw new InvalidDataException("TorchSharp manifest inputShape is required.");
         ValidateShape(manifest.InputShape, "inputShape");

@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
     <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.2" />
     <PackageReference Include="TorchSharp" Version="0.107.0" />
   </ItemGroup>
 

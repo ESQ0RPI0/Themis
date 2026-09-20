@@ -24,20 +24,41 @@ public static class RldcServiceCollectionExtensions
         services.AddSingleton<IJsonWrapper, JsonWrapper>();
         services.AddSingleton<DeterministicFakeProvider>();
         services.AddSingleton<IInferenceProvider>(x => x.GetRequiredService<DeterministicFakeProvider>());
+        services.AddSingleton<IModelArtifactSource>(x =>
+        {
+            var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
+            var sourceOptions = new HuggingFaceModelSourceOptions
+            {
+                CacheDirectory = options.HuggingFaceCacheDirectory
+                    ?? Path.Combine(AppContext.BaseDirectory, "rldc-model-cache"),
+                AccessToken = options.HuggingFaceAccessToken,
+                ReadTokenFromEnvironment = options.HuggingFaceReadTokenFromEnvironment
+            };
+            return new HuggingFaceModelArtifactSource(new HttpClient(), sourceOptions);
+        });
         services.AddSingleton<IDecisionInferenceProvider>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
             if (options.UseDeterministicProvider)
                 return x.GetRequiredService<DeterministicFakeProvider>();
 
-            if (string.IsNullOrWhiteSpace(options.ModelBundlePath))
+            if (!string.IsNullOrWhiteSpace(options.ModelBundlePath))
+                return new TorchSharpDecisionInferenceProvider(options.ModelBundlePath);
+
+            if (!string.IsNullOrWhiteSpace(options.HuggingFaceRepositoryId))
             {
-                throw new InvalidOperationException(
-                    "Rldc requires RldcOptions.ModelBundlePath for real local inference. " +
-                    "Set UseDeterministicProvider=true only for tests or development.");
+                return new RemoteModelDecisionInferenceProvider(
+                    x.GetRequiredService<IModelArtifactSource>(),
+                    new ModelArtifactReference
+                    {
+                        RepositoryId = options.HuggingFaceRepositoryId,
+                        Revision = options.HuggingFaceRevision
+                    });
             }
 
-            return new TorchSharpDecisionInferenceProvider(options.ModelBundlePath);
+            throw new InvalidOperationException(
+                "Rldc requires RldcOptions.ModelBundlePath or HuggingFaceRepositoryId for real inference. " +
+                "Set UseDeterministicProvider=true only for tests or development.");
         });
         services.AddSingleton<IModelRouter>(x => new ModelRouter([], x.GetRequiredService<IInferenceProvider>()));
         services.AddSingleton<DecisionRouter>(x =>

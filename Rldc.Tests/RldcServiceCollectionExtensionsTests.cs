@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
+using Rldc.TorchSharp;
 
 namespace Rldc.Tests;
 
@@ -27,5 +28,21 @@ public sealed class RldcServiceCollectionExtensionsTests
         var inferenceProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
 
         Assert.IsInstanceOfType<DeterministicFakeProvider>(inferenceProvider);
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenHuggingFaceRepositoryIsConfigured_ResolvesLazyRemoteProvider()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc(options =>
+        {
+            options.HuggingFaceRepositoryId = "owner/model";
+            options.HuggingFaceRevision = "revision";
+        });
+        using var provider = services.BuildServiceProvider();
+
+        var inferenceProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
+
+        Assert.IsInstanceOfType<RemoteModelDecisionInferenceProvider>(inferenceProvider);
     }
 }
