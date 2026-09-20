@@ -7,10 +7,11 @@ does not export SafeTensors or Transformers checkpoints.
 
 ```powershell
 dotnet run --project .\Rldc.ModelTools -- pack `
-  --source https://huggingface.co/receptron/laya-onnx `
-  --model-file laya.onnx `
+  --source https://huggingface.co/sevenreasons/laya-onnx-fp16 `
+  --model-file model.onnx `
   --tokenizer-file tokenizer/tokenizer.json `
-  --output .\artifacts\receptron-laya `
+  --config-file rl_agent_config.json `
+  --output E:\HuggingFaceModels\sevenreasons-laya-onnx-fp16 `
   --sequence-length 512 `
   --max-options 32
 ```
@@ -23,8 +24,12 @@ calculates artifact hashes, and writes an Rldc `manifest.json`.
 
 ```powershell
 dotnet run --project .\Rldc.ModelTools -- validate `
-  --bundle .\artifacts\receptron-laya
+  --bundle E:\HuggingFaceModels\sevenreasons-laya-onnx-fp16
 ```
+
+The real-model integration test uses this bundle by default. Override the
+defaults with `RLDC_MODEL_PATH`, `RLDC_LAYA_ONNX_BUNDLE`, or
+`RLDC_LAYA_ONNX_SOURCE` when running against another prepared model.
 
 Validation loads the same manifest and ONNX runtime path used by the SDK and
 runs choice, score, and noul fixtures.

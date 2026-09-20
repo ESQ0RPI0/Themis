@@ -8,12 +8,28 @@ namespace Rldc.Tests;
 [TestClass]
 public sealed class LayaOnnxIntegrationTests
 {
+    private const string ModelSourceEnvironmentVariable = "RLDC_LAYA_ONNX_SOURCE";
+    private const string ModelRootEnvironmentVariable = "RLDC_MODEL_PATH";
+    private const string BundleEnvironmentVariable = "RLDC_LAYA_ONNX_BUNDLE";
+    private const string DefaultModelSource = "https://huggingface.co/sevenreasons/laya-onnx-fp16";
+    private const string DefaultModelRoot = @"E:\HuggingFaceModels";
+    private const string DefaultBundleDirectoryName = "sevenreasons-laya-onnx-fp16";
+
     [TestMethod]
-    public async Task GeneratedBundleAnswersChoiceScoreAndNoulQuestions()
+    public async Task InferAsync_WhenPreparedSevenReasonsBundleIsAvailable_ReturnsAllTypedAnswers()
     {
-        var bundlePath = Environment.GetEnvironmentVariable("RLDC_LAYA_ONNX_BUNDLE");
-        if (string.IsNullOrWhiteSpace(bundlePath))
-            Assert.Inconclusive("Set RLDC_LAYA_ONNX_BUNDLE to run the opt-in real-model integration test.");
+        var modelSource = GetEnvironmentValueOrDefault(ModelSourceEnvironmentVariable, DefaultModelSource);
+        var modelRoot = GetEnvironmentValueOrDefault(ModelRootEnvironmentVariable, DefaultModelRoot);
+        var bundlePath = GetEnvironmentValueOrDefault(
+            BundleEnvironmentVariable,
+            Path.Combine(modelRoot, DefaultBundleDirectoryName));
+        if (!Directory.Exists(bundlePath))
+        {
+            Assert.Inconclusive(
+                $"Prepared bundle '{bundlePath}' was not found. " +
+                $"Prepare {modelSource} with Rldc.ModelTools and set {BundleEnvironmentVariable} " +
+                "to override the bundle path.");
+        }
 
         using var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         using var provider = new OnnxDecisionInferenceProvider(bundle);
@@ -41,5 +57,11 @@ public sealed class LayaOnnxIntegrationTests
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["choice"]);
         Assert.IsInstanceOfType<ScoreAnswer>(response.Answers["score"]);
         Assert.IsInstanceOfType<NoulAnswer>(response.Answers["noul"]);
+    }
+
+    private static string GetEnvironmentValueOrDefault(string name, string fallback)
+    {
+        var value = Environment.GetEnvironmentVariable(name);
+        return string.IsNullOrWhiteSpace(value) ? fallback : value;
     }
 }

@@ -285,33 +285,57 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results,
         string outputName)
     {
-        var output = results.FirstOrDefault(value => value.Name.Equals(outputName, StringComparison.Ordinal));
-        if (output is null)
-            throw new InvalidDataException($"ONNX output '{outputName}' was not returned by the model.");
-        var tensor = output.AsTensor<float>();
-        if (tensor.Rank != 2)
-            throw new InvalidDataException($"ONNX output '{outputName}' must have rank 2.");
-        var values = tensor.ToArray();
-        var width = tensor.Dimensions[1];
-        return Enumerable.Range(0, tensor.Dimensions[0])
-            .Select(row => values.Skip(row * width).Take(width).ToArray())
-            .ToArray();
+        return ReadFloatOutput(results, outputName);
     }
 
     private static float[][] ReadMarkerOutput(
         IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results,
         string outputName)
     {
+        return ReadFloatOutput(results, outputName);
+    }
+
+    private static float[][] ReadFloatOutput(
+        IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results,
+        string outputName)
+    {
         var output = results.FirstOrDefault(value => value.Name.Equals(outputName, StringComparison.Ordinal));
         if (output is null)
             throw new InvalidDataException($"ONNX output '{outputName}' was not returned by the model.");
-        var tensor = output.AsTensor<float>();
+
+        return output.Value switch
+        {
+            Tensor<float> tensor => ConvertTensor(tensor, outputName),
+            Tensor<Half> tensor => ConvertTensor(tensor, outputName, static value => (float)value),
+            Tensor<Float16> tensor => ConvertTensor(tensor, outputName, static value => value.ToFloat()),
+            _ => throw new InvalidDataException(
+                $"ONNX output '{outputName}' must be a float32 or float16 rank-2 tensor; " +
+                $"runtime type was '{output.Value?.GetType().FullName ?? "null"}'.")
+        };
+    }
+
+    private static float[][] ConvertTensor(
+        Tensor<float> tensor,
+        string outputName)
+    {
+        return ConvertTensor(tensor, outputName, static value => value);
+    }
+
+    private static float[][] ConvertTensor<T>(
+        Tensor<T> tensor,
+        string outputName,
+        Func<T, float> convert)
+    {
         if (tensor.Rank != 2)
             throw new InvalidDataException($"ONNX output '{outputName}' must have rank 2.");
         var values = tensor.ToArray();
         var width = tensor.Dimensions[1];
         return Enumerable.Range(0, tensor.Dimensions[0])
-            .Select(row => values.Skip(row * width).Take(width).ToArray())
+            .Select(row => values
+                .Skip(row * width)
+                .Take(width)
+                .Select(convert)
+                .ToArray())
             .ToArray();
     }
 
