@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common;
+namespace Rldc.Common.Requests;
 
 /// <summary>Describes state and questions for a decision inference request.</summary>
 public sealed record DecisionRequest

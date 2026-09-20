@@ -1,6 +1,7 @@
 using Rldc.Common;
+using Rldc.Common.Requests;
 
-namespace Rldc.Core;
+namespace Rldc.Core.Interfaces;
 
 /// <summary>Routes requests to matching workflows.</summary>
 public interface IWorkflowRouter

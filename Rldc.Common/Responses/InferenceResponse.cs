@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Rldc.Common.Responses;
 
 /// <summary>Represents InferenceResponse data exchanged by the library.</summary>
 /// <param name="Text">Gets the Text value.</param>

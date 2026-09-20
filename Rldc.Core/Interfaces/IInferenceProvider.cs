@@ -1,6 +1,7 @@
-using Rldc.Common;
+using Rldc.Common.Requests;
+using Rldc.Common.Responses;
 
-namespace Rldc.Core;
+namespace Rldc.Core.Interfaces;
 
 /// <summary>Provides conversational inference for routed requests.</summary>
 public interface IInferenceProvider

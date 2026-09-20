@@ -1,4 +1,4 @@
-namespace Rldc.Core;
+namespace Rldc.Core.Interfaces;
 
 /// <summary>Resolves remote model references into validated local artifacts.</summary>
 public interface IModelArtifactSource

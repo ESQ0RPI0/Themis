@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Rldc.Common.Requests;
 
 /// <summary>Represents WorkflowRequest data exchanged by the library.</summary>
 /// <param name="Name">Gets the Name value.</param>

@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Rldc.Common.Requests;
 
 /// <summary>Represents InferenceRequest data exchanged by the library.</summary>
 /// <param name="Model">Gets the Model value.</param>

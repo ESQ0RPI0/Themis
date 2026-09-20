@@ -1,6 +1,7 @@
 using Rldc.Common;
+using Rldc.Common.Requests;
 
-namespace Rldc.Core;
+namespace Rldc.Core.Interfaces;
 
 /// <summary>Defines a workflow that can process a named request.</summary>
 public interface IWorkflow

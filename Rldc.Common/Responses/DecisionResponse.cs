@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common;
+namespace Rldc.Common.Responses;
 
 /// <summary>Contains typed answers, model usage, and optional routing metadata.</summary>
 /// <param name="Answers">Answers keyed by question identifier.</param>

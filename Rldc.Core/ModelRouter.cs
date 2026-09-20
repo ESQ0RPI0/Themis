@@ -1,3 +1,5 @@
+using Rldc.Core.Interfaces;
+
 namespace Rldc.Core;
 
 /// <summary>Resolves model identifiers to inference providers.</summary>

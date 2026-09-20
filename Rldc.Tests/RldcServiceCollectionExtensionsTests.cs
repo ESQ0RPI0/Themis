@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
+using Rldc.Core.Interfaces;
 using Rldc.Inference;
 
 namespace Rldc.Tests;

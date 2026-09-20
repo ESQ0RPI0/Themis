@@ -2,7 +2,10 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
 using Rldc.Common;
-using Rldc.Core;
+using Rldc.Common.Answers;
+using Rldc.Common.Requests;
+using Rldc.Common.Responses;
+using Rldc.Core.Interfaces;
 
 namespace Rldc.Inference;
 

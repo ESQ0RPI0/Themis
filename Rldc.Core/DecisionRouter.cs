@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Rldc.Common;
+using Rldc.Common.Requests;
+using Rldc.Common.Responses;
+using Rldc.Core.Interfaces;
 
 namespace Rldc.Core;
 
@@ -104,13 +107,23 @@ public sealed class DecisionRouter
     public RoutingMetadata Route(DecisionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!string.IsNullOrWhiteSpace(request.Model)) return new(CanonicalModel(request.Model), "explicit model", request.Language);
-        if (string.Equals(request.Task, "typed_decisions", StringComparison.OrdinalIgnoreCase) || string.Equals(request.Task, "typed-decisions", StringComparison.OrdinalIgnoreCase)) return new("typed-decisions", "explicit task", request.Language);
+        if (!string.IsNullOrWhiteSpace(request.Model))
+            return new(CanonicalModel(request.Model), "explicit model", request.Language);
+
+        if (string.Equals(request.Task, "typed_decisions", StringComparison.OrdinalIgnoreCase) || string.Equals(request.Task, "typed-decisions", StringComparison.OrdinalIgnoreCase)) 
+            return new("typed-decisions", "explicit task", request.Language);
+
         var workflow = MatchTypedWorkflow(request);
-        if (_options.AutoTaskDetection && workflow is not null) return new("typed-decisions", $"exact typed-workflow detection: {workflow}", request.Language, Workflow: workflow);
-        if (!string.IsNullOrWhiteSpace(request.Language)) return RouteLanguage(request.Language, "explicit language");
+        if (_options.AutoTaskDetection && workflow is not null) 
+            return new("typed-decisions", $"exact typed-workflow detection: {workflow}", request.Language, Workflow: workflow);
+
+        if (!string.IsNullOrWhiteSpace(request.Language)) 
+            return RouteLanguage(request.Language, "explicit language");
+
         var stateText = request.State.ValueKind == JsonValueKind.String ? request.State.GetString() ?? string.Empty : request.State.ToString();
-        if (string.IsNullOrWhiteSpace(stateText)) return new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
+        if (string.IsNullOrWhiteSpace(stateText)) 
+            return new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
+
         var detected = LanguageDetector.Detect(stateText);
         return detected.Script is not "unknown" ? RouteLanguage(detected.Language, "detected language/script", detected) : new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
     }

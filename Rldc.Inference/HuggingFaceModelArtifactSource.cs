@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Rldc.Core;
+using Rldc.Core.Interfaces;
 
 namespace Rldc.Inference;
 

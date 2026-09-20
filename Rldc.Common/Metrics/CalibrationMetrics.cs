@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Rldc.Common.Metrics;
 
 /// <summary>Represents CalibrationMetrics data exchanged by the library.</summary>
 /// <param name="Confidence">Gets the Confidence value.</param>
