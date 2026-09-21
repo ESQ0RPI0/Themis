@@ -6,13 +6,83 @@ not export checkpoints or load SafeTensors files.
 
 ## Projects
 
-- `Rldc.Common` contains decision contracts and deterministic utilities.
+- `Rldc.Common` contains decision contracts and shared value types.
 - `Rldc.Core` contains routing, orchestration, and provider abstractions.
 - `Rldc` is the dependency-injection composition root.
 - `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
 - `Rldc.ModelTools` packages existing Hugging Face ONNX repositories and
   validates prepared bundles.
+- `Rldc.Maf` adapts Rldc conversational inference to Microsoft Agent Framework
+  and `IChatClient`.
 - `Rldc.Tests` contains MSTest coverage.
+
+## Annotated decision contracts
+
+Classes, records, and structs can declare decision questions directly on their
+members instead of introducing a separate answer DTO:
+
+```csharp
+[DecisionContract(Name = "customer")]
+public sealed record CustomerDecision(
+    [property: Choice("Select a department.", "billing", "support")]
+    string Department,
+    [property: Score("Rate urgency.", "low", "medium", "high")]
+    double Urgency);
+```
+
+Use `AnnotatedDecisionContractInspector` to create a `DecisionRequest` from
+the contract state and materialize a matching `DecisionResponse`. Attributes
+accept constructor arguments and named properties such as `Name` and
+`CriteriaJson`; invalid contracts are rejected rather than guessed.
+
+The same metadata works with classes and structs, writable properties or
+fields, and constructor-based records:
+
+```csharp
+[DecisionContract(Name = "ticket")]
+public sealed class TicketDecision
+{
+    [Choice("Select the queue.", "billing", "support", Name = "queue")]
+    public string Queue { get; set; } = string.Empty;
+
+    [Noul("Is the ticket urgent?", Name = "urgent")]
+    public bool Urgent { get; set; }
+}
+
+var inspector = new AnnotatedDecisionContractInspector();
+var contract = inspector.Inspect<TicketDecision>();
+var request = contract.CreateRequest(new TicketDecision { Queue = "billing" });
+var answer = contract.Materialize<TicketDecision>(response);
+```
+
+For a type-level question, place `Choice`, `Score`, or `Noul` directly on a
+class or struct and use `Name`/`CriteriaJson` to define the contract:
+
+```csharp
+[Choice("Classify this state.", Name = "classification",
+    CriteriaJson = """["new","known"]""")]
+public sealed class ClassificationState
+{
+    public string Text { get; set; } = string.Empty;
+}
+```
+
+This produces one question for the whole state object; member-level
+annotations are preferred when several answers must be materialized.
+
+## Microsoft Agent Framework
+
+Reference `Rldc.Maf`, register the regular Rldc services, and then register
+the MAF adapter:
+
+```csharp
+services.AddRldc(options => options.Model = "english");
+services.AddRldcMaf(options => options.Model = "english");
+```
+
+This registers `IChatClient` and `RldcMafAgentFactory`. The MAF layer uses an
+Rldc-owned provider abstraction so applications can replace the default
+adapter without coupling the library to a particular chat vendor.
 
 ## Configure a model
 
@@ -46,11 +116,9 @@ The repository must already contain `manifest.json`, the declared ONNX file,
 tokenizer, and any external ONNX data files. The SDK downloads and validates
 those files on a cache miss; it does not run a preparation script.
 
-For deterministic tests only:
-
-```csharp
-services.AddRldc(options => options.UseDeterministicProvider = true);
-```
+For a non-ONNX provider, register an implementation of
+`IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Rldc does not
+register a deterministic provider in production.
 
 ## Prepare an existing ONNX repository
 
@@ -75,8 +143,7 @@ calculates hashes, and writes `manifest.json`. It does not convert the model.
 Publish the resulting directory to a versioned Hugging Face repository or
 place it below `ModelStorageDirectory`.
 
-Validate a prepared bundle and run deterministic choice, score, and noul
-fixtures:
+Validate a prepared bundle and run choice, score, and noul fixtures:
 
 ```powershell
 dotnet run --project .\Rldc.ModelTools -- validate `

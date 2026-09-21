@@ -64,4 +64,8 @@ public sealed record InferenceArtifactManifest
     /// <summary>Gets the files whose presence and optional checksums are validated.</summary>
     [JsonPropertyName("files")]
     public required IReadOnlyList<InferenceArtifactFile> Files { get; init; }
+
+    /// <summary>Gets the source metadata used to create the bundle.</summary>
+    [JsonPropertyName("source")]
+    public InferenceArtifactSource? Source { get; init; }
 }

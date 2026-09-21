@@ -1,0 +1,52 @@
+using Microsoft.Extensions.DependencyInjection;
+using Rldc.ModelTools;
+
+namespace Rldc.Tests;
+
+[TestClass]
+public sealed class ModelPackingTests
+{
+    [TestMethod]
+    public void AddRldcModelPackers_WhenBuiltInFormatIsRequested_ReturnsLayaPacker()
+    {
+        var services = new ServiceCollection()
+            .AddRldcModelPackers();
+        using var provider = services.BuildServiceProvider();
+
+        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(LayaOnnxModelPacker.DefaultFormatKey);
+
+        Assert.IsInstanceOfType<LayaOnnxModelPacker>(packer);
+    }
+
+    [TestMethod]
+    public void ModelPackerRegistry_WhenFormatIsMissing_ThrowsKeyNotFoundException()
+    {
+        var services = new ServiceCollection()
+            .AddRldcModelPackers();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.ThrowsExactly<KeyNotFoundException>(
+            () => provider.GetRequiredService<IModelPackerRegistry>().Get("custom-model"));
+    }
+
+    [TestMethod]
+    public void AddRldcModelPackers_WhenCustomKeyedPackerIsRegistered_ResolvesCustomImplementation()
+    {
+        var services = new ServiceCollection()
+            .AddKeyedSingleton<IModelPacker, TestModelPacker>("custom-model")
+            .AddSingleton<IModelPackerRegistry, ModelPackerRegistry>();
+        using var provider = services.BuildServiceProvider();
+
+        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get("custom-model");
+
+        Assert.IsInstanceOfType<TestModelPacker>(packer);
+    }
+
+    private sealed class TestModelPacker : IModelPacker
+    {
+        public string FormatKey => "custom-model";
+
+        public Task PackAsync(ModelPackRequest request, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+}

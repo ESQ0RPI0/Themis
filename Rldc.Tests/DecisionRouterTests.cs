@@ -10,7 +10,7 @@ public sealed class DecisionRouterTests
     [TestMethod]
     public async Task PredictAsync_WithTypedQuestions_ReturnsAllAnswerVariants()
     {
-        var provider = new DeterministicDecisionInferenceProvider();
+        var provider = new TestDecisionInferenceProvider();
         var router = new DecisionRouter(provider);
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement("A duplicate invoice may cause churn."),
@@ -30,7 +30,7 @@ public sealed class DecisionRouterTests
     [TestMethod]
     public void Route_WithExplicitModel_WinsOverTaskAndLanguage()
     {
-        var router = new DecisionRouter(new DeterministicDecisionInferenceProvider());
+        var router = new DecisionRouter(new TestDecisionInferenceProvider());
         var request = new DecisionRequest(JsonSerializer.SerializeToElement("Привет"), new Dictionary<string, QuestionDefinition>(), "multi", "typed_decisions", "en");
 
         var result = router.Route(request);

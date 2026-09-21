@@ -20,18 +20,6 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenDeterministicProviderIsExplicitlyEnabled_ResolvesProvider()
-    {
-        var services = new ServiceCollection();
-        services.AddRldc(options => options.UseDeterministicProvider = true);
-        using var provider = services.BuildServiceProvider();
-
-        var inferenceProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
-
-        Assert.IsInstanceOfType<DeterministicFakeProvider>(inferenceProvider);
-    }
-
-    [TestMethod]
     public void AddRldc_WhenHuggingFaceRepositoryIsConfigured_ResolvesLazyRemoteProvider()
     {
         var services = new ServiceCollection();

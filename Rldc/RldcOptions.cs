@@ -22,9 +22,6 @@ public sealed class RldcOptions
     /// <summary>Gets or sets whether HF_TOKEN may provide the access token.</summary>
     public bool HuggingFaceReadTokenFromEnvironment { get; set; } = true;
 
-    /// <summary>Gets or sets whether deterministic inference is explicitly enabled.</summary>
-    public bool UseDeterministicProvider { get; set; }
-
     /// <summary>Gets or sets the maximum number of cached models.</summary>
     public int ModelCacheCapacity { get; set; } = 4;
 

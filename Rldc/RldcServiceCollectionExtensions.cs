@@ -23,8 +23,6 @@ public static class RldcServiceCollectionExtensions
             services.Configure(configure);
         }
         services.AddSingleton<IJsonWrapper, JsonWrapper>();
-        services.AddSingleton<DeterministicFakeProvider>();
-        services.AddSingleton<IInferenceProvider>(x => x.GetRequiredService<DeterministicFakeProvider>());
         services.AddSingleton<IModelArtifactSource>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
@@ -40,9 +38,6 @@ public static class RldcServiceCollectionExtensions
         services.AddSingleton<IDecisionInferenceProvider>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
-            if (options.UseDeterministicProvider)
-                return x.GetRequiredService<DeterministicFakeProvider>();
-
             if (!string.IsNullOrWhiteSpace(options.Model))
             {
                 if (Uri.TryCreate(options.Model, UriKind.Absolute, out var modelUri))
@@ -59,7 +54,7 @@ public static class RldcServiceCollectionExtensions
 
             throw new InvalidOperationException(
                 "Rldc requires RldcOptions.Model to contain a local model name or Hugging Face URL. " +
-                "Set UseDeterministicProvider=true only for tests or development.");
+                "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
         services.AddSingleton<IModelRouter>(x => new ModelRouter([], x.GetRequiredService<IInferenceProvider>()));
         services.AddSingleton<DecisionRouter>(x =>
