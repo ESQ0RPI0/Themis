@@ -10,6 +10,7 @@
   </Folder>
   <Project Path="Rldc.Common/Rldc.Common.csproj" />
   <Project Path="Rldc.Core/Rldc.Core.csproj" />
+  <Project Path="Rldc.Engine/Rldc.Engine.csproj" Id="bbaa6a75-e33f-439a-b359-cfe9031d8fab" />
   <Project Path="Rldc.Inference/Rldc.Inference.csproj" />
   <Project Path="Rldc/Rldc.csproj" />
 </Solution>

@@ -14,6 +14,7 @@ public sealed class DecisionRouterTests
         var router = new DecisionRouter(provider);
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement("A duplicate invoice may cause churn."),
+            "What typed decisions should be made about this customer state?",
             new Dictionary<string, QuestionDefinition>
             {
                 ["department"] = new(QuestionType.Choice, "Which department?", JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["billing"] = "payments", ["support"] = "help" })),
@@ -23,7 +24,7 @@ public sealed class DecisionRouterTests
 
         var result = await router.PredictAsync(request, CancellationToken.None);
 
-        Assert.AreEqual(3, result.Answers.Count);
+        Assert.HasCount(3, result.Answers);
         Assert.AreEqual("english", result.Model);
     }
 
@@ -31,7 +32,13 @@ public sealed class DecisionRouterTests
     public void Route_WithExplicitModel_WinsOverTaskAndLanguage()
     {
         var router = new DecisionRouter(new TestDecisionInferenceProvider());
-        var request = new DecisionRequest(JsonSerializer.SerializeToElement("Привет"), new Dictionary<string, QuestionDefinition>(), "multi", "typed_decisions", "en");
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement("Привет"),
+            "What decision should be made about this message?",
+            new Dictionary<string, QuestionDefinition>(),
+            "multi",
+            "typed_decisions",
+            "en");
 
         var result = router.Route(request);
 

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Rldc.ModelTools;
+namespace Rldc.Core.Packing;
 
 /// <summary>Describes one model-packing implementation.</summary>
 public interface IModelPacker
@@ -69,16 +69,15 @@ public sealed class ModelPackerRegistry(IServiceProvider services) : IModelPacke
     }
 }
 
-/// <summary>Registers the built-in and keyed model packers.</summary>
+/// <summary>Registers the generic keyed model-packer registry.</summary>
 public static class ModelPackerServiceCollectionExtensions
 {
-    /// <summary>Adds the built-in Laya ONNX packer.</summary>
+    /// <summary>Adds the generic model-packer registry.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <returns>The same service collection.</returns>
     public static IServiceCollection AddRldcModelPackers(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddKeyedSingleton<IModelPacker, LayaOnnxModelPacker>(LayaOnnxModelPacker.DefaultFormatKey);
         services.AddSingleton<IModelPackerRegistry, ModelPackerRegistry>();
         return services;
     }

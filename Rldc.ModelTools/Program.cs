@@ -2,8 +2,10 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Common;
 using Rldc.Common.Requests;
+using Rldc.Core.Packing;
 using Rldc.Inference;
-using Rldc.ModelTools;
+using Rldc.Inference.Extensions;
+using Rldc.Inference.Onnx;
 
 return await ModelTools.RunAsync(args);
 
@@ -41,7 +43,7 @@ internal static class ModelTools
             SequenceLength = options.GetInt("sequence-length", 512),
             MaxOptions = options.GetInt("max-options", 32)
         };
-        var services = new ServiceCollection().AddRldcModelPackers().BuildServiceProvider();
+        var services = new ServiceCollection().AddRldcOnnxModelPackers().BuildServiceProvider();
         await services.GetRequiredService<IModelPackerRegistry>()
             .Get(format)
             .PackAsync(request)
@@ -57,6 +59,7 @@ internal static class ModelTools
         using var provider = new OnnxDecisionInferenceProvider(bundle);
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new { text = "Rldc ONNX validation fixture" }),
+            "What typed decision does this state represent?",
             new Dictionary<string, QuestionDefinition>
             {
                 ["choice"] = new(

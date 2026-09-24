@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Rldc.Common;
+using Rldc.Common.Interfaces;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;

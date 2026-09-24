@@ -21,6 +21,12 @@ public sealed class AnnotatedDecisionContractInspector
         if (!contractType.IsClass && !contractType.IsValueType)
             throw new ArgumentException("Decision contracts must be classes, records, or structs.", nameof(contractType));
 
+        var contractAttribute = contractType.GetCustomAttributes<DecisionContractAttribute>(true).SingleOrDefault()
+            ?? throw new ArgumentException(
+                $"Type '{contractType.FullName}' must have a DecisionContractAttribute.",
+                nameof(contractType));
+        var questionAttributes = contractType.GetCustomAttributes<DecisionQuestionAttribute>(true).ToArray();
+        var centralQuestion = ResolveCentralQuestion(contractAttribute, questionAttributes, contractType);
         var typeAttribute = contractType.GetCustomAttributes<DecisionAttribute>(true).SingleOrDefault();
         var members = contractType
             .GetMembers(BindingFlags.Instance | BindingFlags.Public)
@@ -43,7 +49,30 @@ public sealed class AnnotatedDecisionContractInspector
         if (duplicate is not null)
             throw new ArgumentException($"Question name '{duplicate.Key}' is declared more than once.", nameof(contractType));
 
-        return new AnnotatedDecisionContract(contractType, questions);
+        return new AnnotatedDecisionContract(contractType, centralQuestion, questions);
+    }
+
+    private static string ResolveCentralQuestion(
+        DecisionContractAttribute contractAttribute,
+        IReadOnlyList<DecisionQuestionAttribute> questionAttributes,
+        Type contractType)
+    {
+        var propertyQuestion = string.IsNullOrWhiteSpace(contractAttribute.Question)
+            ? null
+            : contractAttribute.Question.Trim();
+        if (questionAttributes.Count > 1)
+            throw new ArgumentException(
+                $"Type '{contractType.FullName}' declares more than one DecisionQuestionAttribute.",
+                nameof(contractType));
+        var attributeQuestion = questionAttributes.SingleOrDefault()?.Question;
+        if (propertyQuestion is not null && attributeQuestion is not null)
+            throw new ArgumentException(
+                $"Type '{contractType.FullName}' must declare the central question either on DecisionContractAttribute.Question or DecisionQuestionAttribute, not both.",
+                nameof(contractType));
+        return propertyQuestion ?? attributeQuestion
+            ?? throw new ArgumentException(
+                $"Type '{contractType.FullName}' must declare a central decision question.",
+                nameof(contractType));
     }
 
     private static AnnotatedQuestion CreateQuestion(

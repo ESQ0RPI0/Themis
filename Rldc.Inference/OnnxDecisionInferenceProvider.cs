@@ -6,6 +6,7 @@ using Rldc.Common.Answers;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
 using Rldc.Core.Interfaces;
+using Rldc.Inference.Onnx;
 
 namespace Rldc.Inference;
 
@@ -50,7 +51,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     /// <param name="model">Model identifier requested by the router.</param>
     /// <param name="cancellationToken">Token used to cancel inference.</param>
     /// <returns>The typed decision response produced by the ONNX model.</returns>
-    public Task<DecisionResponse> InferAsync(
+    public async Task<DecisionResponse> InferAsync(
         DecisionRequest request,
         string model,
         CancellationToken cancellationToken = default)
@@ -61,16 +62,19 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         cancellationToken.ThrowIfCancellationRequested();
         if (!model.Equals(_bundle.Manifest.ModelId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Model '{model}' does not match bundle modelId '{_bundle.Manifest.ModelId}'.");
+
         if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
-            return InferLayaAsync(request, cancellationToken);
+            return await InferLayaAsync(request, cancellationToken);
+
         if (_bundle.Manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
-            return InferTransformersAsync(request, cancellationToken);
+            return await InferTransformersAsync(request, cancellationToken);
 
         var contract = _bundle.Manifest.TypedHeadsModelContract
             ?? throw new InvalidDataException("Typed-head ONNX manifests require typedHeadsModelContract.");
         var texts = request.Questions
-            .Select(question => $"{request.State}\n{question.Value.Instructions}")
+            .Select(question => $"{request.CentralQuestion}\n{request.State}\n{question.Value.Instructions}")
             .ToArray();
+
         var sequenceLength = contract.SequenceLength;
         var ids = new long[texts.Length * sequenceLength];
         var masks = new long[ids.Length];
@@ -83,7 +87,6 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                 ids[row * sequenceLength + column] = tokens[column];
                 masks[row * sequenceLength + column] = 1;
             }
-
         }
 
         var inputShape = new[] { texts.Length, sequenceLength };
@@ -92,6 +95,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             NamedOnnxValue.CreateFromTensor(contract.TokenIdsInput, new DenseTensor<long>(ids, inputShape)),
             NamedOnnxValue.CreateFromTensor(contract.AttentionMaskInput, new DenseTensor<long>(masks, inputShape))
         };
+
         if (contract.TokenTypeIdsInput is not null)
             inputs.Add(NamedOnnxValue.CreateFromTensor(
                 contract.TokenTypeIdsInput,
@@ -114,10 +118,10 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             };
         }
 
-        return Task.FromResult(new DecisionResponse(
+        return new DecisionResponse(
             answers,
             _bundle.Manifest.ModelId,
-            new(ids.Length, request.Questions.Count)));
+            new(ids.Length, request.Questions.Count));
     }
 
     private Task<DecisionResponse> InferTransformersAsync(
@@ -127,7 +131,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         var contract = _bundle.Manifest.TransformersModelContract
             ?? throw new InvalidDataException("Transformers ONNX manifests require transformersModelContract.");
         var texts = request.Questions
-            .Select(question => $"{request.State}\n{question.Value.Instructions}")
+            .Select(question => $"{request.CentralQuestion}\n{request.State}\n{question.Value.Instructions}")
             .ToArray();
         var ids = new long[texts.Length * contract.SequenceLength];
         var masks = new long[ids.Length];
@@ -184,7 +188,9 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             ?? throw new InvalidDataException("Laya ONNX manifests require layaModelContract.");
         var tokenizer = _layaTokenizer
             ?? throw new InvalidDataException("Laya ONNX tokenizer was not initialized.");
-        var rows = request.Questions.Select(question => BuildLayaRow(request.State, question.Value, contract, tokenizer)).ToArray();
+        var rows = request.Questions
+            .Select(question => BuildLayaRow(request.CentralQuestion, request.State, question.Value, contract, tokenizer))
+            .ToArray();
         var markerCount = rows.Max(row => row.MarkerPositions.Count);
         if (markerCount > contract.MaxOptions)
             throw new InvalidDataException($"The request contains {markerCount} options; the bundle supports {contract.MaxOptions}.");
@@ -343,13 +349,15 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     }
 
     private static LayaRow BuildLayaRow(
+        string centralQuestion,
         System.Text.Json.JsonElement state,
         QuestionDefinition question,
         LayaOnnxModelContract contract,
         LayaTokenizer tokenizer)
     {
         var options = RenderOptions(question);
-        var head = tokenizer.EncodeToIds($"{question.Type.ToString().ToLowerInvariant()} question: {question.Instructions.Replace("[MASK]", " ")}");
+        var head = tokenizer.EncodeToIds(
+            $"{centralQuestion}\n{question.Type.ToString().ToLowerInvariant()} question: {question.Instructions.Replace("[MASK]", " ")}");
         var optionTokens = options
             .Select(option => new[] { tokenizer.MaskTokenId }
                 .Concat(tokenizer.EncodeToIds($" {option.Replace("[MASK]", " ")}").Take(48))

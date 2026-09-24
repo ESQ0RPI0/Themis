@@ -7,11 +7,12 @@ not export checkpoints or load SafeTensors files.
 ## Projects
 
 - `Rldc.Common` contains decision contracts and shared value types.
-- `Rldc.Core` contains routing, orchestration, and provider abstractions.
+- `Rldc.Core` contains routing, orchestration, provider abstractions, and
+  generic model-packing contracts/registry.
 - `Rldc` is the dependency-injection composition root.
 - `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
-- `Rldc.ModelTools` packages existing Hugging Face ONNX repositories and
-  validates prepared bundles.
+- `Rldc.ModelTools` provides the CLI presentation layer for model packing and
+  bundle validation.
 - `Rldc.Maf` adapts Rldc conversational inference to Microsoft Agent Framework
   and `IChatClient`.
 - `Rldc.Tests` contains MSTest coverage.
@@ -22,7 +23,7 @@ Classes, records, and structs can declare decision questions directly on their
 members instead of introducing a separate answer DTO:
 
 ```csharp
-[DecisionContract(Name = "customer")]
+[DecisionContract(Name = "customer", Question = "What type of customer is this?")]
 public sealed record CustomerDecision(
     [property: Choice("Select a department.", "billing", "support")]
     string Department,
@@ -33,13 +34,15 @@ public sealed record CustomerDecision(
 Use `AnnotatedDecisionContractInspector` to create a `DecisionRequest` from
 the contract state and materialize a matching `DecisionResponse`. Attributes
 accept constructor arguments and named properties such as `Name` and
-`CriteriaJson`; invalid contracts are rejected rather than guessed.
+`CriteriaJson`; invalid contracts are rejected rather than guessed. The
+central question describes what is evaluated from the state, while member
+attributes describe answer dimensions and options.
 
 The same metadata works with classes and structs, writable properties or
 fields, and constructor-based records:
 
 ```csharp
-[DecisionContract(Name = "ticket")]
+[DecisionContract(Name = "ticket", Question = "How should this ticket be handled?")]
 public sealed class TicketDecision
 {
     [Choice("Select the queue.", "billing", "support", Name = "queue")]
@@ -55,11 +58,12 @@ var request = contract.CreateRequest(new TicketDecision { Queue = "billing" });
 var answer = contract.Materialize<TicketDecision>(response);
 ```
 
-For a type-level question, place `Choice`, `Score`, or `Noul` directly on a
-class or struct and use `Name`/`CriteriaJson` to define the contract:
+For a type-level answer contract, declare the central question separately.
+You can put it on `DecisionContract.Question`:
 
 ```csharp
-[Choice("Classify this state.", Name = "classification",
+[DecisionContract(Name = "classification", Question = "What classification applies to this state?")]
+[Choice("Select the classification.", Name = "classification",
     CriteriaJson = """["new","known"]""")]
 public sealed class ClassificationState
 {
@@ -67,8 +71,22 @@ public sealed class ClassificationState
 }
 ```
 
-This produces one question for the whole state object; member-level
-annotations are preferred when several answers must be materialized.
+Or use the dedicated attribute instead:
+
+```csharp
+[DecisionContract(Name = "classification")]
+[DecisionQuestion("What classification applies to this state?")]
+[Choice("Select the classification.", Name = "classification",
+    CriteriaJson = """["new","known"]""")]
+public sealed class ClassificationState
+{
+    public string Text { get; set; } = string.Empty;
+}
+```
+
+Use exactly one central-question form. The central question is included in the
+generated `DecisionRequest`; member-level annotations define the typed answers
+evaluated against it.
 
 ## Microsoft Agent Framework
 
@@ -134,7 +152,8 @@ dotnet run --project .\Rldc.ModelTools -- pack `
   --config-file rl_agent_config.json `
   --output E:\HuggingFaceModels\sevenreasons-laya-onnx-fp16 `
   --sequence-length 512 `
-  --max-options 32
+  --max-options 32 `
+  --format laya-onnx
 ```
 
 The command copies the existing ONNX graph, external data, tokenizer, and

@@ -16,7 +16,7 @@ public sealed class AnnotatedDecisionContractTests
 
         var contract = inspector.Inspect<CustomerDecision>();
 
-        Assert.AreEqual(2, contract.Questions.Count);
+        Assert.HasCount(2, contract.Questions);
         Assert.AreEqual(QuestionType.Choice, contract.Questions[0].Type);
         Assert.AreEqual(QuestionType.Score, contract.Questions[1].Type);
     }
@@ -26,7 +26,7 @@ public sealed class AnnotatedDecisionContractTests
     {
         var contract = new AnnotatedDecisionContractInspector().Inspect<TicketDecision>();
 
-        Assert.AreEqual(2, contract.Questions.Count);
+        Assert.HasCount(2, contract.Questions);
         Assert.IsNotNull(contract.Questions.SingleOrDefault(question => question.Name == "queue"));
         Assert.IsNotNull(contract.Questions.SingleOrDefault(question => question.Name == "urgent"));
     }
@@ -38,7 +38,7 @@ public sealed class AnnotatedDecisionContractTests
 
         var request = contract.CreateRequest(new ClassificationState { Text = "known ticket" });
 
-        Assert.AreEqual(1, request.Questions.Count);
+        Assert.HasCount(1, request.Questions);
         Assert.AreEqual(QuestionType.Choice, request.Questions["classification"].Type);
         Assert.AreEqual(JsonValueKind.Array, request.Questions["classification"].Criteria.ValueKind);
     }
@@ -101,6 +101,7 @@ public sealed class AnnotatedDecisionContractTests
         var request = contract.CreateRequest(state);
 
         Assert.AreEqual(JsonValueKind.Object, request.State.ValueKind);
+        Assert.AreEqual("What type of customer is this?", request.CentralQuestion);
         Assert.AreEqual("Select a department.", request.Questions["Department"].Instructions);
         Assert.AreEqual(QuestionType.Score, request.Questions["Urgency"].Type);
     }
@@ -131,7 +132,21 @@ public sealed class AnnotatedDecisionContractTests
             () => new AnnotatedDecisionContractInspector().Inspect<UnannotatedContract>());
     }
 
-    [DecisionContract(Name = "customer")]
+    [TestMethod]
+    public void Inspect_WhenCentralQuestionIsMissing_ThrowsArgumentException()
+    {
+        Assert.ThrowsExactly<ArgumentException>(
+            () => new AnnotatedDecisionContractInspector().Inspect<MissingQuestionContract>());
+    }
+
+    [TestMethod]
+    public void Inspect_WhenBothCentralQuestionFormsAreDeclared_ThrowsArgumentException()
+    {
+        Assert.ThrowsExactly<ArgumentException>(
+            () => new AnnotatedDecisionContractInspector().Inspect<ConflictingQuestionContract>());
+    }
+
+    [DecisionContract(Name = "customer", Question = "What type of customer is this?")]
     private sealed record CustomerDecision(
         [property: Choice("Select a department.", "billing", "support")]
         string Department,
@@ -143,22 +158,40 @@ public sealed class AnnotatedDecisionContractTests
         public string Value { get; set; } = string.Empty;
     }
 
-    [DecisionContract(Name = "ticket")]
+    [DecisionContract(Name = "missing")]
+    private sealed class MissingQuestionContract
+    {
+        [Choice("Choose a value.", "a", "b")]
+        public string Value { get; set; } = string.Empty;
+    }
+
+    [DecisionContract(Name = "conflicting", Question = "Which value applies?")]
+    [DecisionQuestion("What other value applies?")]
+    private sealed class ConflictingQuestionContract
+    {
+        [Choice("Choose a value.", "a", "b")]
+        public string Value { get; set; } = string.Empty;
+    }
+
+    [DecisionContract(Name = "ticket", Question = "How should this ticket be handled?")]
     private sealed class TicketDecision
     {
         [Choice("Select the queue.", "billing", "support", Name = "queue")]
         public string Queue { get; set; } = string.Empty;
 
         [Noul("Is the ticket urgent?", Name = "urgent")]
-        public bool Urgent;
+        public bool Urgent = false;
     }
 
-    [Choice("Classify this state.", Name = "classification", CriteriaJson = """["new","known"]""")]
+    [DecisionContract(Name = "classification")]
+    [DecisionQuestion("What classification applies to this state?")]
+    [Choice("Select the classification.", Name = "classification", CriteriaJson = """["new","known"]""")]
     private sealed class ClassificationState
     {
         public string Text { get; set; } = string.Empty;
     }
 
+    [DecisionContract(Name = "field", Question = "What is the field decision?")]
     private sealed class FieldDecision
     {
         [Choice("Choose a result.", "accepted", "rejected")]
@@ -171,6 +204,7 @@ public sealed class AnnotatedDecisionContractTests
         Approved
     }
 
+    [DecisionContract(Name = "struct", Question = "What is the structured decision?")]
     private struct StructDecision
     {
         [Choice("Select the status.", "Pending", "Approved")]

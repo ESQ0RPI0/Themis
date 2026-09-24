@@ -1,4 +1,4 @@
-namespace Rldc.Common;
+namespace Rldc.Common.Interfaces;
 
 /// <summary>Abstracts JSON serialization used by the library.</summary>
 public interface IJsonWrapper

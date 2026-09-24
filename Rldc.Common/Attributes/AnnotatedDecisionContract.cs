@@ -10,14 +10,21 @@ public sealed class AnnotatedDecisionContract
 {
     private readonly IReadOnlyList<AnnotatedQuestion> _questions;
 
-    internal AnnotatedDecisionContract(Type contractType, IReadOnlyList<AnnotatedQuestion> questions)
+    internal AnnotatedDecisionContract(
+        Type contractType,
+        string centralQuestion,
+        IReadOnlyList<AnnotatedQuestion> questions)
     {
         ContractType = contractType;
+        CentralQuestion = centralQuestion;
         _questions = questions;
     }
 
     /// <summary>Gets the annotated contract type.</summary>
     public Type ContractType { get; }
+
+    /// <summary>Gets the central question evaluated against the contract state.</summary>
+    public string CentralQuestion { get; }
 
     /// <summary>Gets the questions declared by the contract.</summary>
     public IReadOnlyList<AnnotatedQuestion> Questions => _questions;
@@ -38,7 +45,7 @@ public sealed class AnnotatedDecisionContract
             question => question.Name,
             question => new QuestionDefinition(question.Type, question.Instructions, question.Criteria),
             StringComparer.Ordinal);
-        return new DecisionRequest(JsonSerializer.SerializeToElement(state), questions, model, task, language);
+        return new DecisionRequest(JsonSerializer.SerializeToElement(state), CentralQuestion, questions, model, task, language);
     }
 
     /// <summary>Creates a contract object from a decision response.</summary>

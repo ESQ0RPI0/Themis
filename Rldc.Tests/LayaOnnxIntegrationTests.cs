@@ -36,6 +36,7 @@ public sealed class LayaOnnxIntegrationTests
         using var provider = new OnnxDecisionInferenceProvider(bundle);
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new { text = "integration fixture" }),
+            "What typed decisions should be made about this integration state?",
             new Dictionary<string, QuestionDefinition>
             {
                 ["choice"] = new(

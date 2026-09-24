@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.ModelTools;
+using Rldc.Core.Packing;
+using Rldc.Inference.Extensions;
+using Rldc.Inference.Onnx;
 
 namespace Rldc.Tests;
 
@@ -10,7 +12,7 @@ public sealed class ModelPackingTests
     public void AddRldcModelPackers_WhenBuiltInFormatIsRequested_ReturnsLayaPacker()
     {
         var services = new ServiceCollection()
-            .AddRldcModelPackers();
+            .AddRldcOnnxModelPackers();
         using var provider = services.BuildServiceProvider();
 
         var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(LayaOnnxModelPacker.DefaultFormatKey);
@@ -22,7 +24,7 @@ public sealed class ModelPackingTests
     public void ModelPackerRegistry_WhenFormatIsMissing_ThrowsKeyNotFoundException()
     {
         var services = new ServiceCollection()
-            .AddRldcModelPackers();
+            .AddRldcOnnxModelPackers();
         using var provider = services.BuildServiceProvider();
 
         Assert.ThrowsExactly<KeyNotFoundException>(
@@ -33,6 +35,7 @@ public sealed class ModelPackingTests
     public void AddRldcModelPackers_WhenCustomKeyedPackerIsRegistered_ResolvesCustomImplementation()
     {
         var services = new ServiceCollection()
+            .AddRldcModelPackers()
             .AddKeyedSingleton<IModelPacker, TestModelPacker>("custom-model")
             .AddSingleton<IModelPackerRegistry, ModelPackerRegistry>();
         using var provider = services.BuildServiceProvider();

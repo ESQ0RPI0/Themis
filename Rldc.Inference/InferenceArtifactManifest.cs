@@ -1,3 +1,4 @@
+using Rldc.Inference.Onnx;
 using System.Text.Json.Serialization;
 
 namespace Rldc.Inference;

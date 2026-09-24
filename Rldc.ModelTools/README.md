@@ -20,8 +20,9 @@ The command downloads the graph, tokenizer, external ONNX data, and optional
 `laya_config.json`, validates the five Laya inputs, discovers graph outputs,
 calculates artifact hashes, and writes an Rldc `manifest.json`.
 The `--format laya-onnx` option selects the built-in keyed packer. Applications
-can reference the ModelTools assembly, register another `IModelPacker` under a
-different format key, and invoke it through `IModelPackerRegistry`.
+can reference `Rldc.Core` for the packing contracts and `Rldc.Inference` for
+the ONNX packers, then register another `IModelPacker` under a different
+format key and invoke it through `IModelPackerRegistry`.
 
 ```csharp
 services.AddRldcModelPackers();

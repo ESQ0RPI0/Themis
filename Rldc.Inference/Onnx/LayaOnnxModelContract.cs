@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Onnx;
 
 /// <summary>Describes the tensor contract emitted by the Laya ONNX exporter.</summary>
 public sealed record LayaOnnxModelContract

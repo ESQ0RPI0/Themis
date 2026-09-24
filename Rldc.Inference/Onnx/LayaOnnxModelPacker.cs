@@ -2,9 +2,8 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
-using Rldc.Inference;
-
-namespace Rldc.ModelTools;
+using Rldc.Core.Packing;
+namespace Rldc.Inference.Onnx;
 
 /// <summary>Packs an ONNX repository using the Laya tensor contract.</summary>
 public sealed class LayaOnnxModelPacker : IModelPacker
