@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
+    <ProjectReference Include="..\Rldc.Engine\Rldc.Engine.csproj" />
     <ProjectReference Include="..\Rldc\Rldc.csproj" />
     <ProjectReference Include="..\Rldc.Inference\Rldc.Inference.csproj" />
     <ProjectReference Include="..\Rldc.Maf\Rldc.Maf.csproj" />

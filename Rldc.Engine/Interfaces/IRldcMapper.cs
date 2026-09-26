@@ -1,9 +1,28 @@
-﻿using Rldc.Common;
+using Rldc.Common;
+using Rldc.Engine.Mapping;
 
-namespace Rldc.Engine.Interfaces
+namespace Rldc.Engine.Interfaces;
+
+/// <summary>Creates and executes mappings for one input type.</summary>
+/// <typeparam name="TInput">Input object type.</typeparam>
+public interface IRldcMapper<TInput>
 {
-    public interface IRldcMapper<TInput>
-    {
-        Task<IEnumerable<DecisionAnswer>> MapAsync(IEnumerable<TInput> request, CancellationToken cancellationToken = default);
-    }
+    /// <summary>Creates a mapping builder for a named scenario.</summary>
+    /// <param name="key">Required scenario key used to select the completed member mappings.</param>
+    /// <returns>A fluent mapping builder.</returns>
+    RldcMapperBuilder<TInput> CreateMap(string key);
+
+    /// <summary>Maps one input object to its configured model requests.</summary>
+    /// <param name="input">Input object to map.</param>
+    /// <param name="serviceProvider">Provider from the active processing scope, supplied to scoped mapping callbacks.</param>
+    /// <param name="key">Optional profile key.</param>
+    /// <param name="currentResults">Prior answers from the current handler call.</param>
+    /// <param name="cancellationToken">Token used to cancel mapping enumeration.</param>
+    /// <returns>Mapped requests for processing.</returns>
+    IEnumerable<RldcMappedDecision<TInput>> MapOne(
+        TInput input,
+        IServiceProvider serviceProvider,
+        string? key = null,
+        IReadOnlyList<DecisionAnswer>? currentResults = null,
+        CancellationToken cancellationToken = default);
 }

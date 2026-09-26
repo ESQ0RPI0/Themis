@@ -14,7 +14,7 @@ public sealed class DecisionRouter
     private readonly DecisionRouterOptions _options;
     private readonly ConcurrentDictionary<string, DecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _usage = [];
-    private readonly Lock _cacheLock = new();
+    private readonly SemaphoreSlim _cacheSemaphore = new(1, 1);
     private int _maxLoaded;
 
     /// <summary>Creates a decision router.</summary>
@@ -33,8 +33,15 @@ public sealed class DecisionRouter
     {
         get
         {
-            lock (_cacheLock)
+            _cacheSemaphore.Wait();
+            try
+            {
                 return _usage.ToArray();
+            }
+            finally
+            {
+                _cacheSemaphore.Release();
+            }
         }
     }
 
@@ -44,10 +51,18 @@ public sealed class DecisionRouter
     public DecisionAgent Load(string model)
     {
         var canonical = CanonicalModel(model);
-        var agent = _agents.GetOrAdd(canonical, value => new DecisionAgent(value, _provider));
-        Touch(canonical);
-        Evict();
-        return agent;
+        _cacheSemaphore.Wait();
+        try
+        {
+            var agent = _agents.GetOrAdd(canonical, value => new DecisionAgent(value, _provider));
+            Touch(canonical);
+            Evict();
+            return agent;
+        }
+        finally
+        {
+            _cacheSemaphore.Release();
+        }
     }
     /// <summary>Loads a set of models and returns their agents.</summary>
     /// <param name="models">Models to load, or the standard set when omitted.</param>
@@ -55,7 +70,16 @@ public sealed class DecisionRouter
     public IReadOnlyList<DecisionAgent> Preload(IEnumerable<string>? models = null)
     {
         var selected = models?.ToArray() ?? ["english", "multilingual", "typed-decisions"];
-        _maxLoaded = Math.Max(_maxLoaded, selected.Length);
+        _cacheSemaphore.Wait();
+        try
+        {
+            _maxLoaded = Math.Max(_maxLoaded, selected.Length);
+        }
+        finally
+        {
+            _cacheSemaphore.Release();
+        }
+
         return selected.Select(Load).ToArray();
     }
 
@@ -66,28 +90,42 @@ public sealed class DecisionRouter
     {
         ArgumentNullException.ThrowIfNull(agent);
         var canonical = CanonicalModel(model);
-        _agents[canonical] = agent;
-        _maxLoaded = Math.Max(_maxLoaded, _agents.Count);
-        Touch(canonical);
-        Evict();
+        _cacheSemaphore.Wait();
+        try
+        {
+            _agents[canonical] = agent;
+            _maxLoaded = Math.Max(_maxLoaded, _agents.Count);
+            Touch(canonical);
+            Evict();
+        }
+        finally
+        {
+            _cacheSemaphore.Release();
+        }
     }
 
     /// <summary>Unloads one model or clears all loaded agents.</summary>
     /// <param name="model">Model identifier to unload, or null for all models.</param>
     public void Unload(string? model = null)
     {
-        if (model is null)
+        _cacheSemaphore.Wait();
+        try
         {
-            _agents.Clear();
-            lock (_cacheLock)
+            if (model is null)
+            {
+                _agents.Clear();
                 _usage.Clear();
-            return;
-        }
+                return;
+            }
 
-        var canonical = CanonicalModel(model);
-        _agents.TryRemove(canonical, out _);
-        lock (_cacheLock)
+            var canonical = CanonicalModel(model);
+            _agents.TryRemove(canonical, out _);
             _usage.Remove(canonical);
+        }
+        finally
+        {
+            _cacheSemaphore.Release();
+        }
     }
 
     /// <summary>Routes and evaluates a decision request.</summary>
@@ -136,27 +174,18 @@ public sealed class DecisionRouter
     {
         while (_agents.Count > _maxLoaded)
         {
-            string? old;
-            lock (_cacheLock)
-            {
-                old = _usage.FirstOrDefault();
-                if (old is not null)
-                    _usage.Remove(old);
-            }
-
+            var old = _usage.FirstOrDefault();
             if (old is null)
                 break;
+            _usage.Remove(old);
             _agents.TryRemove(old, out _);
         }
     }
 
     private void Touch(string model)
     {
-        lock (_cacheLock)
-        {
-            _usage.Remove(model);
-            _usage.Add(model);
-        }
+        _usage.Remove(model);
+        _usage.Add(model);
     }
 
     private static string? MatchTypedWorkflow(DecisionRequest request)

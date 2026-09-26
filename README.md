@@ -11,82 +11,107 @@ not export checkpoints or load SafeTensors files.
   generic model-packing contracts/registry.
 - `Rldc` is the dependency-injection composition root.
 - `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
+- `Rldc.Engine` maps application inputs into decision requests and processes
+  queued commands through the RLDC decision router.
 - `Rldc.ModelTools` provides the CLI presentation layer for model packing and
   bundle validation.
 - `Rldc.Maf` adapts Rldc conversational inference to Microsoft Agent Framework
   and `IChatClient`.
 - `Rldc.Tests` contains MSTest coverage.
 
-## Annotated decision contracts
+## Engine attributes and runtime mappings
 
-Classes, records, and structs can declare decision questions directly on their
-members instead of introducing a separate answer DTO:
+Engine attributes control mapping eligibility and execution; they do not
+contain fixed questions or answer options. `[Ignore]` blocks mapping on a
+type or member. `[Mapping]` is a directly usable permissive attribute, and
+custom attributes can derive from the parameterless `PermissiveAttribute`
+base. Mapping callbacks supply the current state and question criteria;
+runtime options and application data are resolved from scoped services.
 
-```csharp
-[DecisionContract(Name = "customer", Question = "What type of customer is this?")]
-public sealed record CustomerDecision(
-    [property: Choice("Select a department.", "billing", "support")]
-    string Department,
-    [property: Score("Rate urgency.", "low", "medium", "high")]
-    double Urgency);
-```
-
-Use `AnnotatedDecisionContractInspector` to create a `DecisionRequest` from
-the contract state and materialize a matching `DecisionResponse`. Attributes
-accept constructor arguments and named properties such as `Name` and
-`CriteriaJson`; invalid contracts are rejected rather than guessed. The
-central question describes what is evaluated from the state, while member
-attributes describe answer dimensions and options.
-
-The same metadata works with classes and structs, writable properties or
-fields, and constructor-based records:
+`[IncludePreviousResults]` on an input type adds all earlier answers from the
+current handler call to each later request. `[RepeatAndAverage(n)]` on a
+member repeats its request and averages numeric `ScoreAnswer` values; repeated
+answers must have matching legends and probability keys. A post-handling
+callback can continue or break the current input sequence without discarding
+later queued commands.
 
 ```csharp
-[DecisionContract(Name = "ticket", Question = "How should this ticket be handled?")]
-public sealed class TicketDecision
+[Mapping]
+[IncludePreviousResults]
+public sealed record Ticket(string Id, string Description)
 {
-    [Choice("Select the queue.", "billing", "support", Name = "queue")]
-    public string Queue { get; set; } = string.Empty;
-
-    [Noul("Is the ticket urgent?", Name = "urgent")]
-    public bool Urgent { get; set; }
+    [Mapping]
+    [RepeatAndAverage(3)]
+    public double Urgency { get; init; }
 }
 
-var inspector = new AnnotatedDecisionContractInspector();
-var contract = inspector.Inspect<TicketDecision>();
-var request = contract.CreateRequest(new TicketDecision { Queue = "billing" });
-var answer = contract.Materialize<TicketDecision>(response);
-```
-
-For a type-level answer contract, declare the central question separately.
-You can put it on `DecisionContract.Question`:
-
-```csharp
-[DecisionContract(Name = "classification", Question = "What classification applies to this state?")]
-[Choice("Select the classification.", Name = "classification",
-    CriteriaJson = """["new","known"]""")]
-public sealed class ClassificationState
+var ticket = new Ticket("T-42", "Customer cannot access the account.");
+services.AddScoped(_ => new TicketTriageOptions(new Dictionary<string, IReadOnlyList<string>>
 {
-    public string Text { get; set; } = string.Empty;
-}
+    ["queues"] = ["billing", "support"],
+    ["urgency"] = ["low", "medium", "high"]
+}));
+
+services.AddRldc(options => options.Model = "laya-production");
+services.AddRldcEngine();
+
+var mapper = serviceProvider.GetRequiredService<IRldcMapper<Ticket>>();
+mapper.CreateMap("ticket-triage")
+    .ForMember(ticket => ticket.Description)
+    .Map((ticket, description, _, services) =>
+    {
+        var criteria = services.GetRequiredService<TicketTriageOptions>().CriteriaByQuestion;
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { ticket.Id, description }),
+            "Which queue should handle this ticket?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["queue"] = new(
+                    QuestionType.Choice,
+                    "Select the best queue.",
+                    JsonSerializer.SerializeToElement(criteria["queues"]))
+            });
+        return new RldcMappingContract<Ticket>(request, "queue");
+    })
+    .Complete()
+    .ForMember(ticket => ticket.Urgency)
+    .Map((ticket, urgency, _, services) =>
+    {
+        var criteria = services.GetRequiredService<TicketTriageOptions>().CriteriaByQuestion;
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { ticket.Id, ticket.Description, urgency }),
+            "How urgent is this ticket?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["urgency"] = new(
+                    QuestionType.Score,
+                    "Rate the urgency.",
+                    JsonSerializer.SerializeToElement(criteria["urgency"]))
+            });
+        return new RldcMappingContract<Ticket>(request, "urgency");
+    })
+    .Complete();
+
+using var engineScope = serviceProvider.CreateScope();
+var result = await engineScope.ServiceProvider.GetRequiredService<IRldcHandler>()
+    .HandleOneDetailedAsync(ticket, "ticket-triage");
 ```
 
-Or use the dedicated attribute instead:
+`TicketTriageOptions` is an application-owned scoped service that supplies
+runtime criteria to the mapping callbacks.
 
-```csharp
-[DecisionContract(Name = "classification")]
-[DecisionQuestion("What classification applies to this state?")]
-[Choice("Select the classification.", Name = "classification",
-    CriteriaJson = """["new","known"]""")]
-public sealed class ClassificationState
-{
-    public string Text { get; set; } = string.Empty;
-}
-```
-
-Use exactly one central-question form. The central question is included in the
-generated `DecisionRequest`; member-level annotations define the typed answers
-evaluated against it.
+Each mapper instance is typed to one input model, and each scenario is started
+with a required key. Complete each property's `.Map(...)` and optional
+`.PreHandling(...)` / `.PostHandling(...)` configuration with `.Complete()`;
+the returned builder can then add another property to the same scenario. A
+supplied call key selects that scenario; behavior rules
+such as history accumulation and score averaging remain enforced. If no call
+key is supplied, the Engine infers a mapping only when exactly one scenario
+is registered for that input type; otherwise, pass the desired key. Mapping
+callbacks can also take an `IServiceProvider` from the active handler scope to
+resolve scoped application data.
+Detailed handler results expose typed input mapping results, each
+`DecisionAnswer`, and its original response.
 
 ## Microsoft Agent Framework
 

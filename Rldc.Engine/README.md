@@ -1,0 +1,87 @@
+# Rldc.Engine
+
+`Rldc.Engine` is an in-repository orchestration and example layer over the
+existing RLDC decision router. It is not prepared for NuGet packaging.
+
+## Attributes
+
+`IgnoreAttribute` prevents mapping on a type or member.
+`PermissiveAttribute` is the parameterless abstract base for attributes that
+make targets available to mapping rules; `MappingAttribute` is the sealed
+direct-use form. Scenario names come from required `CreateMap(key)` calls;
+attributes provide eligibility and enforced behavior, not fixed question
+text, answer values, or runtime options.
+
+- `[IncludePreviousResults]` wraps each request's state with every answer
+  already produced in the current handler call.
+- `[RepeatAndAverage(n)]` reruns the member request `n` times and averages the
+  numeric fields of matching `ScoreAnswer` results.
+- A required scenario key selects a registered mapping and cannot bypass
+  either enforced behavior.
+
+## Mapping and handling
+
+Register RLDC services and Engine services. Configure a named scenario by
+selecting an input member and supplying a callback that creates its decision
+request. The callback can resolve runtime criteria and other application
+services from the `IServiceProvider` supplied by its overload.
+
+```csharp
+[Mapping]
+public sealed record Ticket(string Id, string Description);
+
+services.AddRldc(options => options.Model = "laya-production");
+services.AddRldcEngine();
+
+var ticket = new Ticket("T-42", "Customer cannot access the account.");
+services.AddScoped(_ => new TicketQueueOptions(["billing", "support"]));
+var mapper = serviceProvider.GetRequiredService<IRldcMapper<Ticket>>();
+mapper.CreateMap("triage")
+    .ForMember(ticket => ticket.Description)
+    .Map((ticket, description, _, services) =>
+    {
+        var choices = services.GetRequiredService<TicketQueueOptions>().Queues;
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { ticket.Id, description }),
+            "Which queue should handle this ticket?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["queue"] = new(
+                    QuestionType.Choice,
+                    "Select the best queue.",
+                    JsonSerializer.SerializeToElement(choices))
+            });
+        return new RldcMappingContract<Ticket>(request, "queue");
+    })
+    .Complete();
+
+using var engineScope = serviceProvider.CreateScope();
+var result = await engineScope.ServiceProvider.GetRequiredService<IRldcHandler>()
+    .HandleOneDetailedAsync(ticket, "triage");
+```
+
+`TicketQueueOptions` is an application-owned scoped service containing the
+available routing choices.
+
+Each `RldcMappingContract<TInput>` carries its `DecisionRequest`, an answer
+selector that returns a `DecisionAnswer` subtype, and optional pre-handling
+check and post-handling callback. The pre-handling check receives
+the active scope's `IServiceProvider` and a snapshot of answers already
+handled; returning `false` skips that mapped request. The post-handling
+callback receives the completed mapping result, the same `IServiceProvider`,
+and a snapshot including the new answer. It may return
+`RldcCommandDirective.BreakCurrentSequence`. Both checks are exposed on
+`RldcMappingResult<TInput>` and evaluated by the scoped command service. The processor
+stops that command's input enumeration and continues with later queued
+commands when directed to break.
+
+`CreateMap(key)` requires a scenario key. Configure each property separately
+with `.Map(...)` and optional `.PreHandling(...)` / `.PostHandling(...)`, then
+call `.Complete()` to add that member's mapping contract factory to the named
+scenario. The returned mapping builder can then configure another property
+under the same key. `IRldcMapper<TInput>` is an open-generic DI service, so
+each closed input type receives its own mapper instance.
+
+When a call key is omitted, the Engine can infer the mapping only if exactly
+one scenario is registered for that input type. If multiple scenarios exist,
+provide the desired key explicitly.

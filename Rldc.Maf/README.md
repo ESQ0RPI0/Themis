@@ -6,7 +6,7 @@ Microsoft.Extensions.AI and Microsoft Agent Framework.
 ```csharp
 services.AddRldc(options =>
 {
-    options.UseDeterministicProvider = true;
+    options.Model = "laya-production";
 });
 services.AddRldcMaf(options => options.Model = "english");
 ```
@@ -22,18 +22,6 @@ var agent = serviceProvider
     .Create("decision-agent", "Answer customer questions concisely.");
 ```
 
-Annotated contracts are defined in `Rldc.Common`:
-
-```csharp
-[DecisionContract(Name = "customer")]
-public sealed record CustomerDecision(
-    [property: Choice("Select a department.", "billing", "support")]
-    string Department,
-    [property: Score("Rate urgency.", "low", "medium", "high")]
-    double Urgency);
-```
-
-`AnnotatedDecisionContractInspector` converts the annotated members into the
-existing `DecisionRequest` questions and materializes matching
-`DecisionResponse` answers into classes, records, or structs. Invalid or
-ambiguous contracts fail explicitly.
+Typed application-input mapping is provided by the separate `Rldc.Engine`
+project; see the root README for its attributes, runtime criteria, and keyed
+mapping examples.

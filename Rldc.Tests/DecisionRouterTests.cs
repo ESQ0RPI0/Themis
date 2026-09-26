@@ -44,4 +44,19 @@ public sealed class DecisionRouterTests
 
         Assert.AreEqual("multilingual", result.Model);
     }
+
+    [TestMethod]
+    public async Task Load_WhenRequestedConcurrently_ReturnsOneCachedAgent()
+    {
+        var router = new DecisionRouter(
+            new TestDecisionInferenceProvider(),
+            new DecisionRouterOptions(MaxLoaded: 4));
+
+        var agents = await Task.WhenAll(
+            Enumerable.Range(0, 64)
+                .Select(_ => Task.Run(() => router.Load("english"))));
+
+        Assert.IsTrue(agents.All(agent => ReferenceEquals(agents[0], agent)));
+        CollectionAssert.AreEqual(new[] { "english" }, router.Loaded.ToArray());
+    }
 }
