@@ -8,7 +8,7 @@ using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 namespace Rldc.Maf;
 
 /// <summary>Uses the configured Rldc conversational provider as a MAF backend.</summary>
-public sealed class RldcInferenceMafProvider(
+internal sealed class RldcInferenceMafProvider(
     IInferenceProvider provider,
     IOptions<RldcMafOptions> options) : IRldcMafProvider
 {
@@ -25,13 +25,13 @@ public sealed class RldcInferenceMafProvider(
         var source = messages.ToArray();
         var request = new InferenceRequest(
             _options.Model,
-            source.Select(message => new Rldc.Common.ChatMessage(
+            source.Select(message => new Common.ChatMessage(
                 message.Role.Value,
                 message.Text ?? string.Empty)).ToArray(),
             new InferenceOptions(
-                options?.Temperature ?? 0,
-                options?.MaxOutputTokens ?? 256,
-                options?.TopP ?? 1));
+                options?.Temperature ?? _options.Temperature,
+                options?.MaxOutputTokens ?? _options.MaxOutputTokens,
+                options?.TopP ?? _options.TopP));
         var response = await _provider.CompleteAsync(request, cancellationToken).ConfigureAwait(false);
         var assistant = new MafChatMessage(ChatRole.Assistant, response.Text);
         return new ChatResponse(assistant)

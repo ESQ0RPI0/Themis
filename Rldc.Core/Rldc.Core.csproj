@@ -4,11 +4,13 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RldcNuGetPackage>true</RldcNuGetPackage>
+    <Description>Routing, provider abstractions, workflows, and model-packing contracts for Rldc.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Compile Remove="CoreAssemblyMarker.cs" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.3" />
   </ItemGroup>
 
 </Project>

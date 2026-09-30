@@ -27,10 +27,56 @@ public sealed class RldcServiceCollectionExtensionsTests
         {
             options.Model = "https://huggingface.co/owner/model/tree/revision";
         });
+        services.AddSingleton<IModelArtifactSource, DeferredArtifactSource>();
         using var provider = services.BuildServiceProvider();
 
         var inferenceProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
 
-        Assert.IsInstanceOfType<RemoteModelDecisionInferenceProvider>(inferenceProvider);
+        Assert.IsNotNull(inferenceProvider);
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenServicesAreConfigured_UsesCustomProvidersAndArtifactSource()
+    {
+        var services = new ServiceCollection();
+        var inferenceProvider = new TestDeterministicProvider();
+        var artifactSource = new DeferredArtifactSource();
+        services.AddRldc(
+            options => options.Model = "https://huggingface.co/owner/model",
+            configuredServices =>
+            {
+                configuredServices.AddSingleton<IInferenceProvider>(inferenceProvider);
+                configuredServices.AddSingleton<IDecisionInferenceProvider>(inferenceProvider);
+                configuredServices.AddSingleton<IModelArtifactSource>(artifactSource);
+            });
+        using var provider = services.BuildServiceProvider();
+
+        Assert.AreSame(inferenceProvider, provider.GetRequiredService<IInferenceProvider>());
+        Assert.AreSame(inferenceProvider, provider.GetRequiredService<IDecisionInferenceProvider>());
+        Assert.AreSame(artifactSource, provider.GetRequiredService<IModelArtifactSource>());
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenRegistered_ProvidesHttpClientFactory()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsNotNull(provider.GetRequiredService<IHttpClientFactory>());
+    }
+
+    private sealed class DeferredArtifactSource : IModelArtifactSource
+    {
+        private readonly TaskCompletionSource<string> _pendingPath =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<string> ResolveAsync(
+            ModelArtifactReference reference,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(reference);
+            return _pendingPath.Task;
+        }
     }
 }

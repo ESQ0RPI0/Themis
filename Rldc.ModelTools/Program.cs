@@ -30,11 +30,15 @@ internal static class ModelTools
     private static async Task<int> PackAsync(string[] args)
     {
         var options = CommandLine.Parse(args);
-        var format = options.Get("format", LayaOnnxModelPacker.DefaultFormatKey);
+        var format = options.Get(
+            "format",
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
         var request = new ModelPackRequest
         {
             Source = options.Required("source"),
-            OutputDirectory = options.Required("output"),
+            OutputDirectory = ModelArtifactPath.ResolveUnderRoot(
+                options.Required("output"),
+                Environment.GetEnvironmentVariable("RLDC_MODEL_PATH")),
             ModelFile = options.Get("model-file", "laya.onnx"),
             TokenizerFile = options.Get("tokenizer-file", "tokenizer.json"),
             ConfigFile = options.Get("config-file", "laya_config.json"),
@@ -54,7 +58,9 @@ internal static class ModelTools
     private static async Task<int> ValidateAsync(string[] args)
     {
         var options = CommandLine.Parse(args);
-        var bundlePath = Path.GetFullPath(options.Required("bundle"));
+        var bundlePath = ModelArtifactPath.ResolveUnderRoot(
+            options.Required("bundle"),
+            Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
         using var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         using var provider = new OnnxDecisionInferenceProvider(bundle);
         var request = new DecisionRequest(

@@ -3,7 +3,7 @@ using System.Reflection;
 namespace Rldc.Common.Attributes;
 
 /// <summary>Discovers and validates Engine mapping attributes on input types and members.</summary>
-public sealed class MappingAttributeInspector
+internal sealed class MappingAttributeInspector
 {
     /// <summary>Gets the permissive attributes associated with an input type and member.</summary>
     /// <param name="inputType">Input type to inspect.</param>

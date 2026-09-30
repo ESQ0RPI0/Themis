@@ -11,7 +11,7 @@ namespace Rldc.Engine;
 /// <param name="mapper">Mappings for the input type.</param>
 /// <param name="commandService">Service that evaluates mapping checks.</param>
 /// <param name="serviceProvider">Provider for the active processing scope.</param>
-public sealed class RldcProcessor<TInput>(
+internal sealed class RldcProcessor<TInput>(
     DecisionRouter router,
     IRldcCommandQueue<TInput> commandQueue,
     IRldcMapper<TInput> mapper,

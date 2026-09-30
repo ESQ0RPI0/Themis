@@ -3,7 +3,7 @@ using Rldc.Core.Interfaces;
 namespace Rldc.Core;
 
 /// <summary>Resolves model identifiers to inference providers.</summary>
-public sealed class ModelRouter : IModelRouter
+internal sealed class ModelRouter : IModelRouter
 {
     private readonly IReadOnlyDictionary<string, IInferenceProvider> _providers;
     private readonly IInferenceProvider _fallback;

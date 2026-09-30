@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Rldc.Common;
 using Rldc.Common.Interfaces;
@@ -13,9 +14,13 @@ public static class RldcServiceCollectionExtensions
 {
     /// <summary>Registers Rldc providers, routers, options, and orchestration services.</summary>
     /// <param name="services">Service collection to update.</param>
-    /// <param name="configure">Optional options configuration callback.</param>
+    /// <param name="configure">Optional Rldc options configuration callback.</param>
+    /// <param name="configureServices">Optional callback for registering or replacing Rldc services.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldc(this IServiceCollection services, Action<RldcOptions>? configure = null)
+    public static IServiceCollection AddRldc(
+        this IServiceCollection services,
+        Action<RldcOptions>? configure = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddOptions<RldcOptions>();
@@ -23,20 +28,25 @@ public static class RldcServiceCollectionExtensions
         {
             services.Configure(configure);
         }
-        services.AddSingleton<IJsonWrapper, JsonWrapper>();
-        services.AddSingleton<IModelArtifactSource>(x =>
+        configureServices?.Invoke(services);
+        services.AddHttpClient();
+        services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
+        services.TryAddSingleton<IModelArtifactSource>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
+            var modelStorageDirectory = ResolveModelStorageDirectory(options);
             var sourceOptions = new HuggingFaceModelSourceOptions
             {
-                CacheDirectory = options.HuggingFaceCacheDirectory
-                    ?? Path.Combine(AppContext.BaseDirectory, "rldc-model-cache"),
-                AccessToken = options.HuggingFaceAccessToken,
-                ReadTokenFromEnvironment = options.HuggingFaceReadTokenFromEnvironment
+                CacheDirectory = RldcModelStorage.ResolveCacheDirectory(
+                    modelStorageDirectory,
+                    options.HuggingFaceCacheDirectory)
             };
-            return new HuggingFaceModelArtifactSource(new HttpClient(), sourceOptions);
+
+            var httpFactory = x.GetRequiredService<IHttpClientFactory>();
+
+            return new HuggingFaceModelArtifactSource(httpFactory.CreateClient(), sourceOptions);
         });
-        services.AddSingleton<IDecisionInferenceProvider>(x =>
+        services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
             if (!string.IsNullOrWhiteSpace(options.Model))
@@ -49,7 +59,8 @@ public static class RldcServiceCollectionExtensions
                         reference);
                 }
 
-                var localPath = ResolveLocalModelPath(options.Model, options.ModelStorageDirectory);
+                var modelStorageDirectory = ResolveModelStorageDirectory(options);
+                var localPath = ResolveLocalModelPath(options.Model, modelStorageDirectory);
                 return new OnnxDecisionInferenceProvider(new InferenceArtifactBundleLoader().Load(localPath));
             }
 
@@ -57,16 +68,21 @@ public static class RldcServiceCollectionExtensions
                 "Rldc requires RldcOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
-        services.AddSingleton<IModelRouter>(x => new ModelRouter([], x.GetRequiredService<IInferenceProvider>()));
-        services.AddSingleton<DecisionRouter>(x =>
+        services.TryAddSingleton<IModelRouter>(x => new ModelRouter([], x.GetRequiredService<IInferenceProvider>()));
+        services.TryAddSingleton<DecisionRouter>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
             return new DecisionRouter(x.GetRequiredService<IDecisionInferenceProvider>(), new(options.DefaultModel, options.AutoTaskDetection, options.ModelCacheCapacity));
         });
-        services.AddScoped<AgentOrchestrator>();
-        services.AddScoped<IWorkflowRouter, WorkflowRouter>();
+        services.TryAddScoped<AgentOrchestrator>();
+        services.TryAddScoped<IWorkflowRouter, WorkflowRouter>();
         return services;
     }
+
+    private static string ResolveModelStorageDirectory(RldcOptions options) =>
+        RldcModelStorage.ResolveRequiredRoot(
+            Environment.GetEnvironmentVariable(RldcModelStorage.EnvironmentVariable),
+            options.ModelStorageDirectory);
 
     private static string ResolveLocalModelPath(string modelName, string storageDirectory)
     {

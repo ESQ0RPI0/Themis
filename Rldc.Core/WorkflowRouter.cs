@@ -6,7 +6,7 @@ namespace Rldc.Core;
 
 /// <summary>Selects and executes the first matching workflow.</summary>
 /// <param name="workflows">Workflows considered in registration order.</param>
-public sealed class WorkflowRouter(IEnumerable<IWorkflow> workflows) : IWorkflowRouter
+internal sealed class WorkflowRouter(IEnumerable<IWorkflow> workflows) : IWorkflowRouter
 {
     private readonly IReadOnlyList<IWorkflow> _workflows =
         workflows?.ToArray() ?? throw new ArgumentNullException(nameof(workflows));

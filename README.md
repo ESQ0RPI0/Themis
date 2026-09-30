@@ -12,12 +12,37 @@ not export checkpoints or load SafeTensors files.
 - `Rldc` is the dependency-injection composition root.
 - `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
 - `Rldc.Engine` maps application inputs into decision requests and processes
-  queued commands through the RLDC decision router.
+  queued commands through the RLDC decision router; it is not packaged yet.
 - `Rldc.ModelTools` provides the CLI presentation layer for model packing and
-  bundle validation.
+  bundle validation; it remains a repository tool and is not packaged.
 - `Rldc.Maf` adapts Rldc conversational inference to Microsoft Agent Framework
   and `IChatClient`.
-- `Rldc.Tests` contains MSTest coverage.
+- `Rldc.Tests` contains MSTest coverage and is not packaged.
+
+The .NET 10 NuGet packages are published separately: `Rldc.Common`,
+`Rldc.Core`, `Rldc`, `Rldc.Inference`, and `Rldc.Maf`.
+
+## Run tests
+
+From the repository root, run the complete test project. This stores generated
+build files under the ignored `artifacts` directory:
+
+```powershell
+dotnet test .\Rldc.Tests\Rldc.Tests.csproj --artifacts-path .\artifacts
+```
+
+To run only the model-independent tests, exclude the optional ONNX integration
+test:
+
+```powershell
+dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "FullyQualifiedName!~LayaOnnxIntegrationTests"
+```
+
+The integration test runs when a prepared bundle is available beneath
+`RLDC_MODEL_PATH`; otherwise, MSTest reports it as inconclusive. See
+`Rldc.ModelTools/README.md` for preparing a bundle.
 
 ## Engine attributes and runtime mappings
 
@@ -115,17 +140,28 @@ Detailed handler results expose typed input mapping results, each
 
 ## Microsoft Agent Framework
 
-Reference `Rldc.Maf`, register the regular Rldc services, and then register
-the MAF adapter:
+`AddRldcMaf` registers Rldc and its MAF adapter. Configure both option sets and
+register required provider abstractions through its service callback:
 
 ```csharp
-services.AddRldc(options => options.Model = "english");
-services.AddRldcMaf(options => options.Model = "english");
+services.AddRldcMaf(
+    maf =>
+    {
+        maf.Model = "english";
+        maf.Temperature = 0.2;
+        maf.MaxOutputTokens = 512;
+        maf.TopP = 0.9;
+    },
+    configureRldc: rldc => rldc.Model = "laya-production",
+    configureServices: registrations =>
+        registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>());
 ```
 
-This registers `IChatClient` and `RldcMafAgentFactory`. The MAF layer uses an
-Rldc-owned provider abstraction so applications can replace the default
-adapter without coupling the library to a particular chat vendor.
+The MAF options are defaults; values explicitly supplied through
+`Microsoft.Extensions.AI.ChatOptions` take precedence for each request. The
+MAF integration requires an `IInferenceProvider` for conversational inference.
+Applications can also replace `IRldcMafProvider` or `IChatClient` through the
+service callback.
 
 ## Configure a model
 
@@ -135,8 +171,17 @@ Real inference requires `RldcOptions.Model`:
 services.AddRldc(options =>
 {
     options.Model = "laya-production";
-    options.ModelStorageDirectory = @"C:\models";
 });
+```
+
+Set `RLDC_MODEL_PATH` in the host environment to the absolute directory
+containing local bundles and downloaded model/cache data. Provider resolution
+fails explicitly when it is missing or relative; there is no machine-local or
+application-base fallback. If `RldcOptions.ModelStorageDirectory` is set, it
+must match this environment value.
+
+```powershell
+$env:RLDC_MODEL_PATH = 'C:\models'
 ```
 
 The name resolves to `C:\models\laya-production`, which must contain an
@@ -150,10 +195,13 @@ services.AddRldc(options =>
 {
     options.Model =
         "https://huggingface.co/my-org/laya-receptron/tree/<commit-sha>";
-    options.HuggingFaceCacheDirectory = @"C:\models\cache";
-    options.HuggingFaceAccessToken = null; // or use HF_TOKEN
+    options.HuggingFaceCacheDirectory = "cache";
 });
 ```
+
+The optional cache path must stay beneath `RLDC_MODEL_PATH`. Private Hugging
+Face credentials are read only from `HF_TOKEN`; supply the secret through the
+host environment or a secret manager, not source code.
 
 The repository must already contain `manifest.json`, the declared ONNX file,
 tokenizer, and any external ONNX data files. The SDK downloads and validates
@@ -163,6 +211,26 @@ For a non-ONNX provider, register an implementation of
 `IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Rldc does not
 register a deterministic provider in production.
 
+Use the optional service callback to select custom implementations of
+`IDecisionInferenceProvider`, `IModelArtifactSource`, `IInferenceProvider`,
+`IModelRouter`, or other Rldc services. Custom registrations made in this
+callback take precedence over Rldc defaults:
+
+```csharp
+services.AddRldc(
+    options => options.Model = "my-model",
+    configureServices: registrations =>
+    {
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>();
+        registrations.AddSingleton<IModelArtifactSource, MyArtifactSource>();
+        registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>();
+    });
+```
+
+The callback uses standard `IServiceCollection` registration methods, so
+applications can choose their own implementation types, factories, instances,
+and lifetimes.
+
 ## Prepare an existing ONNX repository
 
 The upstream `receptron/laya-onnx` and `Mattepiu/laya-onnx` repositories are
@@ -170,12 +238,13 @@ valid ONNX distributions but are not Rldc bundles because they do not contain
 `manifest.json`. Prepare one once with the C# tool:
 
 ```powershell
+$env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
 dotnet run --project .\Rldc.ModelTools -- pack `
   --source https://huggingface.co/sevenreasons/laya-onnx-fp16 `
   --model-file model.onnx `
   --tokenizer-file tokenizer/tokenizer.json `
   --config-file rl_agent_config.json `
-  --output E:\HuggingFaceModels\sevenreasons-laya-onnx-fp16 `
+  --output "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16" `
   --sequence-length 512 `
   --max-options 32 `
   --format laya-onnx
@@ -191,15 +260,17 @@ Validate a prepared bundle and run choice, score, and noul fixtures:
 
 ```powershell
 dotnet run --project .\Rldc.ModelTools -- validate `
-  --bundle E:\HuggingFaceModels\sevenreasons-laya-onnx-fp16
+  --bundle "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16"
 ```
 
 The C# tool replaces the previous Python importer and validation scripts.
 There is no Python dependency in the runtime or preparation workflow.
 
-The real-model integration test defaults to this bundle and source. Set
-`RLDC_MODEL_PATH`, `RLDC_LAYA_ONNX_BUNDLE`, or `RLDC_LAYA_ONNX_SOURCE` to
-override those defaults.
+The real-model integration test uses the bundle directory name configured by
+its `BundleDirectoryName` constant beneath `RLDC_MODEL_PATH`. Set
+`RLDC_LAYA_ONNX_SOURCE` to change the public source URL. When the required
+model root is missing, the optional integration test is skipped rather than
+reading from a hard-coded folder.
 
 ## Bundle contract
 

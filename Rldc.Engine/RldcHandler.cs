@@ -6,7 +6,7 @@ namespace Rldc.Engine;
 
 /// <summary>Queues input data and coordinates its mapping and inference lifecycle.</summary>
 /// <param name="scopeFactory">Factory used to create an isolated command-processing scope per call.</param>
-public sealed class RldcHandler(IServiceScopeFactory scopeFactory) : IRldcHandler
+internal sealed class RldcHandler(IServiceScopeFactory scopeFactory) : IRldcHandler
 {
     private readonly IServiceScopeFactory _scopeFactory =
         scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));

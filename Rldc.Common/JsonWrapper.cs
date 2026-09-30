@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Rldc.Common;
 
 /// <summary>Serializes and deserializes values using the shared JSON settings.</summary>
-public sealed class JsonWrapper : IJsonWrapper
+internal sealed class JsonWrapper : IJsonWrapper
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     /// <summary>Serializes a value to indented JSON.</summary>

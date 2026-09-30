@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core.Packing;
 using Rldc.Inference.Extensions;
-using Rldc.Inference.Onnx;
 
 namespace Rldc.Tests;
 
@@ -15,9 +14,12 @@ public sealed class ModelPackingTests
             .AddRldcOnnxModelPackers();
         using var provider = services.BuildServiceProvider();
 
-        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(LayaOnnxModelPacker.DefaultFormatKey);
+        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
 
-        Assert.IsInstanceOfType<LayaOnnxModelPacker>(packer);
+        Assert.AreEqual(
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
+            packer.FormatKey);
     }
 
     [TestMethod]
@@ -36,8 +38,7 @@ public sealed class ModelPackingTests
     {
         var services = new ServiceCollection()
             .AddRldcModelPackers()
-            .AddKeyedSingleton<IModelPacker, TestModelPacker>("custom-model")
-            .AddSingleton<IModelPackerRegistry, ModelPackerRegistry>();
+            .AddKeyedSingleton<IModelPacker, TestModelPacker>("custom-model");
         using var provider = services.BuildServiceProvider();
 
         var packer = provider.GetRequiredService<IModelPackerRegistry>().Get("custom-model");

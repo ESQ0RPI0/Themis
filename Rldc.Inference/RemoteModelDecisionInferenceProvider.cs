@@ -6,7 +6,7 @@ using Rldc.Core.Interfaces;
 namespace Rldc.Inference;
 
 /// <summary>Acquires a remote ONNX model and delegates inference to it.</summary>
-public sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
+internal sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
     private readonly IModelArtifactSource _artifactSource;
     private readonly ModelArtifactReference _reference;

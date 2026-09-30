@@ -15,7 +15,7 @@ namespace Rldc.Engine;
 /// <typeparam name="TInput">Input model type processed by the service.</typeparam>
 /// <param name="attributeInspector">Inspector used to read mapping behavior attributes.</param>
 /// <param name="jsonWrapper">Serializer used to add accumulated answer state.</param>
-public sealed class RldcCommandService<TInput>(
+internal sealed class RldcCommandService<TInput>(
     MappingAttributeInspector attributeInspector,
     IJsonWrapper jsonWrapper) : IRldcCommandService<TInput>
 {

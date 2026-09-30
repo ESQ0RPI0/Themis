@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace Rldc.Maf;
 
 /// <summary>Adapts Rldc conversational inference to the standard chat-client contract.</summary>
-public sealed class RldcMafChatClient(IRldcMafProvider provider) : IChatClient
+internal sealed class RldcMafChatClient(IRldcMafProvider provider) : IChatClient
 {
     private readonly IRldcMafProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
 

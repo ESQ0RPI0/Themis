@@ -6,10 +6,10 @@ using Rldc.Core.Packing;
 namespace Rldc.Inference.Onnx;
 
 /// <summary>Packs an ONNX repository using the Laya tensor contract.</summary>
-public sealed class LayaOnnxModelPacker : IModelPacker
+internal sealed class LayaOnnxModelPacker : IModelPacker
 {
     /// <summary>The default explicit format key for Laya ONNX bundles.</summary>
-    public const string DefaultFormatKey = "laya-onnx";
+    internal const string DefaultFormatKey = "laya-onnx";
 
     /// <inheritdoc />
     public string FormatKey => DefaultFormatKey;
@@ -19,7 +19,9 @@ public sealed class LayaOnnxModelPacker : IModelPacker
     {
         ArgumentNullException.ThrowIfNull(request);
         ValidateRequest(request);
-        var output = Path.GetFullPath(request.OutputDirectory);
+        var output = ModelArtifactPath.ResolveUnderRoot(
+            request.OutputDirectory,
+            Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
         var reference = HuggingFaceReference.Parse(request.Source, request.Revision);
         Directory.CreateDirectory(output);
 

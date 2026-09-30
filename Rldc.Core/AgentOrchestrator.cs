@@ -7,7 +7,7 @@ namespace Rldc.Core;
 
 /// <summary>Coordinates inference requests through the model router.</summary>
 /// <param name="router">Router used to select providers.</param>
-public sealed class AgentOrchestrator(IModelRouter router)
+internal sealed class AgentOrchestrator(IModelRouter router)
 {
     private readonly IModelRouter _router = router ?? throw new ArgumentNullException(nameof(router));
 

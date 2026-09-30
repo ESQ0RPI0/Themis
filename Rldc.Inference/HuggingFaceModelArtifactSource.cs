@@ -8,7 +8,7 @@ using Rldc.Core.Interfaces;
 namespace Rldc.Inference;
 
 /// <summary>Downloads and validates prepared Rldc ONNX bundles from Hugging Face Hub.</summary>
-public sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
+internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 {
     private readonly HttpClient _httpClient;
     private readonly HuggingFaceModelSourceOptions _options;
@@ -21,6 +21,7 @@ public sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        ArgumentException.ThrowIfNullOrWhiteSpace(_options.CacheDirectory);
         if (_options.HubBaseUri is null)
             throw new ArgumentNullException(nameof(options), "A Hub base URI is required.");
     }
@@ -105,9 +106,7 @@ public sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         var relativeUri = $"{Uri.EscapeDataString(reference.RepositoryId).Replace("%2F", "/", StringComparison.OrdinalIgnoreCase)}/resolve/{Uri.EscapeDataString(reference.Revision)}/{string.Join("/", relativePath.Split('/').Select(Uri.EscapeDataString))}";
         var requestUri = new Uri(_options.HubBaseUri, relativeUri);
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        var token = _options.AccessToken;
-        if (string.IsNullOrWhiteSpace(token) && _options.ReadTokenFromEnvironment)
-            token = Environment.GetEnvironmentVariable("HF_TOKEN");
+        var token = Environment.GetEnvironmentVariable("HF_TOKEN");
         if (!string.IsNullOrWhiteSpace(token))
             request.Headers.Authorization = new("Bearer", token);
 

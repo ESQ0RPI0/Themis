@@ -1,7 +1,10 @@
 namespace Rldc.Common;
 
+/// <summary>Validates inference option values before they reach a provider.</summary>
 public static class ContractValidator
 {
+    /// <summary>Throws when an inference option is outside its supported range.</summary>
+    /// <param name="options">Inference options to validate.</param>
     public static void Validate(InferenceOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

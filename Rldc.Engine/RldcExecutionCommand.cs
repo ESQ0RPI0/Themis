@@ -3,7 +3,7 @@ using Rldc.Engine.Interfaces;
 namespace Rldc.Engine;
 
 /// <summary>Represents one input sequence and its mapping scenario.</summary>
-public sealed class RldcExecutionCommand<TInput> : IRldcExecutionCommand<TInput>
+internal sealed class RldcExecutionCommand<TInput> : IRldcExecutionCommand<TInput>
 {
     private int _breakRequested;
 

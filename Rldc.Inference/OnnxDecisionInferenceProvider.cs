@@ -1,6 +1,7 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
+using System.Diagnostics;
 using Rldc.Common;
 using Rldc.Common.Answers;
 using Rldc.Common.Requests;
@@ -63,11 +64,12 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         if (!model.Equals(_bundle.Manifest.ModelId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Model '{model}' does not match bundle modelId '{_bundle.Manifest.ModelId}'.");
 
+        var stopwatch = Stopwatch.StartNew();
         if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
-            return await InferLayaAsync(request, cancellationToken);
+            return WithLatency(await InferLayaAsync(request, cancellationToken), stopwatch);
 
         if (_bundle.Manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
-            return await InferTransformersAsync(request, cancellationToken);
+            return WithLatency(await InferTransformersAsync(request, cancellationToken), stopwatch);
 
         var contract = _bundle.Manifest.TypedHeadsModelContract
             ?? throw new InvalidDataException("Typed-head ONNX manifests require typedHeadsModelContract.");
@@ -78,10 +80,12 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         var sequenceLength = contract.SequenceLength;
         var ids = new long[texts.Length * sequenceLength];
         var masks = new long[ids.Length];
+        var inputTokens = 0;
         for (var row = 0; row < texts.Length; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var tokens = _tokenizer.EncodeToIds(texts[row], false, false).Take(sequenceLength).ToArray();
+            inputTokens += tokens.Length;
             for (var column = 0; column < tokens.Length; column++)
             {
                 ids[row * sequenceLength + column] = tokens[column];
@@ -118,10 +122,19 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             };
         }
 
-        return new DecisionResponse(
+        return WithLatency(new DecisionResponse(
             answers,
             _bundle.Manifest.ModelId,
-            new(ids.Length, request.Questions.Count));
+            new(inputTokens, request.Questions.Count)), stopwatch);
+    }
+
+    private static DecisionResponse WithLatency(DecisionResponse response, Stopwatch stopwatch)
+    {
+        stopwatch.Stop();
+        return response with
+        {
+            Usage = response.Usage with { LatencyMilliseconds = stopwatch.Elapsed.TotalMilliseconds }
+        };
     }
 
     private Task<DecisionResponse> InferTransformersAsync(
@@ -135,12 +148,14 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             .ToArray();
         var ids = new long[texts.Length * contract.SequenceLength];
         var masks = new long[ids.Length];
+        var inputTokens = 0;
         for (var row = 0; row < texts.Length; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var tokens = _tokenizer.EncodeToIds(texts[row], false, false)
                 .Take(contract.SequenceLength)
                 .ToArray();
+            inputTokens += tokens.Length;
             for (var column = 0; column < tokens.Length; column++)
             {
                 ids[row * contract.SequenceLength + column] = tokens[column];
@@ -177,10 +192,10 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         return Task.FromResult(new DecisionResponse(
             answers,
             _bundle.Manifest.ModelId,
-            new(ids.Length, request.Questions.Count)));
+            new(inputTokens, request.Questions.Count)));
     }
 
-    private Task<DecisionResponse> InferLayaAsync(
+    private async Task<DecisionResponse> InferLayaAsync(
         DecisionRequest request,
         CancellationToken cancellationToken)
     {
@@ -191,6 +206,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         var rows = request.Questions
             .Select(question => BuildLayaRow(request.CentralQuestion, request.State, question.Value, contract, tokenizer))
             .ToArray();
+        var inputTokens = rows.Sum(row => row.Attention.Count(value => value != 0));
         var markerCount = rows.Max(row => row.MarkerPositions.Count);
         if (markerCount > contract.MaxOptions)
             throw new InvalidDataException($"The request contains {markerCount} options; the bundle supports {contract.MaxOptions}.");
@@ -252,10 +268,10 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             };
         }
 
-        return Task.FromResult(new DecisionResponse(
+        return new DecisionResponse(
             answers,
             _bundle.Manifest.ModelId,
-            new(ids.Length, request.Questions.Count)));
+            new(inputTokens, request.Questions.Count));
     }
 
     private static double GetLayaTemperature(

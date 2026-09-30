@@ -4,13 +4,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RldcNuGetPackage>true</RldcNuGetPackage>
+    <Description>Dependency-injection registration and default runtime configuration for Rldc.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
     <ProjectReference Include="..\Rldc.Inference\Rldc.Inference.csproj" />
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Compile Remove="RldcAssemblyMarker.cs" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.3" />
+	<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.3" />
   </ItemGroup>
 
 </Project>

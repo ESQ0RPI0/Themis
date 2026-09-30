@@ -4,9 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RldcNuGetPackage>true</RldcNuGetPackage>
+    <Description>Shared typed decision contracts and value types for Rldc.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Remove="CommonAssemblyMarker.cs" />
-  </ItemGroup>
-
 </Project>

@@ -251,6 +251,13 @@ orleans.codegen.cs
 # RIA/Silverlight projects
 Generated_Code/
 
+# Local model artifacts and downloaded bundles
+/models/
+/HuggingFaceModels/
+/rldc-model-cache/
+*.onnx
+*.safetensors
+
 # Backup & report files from converting an old project file
 # to a newer Visual Studio version. Backup files are not needed,
 # because we have git ;-)

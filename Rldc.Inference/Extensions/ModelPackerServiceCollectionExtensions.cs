@@ -7,6 +7,9 @@ namespace Rldc.Inference.Extensions;
 /// <summary>Registers ONNX model packers with the generic Core registry.</summary>
 public static class ModelPackerServiceCollectionExtensions
 {
+    /// <summary>Gets the format key registered for the built-in Laya ONNX packer.</summary>
+    public const string LayaOnnxFormatKey = "laya-onnx";
+
     /// <summary>Adds the built-in Laya ONNX packer.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <returns>The same service collection.</returns>
@@ -14,7 +17,7 @@ public static class ModelPackerServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddRldcModelPackers();
-        services.AddKeyedSingleton<IModelPacker, LayaOnnxModelPacker>(LayaOnnxModelPacker.DefaultFormatKey);
+        services.AddKeyedSingleton<IModelPacker, LayaOnnxModelPacker>(LayaOnnxFormatKey);
         return services;
     }
 }

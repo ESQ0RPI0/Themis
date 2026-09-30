@@ -1,8 +1,7 @@
-using System.Text.Json;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Rldc.Common;
 using Rldc.Common.Answers;
 using Rldc.Inference;
+using System.Text.Json;
 
 namespace Rldc.Tests;
 
@@ -11,25 +10,32 @@ public sealed class LayaOnnxIntegrationTests
 {
     private const string ModelSourceEnvironmentVariable = "RLDC_LAYA_ONNX_SOURCE";
     private const string ModelRootEnvironmentVariable = "RLDC_MODEL_PATH";
-    private const string BundleEnvironmentVariable = "RLDC_LAYA_ONNX_BUNDLE";
     private const string DefaultModelSource = "https://huggingface.co/sevenreasons/laya-onnx-fp16";
-    private const string DefaultModelRoot = @"E:\HuggingFaceModels";
-    private const string DefaultBundleDirectoryName = "sevenreasons-laya-onnx-fp16";
+    private const string BundleDirectoryName = "sevenreasons-laya-onnx-fp16";
 
     [TestMethod]
     public async Task InferAsync_WhenPreparedSevenReasonsBundleIsAvailable_ReturnsAllTypedAnswers()
     {
         var modelSource = GetEnvironmentValueOrDefault(ModelSourceEnvironmentVariable, DefaultModelSource);
-        var modelRoot = GetEnvironmentValueOrDefault(ModelRootEnvironmentVariable, DefaultModelRoot);
-        var bundlePath = GetEnvironmentValueOrDefault(
-            BundleEnvironmentVariable,
-            Path.Combine(modelRoot, DefaultBundleDirectoryName));
+        var modelRoot = Environment.GetEnvironmentVariable(ModelRootEnvironmentVariable);
+        if (string.IsNullOrWhiteSpace(modelRoot))
+        {
+            Assert.Inconclusive(
+                $"Set {ModelRootEnvironmentVariable} to the absolute directory containing prepared model bundles.");
+        }
+
+        if (!Path.IsPathRooted(modelRoot))
+        {
+            Assert.Fail($"{ModelRootEnvironmentVariable} must contain an absolute directory path.");
+        }
+
+        var bundlePath = Path.Combine(modelRoot, BundleDirectoryName);
         if (!Directory.Exists(bundlePath))
         {
             Assert.Inconclusive(
                 $"Prepared bundle '{bundlePath}' was not found. " +
-                $"Prepare {modelSource} with Rldc.ModelTools and set {BundleEnvironmentVariable} " +
-                "to override the bundle path.");
+                $"Prepare {modelSource} with Rldc.ModelTools. Change BundleDirectoryName in this test " +
+                "to select another bundle directory.");
         }
 
         using var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);

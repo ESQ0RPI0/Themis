@@ -6,9 +6,9 @@ namespace Rldc.Engine.Mapping;
 
 /// <summary>Executes registered mappings for a specific input type.</summary>
 /// <typeparam name="TInput">Input model type.</typeparam>
-/// <param name="registry">Store containing immutable mapping profiles.</param>
+/// <param name="registry">Store containing input-type mapping profiles.</param>
 /// <param name="inspector">Inspector used to apply mapping attributes.</param>
-public sealed class RldcMapper<TInput>(
+internal sealed class RldcMapper<TInput>(
     RldcMappingRegistry registry,
     MappingAttributeInspector inspector) : IRldcMapper<TInput>
 {

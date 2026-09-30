@@ -1,7 +1,11 @@
 namespace Rldc.Common;
 
+/// <summary>Detects an approximate language and script from a text sample.</summary>
 public static class LanguageDetector
 {
+    /// <summary>Detects the dominant language/script heuristically.</summary>
+    /// <param name="text">Text sample to inspect.</param>
+    /// <returns>The detected language, script, and confidence.</returns>
     public static LanguageInfo Detect(string text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);

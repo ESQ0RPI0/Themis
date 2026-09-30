@@ -56,7 +56,7 @@ public interface IModelPackerRegistry
 }
 
 /// <summary>Resolves packers from keyed dependency-injection registrations.</summary>
-public sealed class ModelPackerRegistry(IServiceProvider services) : IModelPackerRegistry
+internal sealed class ModelPackerRegistry(IServiceProvider services) : IModelPackerRegistry
 {
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
 
