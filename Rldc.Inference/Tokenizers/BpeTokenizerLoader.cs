@@ -2,14 +2,26 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.ML.Tokenizers;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Tokenizers;
 
+/// <summary>Creates BPE tokenizers from Hugging Face tokenizer JSON.</summary>
 internal static class BpeTokenizerLoader
 {
+    /// <summary>Loads a BPE tokenizer from a tokenizer JSON file.</summary>
+    /// <param name="tokenizerPath">Path to the Hugging Face tokenizer JSON file.</param>
+    /// <returns>The initialized BPE tokenizer.</returns>
     public static BpeTokenizer Load(string tokenizerPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
-        var model = document.RootElement.GetProperty("model");
+        return Load(document.RootElement);
+    }
+
+    /// <summary>Loads a BPE tokenizer from an already parsed tokenizer JSON document.</summary>
+    /// <param name="tokenizerRoot">Root element of the tokenizer JSON document.</param>
+    /// <returns>The initialized BPE tokenizer.</returns>
+    public static BpeTokenizer Load(JsonElement tokenizerRoot)
+    {
+        var model = tokenizerRoot.GetProperty("model");
         var vocabulary = model.GetProperty("vocab").GetRawText();
         var merges = string.Join(
             Environment.NewLine,

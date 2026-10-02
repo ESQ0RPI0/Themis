@@ -1,0 +1,253 @@
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.Tokenizers;
+using System.Diagnostics;
+using Rldc.Common.Requests;
+using Rldc.Common.Responses;
+using Rldc.Core.Interfaces;
+using Rldc.Inference.Artifacts;
+using Rldc.Inference.Onnx;
+using Rldc.Inference.Tokenizers;
+
+namespace Rldc.Inference.Providers;
+
+/// <summary>Runs typed decisions against a validated ONNX model bundle.</summary>
+/// <remarks>The provider owns its ONNX session and run options and loads only the tokenizer required by the bundle contract.</remarks>
+public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
+{
+    private readonly InferenceArtifactBundle _bundle;
+    private readonly InferenceSession _session;
+    private readonly BpeTokenizer? _tokenizer;
+    private readonly LayaTokenizer? _layaTokenizer;
+
+    private readonly RunOptions _runOptions;
+    private bool _disposed;
+
+    /// <summary>Loads an ONNX model and tokenizer from a validated bundle.</summary>
+    /// <param name="bundle">Validated artifact bundle.</param>
+    /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
+    public OnnxDecisionInferenceProvider(InferenceArtifactBundle bundle, RunOptions runOptions)
+    {
+        _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
+        if (!_bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("OnnxDecisionInferenceProvider requires an onnx manifest runtime.");
+        _runOptions = runOptions ?? throw new ArgumentNullException(nameof(runOptions));
+
+        InferenceSession? session = null;
+        try
+        {
+            var tokenizerPath = _bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile);
+            session = new InferenceSession(_bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!));
+            if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
+            {
+                _tokenizer = null;
+                _layaTokenizer = LayaTokenizer.Load(tokenizerPath);
+            }
+            else
+            {
+                _tokenizer = BpeTokenizerLoader.Load(tokenizerPath);
+                _layaTokenizer = null;
+            }
+
+            _session = session;
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                session?.Dispose();
+            }
+            finally
+            {
+                try
+                {
+                    _runOptions.Dispose();
+                }
+                finally
+                {
+                    _bundle.Dispose();
+                }
+            }
+
+            if (exception is InvalidDataException or NotSupportedException)
+                throw;
+            throw new InvalidDataException(
+                $"ONNX model bundle '{_bundle.RootPath}' could not be loaded.",
+                exception);
+        }
+    }
+
+    /// <summary>Runs ONNX inference and maps typed logits to decision answers.</summary>
+    /// <param name="request">Decision request to evaluate.</param>
+    /// <param name="model">Model identifier requested by the router.</param>
+    /// <param name="cancellationToken">Token used to cancel inference.</param>
+    /// <returns>The typed decision response produced by the ONNX model.</returns>
+    public async Task<DecisionResponse> InferAsync(
+        DecisionRequest request,
+        string model,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!model.Equals(_bundle.Manifest.ModelId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Model '{model}' does not match bundle modelId '{_bundle.Manifest.ModelId}'.");
+
+        var stopwatch = Stopwatch.StartNew();
+        if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
+            return WithLatency(await InferLayaAsync(request, cancellationToken), stopwatch);
+
+        if (_bundle.Manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
+            return WithLatency(await InferTransformersAsync(request, cancellationToken), stopwatch);
+
+        var contract = _bundle.Manifest.TypedHeadsModelContract
+            ?? throw new InvalidDataException("Typed-head ONNX manifests require typedHeadsModelContract.");
+        var tokenizer = _tokenizer
+            ?? throw new InvalidDataException("Typed-head ONNX tokenizer was not initialized.");
+        var (inputs, inputTokens) = BpeOnnxInputBuilder.CreateInputs(
+            request,
+            contract.SequenceLength,
+            tokenizer,
+            contract.TokenIdsInput,
+            contract.AttentionMaskInput,
+            contract.TokenTypeIdsInput,
+            cancellationToken);
+
+        using var results = _session.Run(inputs);
+        var choice = OnnxTensorOutputReader.ReadOutput(results, contract.ChoiceLogitsOutput);
+        var score = OnnxTensorOutputReader.ReadOutput(results, contract.ScoreLogitsOutput);
+        var noul = OnnxTensorOutputReader.ReadOutput(results, contract.NoulLogitsOutput);
+        var answers = OnnxDecisionAnswerMapper.MapTypedHeads(request, choice, score, noul);
+
+        return WithLatency(new DecisionResponse(
+            answers,
+            _bundle.Manifest.ModelId,
+            new(inputTokens, request.Questions.Count)), stopwatch);
+    }
+
+    private static DecisionResponse WithLatency(DecisionResponse response, Stopwatch stopwatch)
+    {
+        stopwatch.Stop();
+        return response with
+        {
+            Usage = response.Usage with { LatencyMilliseconds = stopwatch.Elapsed.TotalMilliseconds }
+        };
+    }
+
+    /// <summary>Runs inference for a Transformers sequence-classification contract.</summary>
+    /// <remarks>The ONNX run completes synchronously, so a completed value task avoids an intermediate task allocation.</remarks>
+    private ValueTask<DecisionResponse> InferTransformersAsync(
+        DecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var contract = _bundle.Manifest.TransformersModelContract
+            ?? throw new InvalidDataException("Transformers ONNX manifests require transformersModelContract.");
+        var tokenizer = _tokenizer
+            ?? throw new InvalidDataException("Transformers ONNX tokenizer was not initialized.");
+        var (inputs, inputTokens) = BpeOnnxInputBuilder.CreateInputs(
+            request,
+            contract.SequenceLength,
+            tokenizer,
+            contract.TokenIdsInput,
+            contract.AttentionMaskInput,
+            contract.TokenTypeIdsInput,
+            cancellationToken);
+
+        using var results = _session.Run(inputs);
+        var logits = OnnxTensorOutputReader.ReadOutput(results, contract.LogitsOutput);
+        var answers = OnnxDecisionAnswerMapper.MapSequenceClassification(request, logits);
+
+        return ValueTask.FromResult(new DecisionResponse(
+            answers,
+            _bundle.Manifest.ModelId,
+            new(inputTokens, request.Questions.Count)));
+    }
+
+    /// <summary>Runs inference for the Laya typed-decision contract.</summary>
+    /// <remarks>The ONNX run completes synchronously, so a completed value task avoids an intermediate task allocation.</remarks>
+    private async ValueTask<DecisionResponse> InferLayaAsync(
+        DecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var contract = _bundle.Manifest.LayaModelContract
+            ?? throw new InvalidDataException("Laya ONNX manifests require layaModelContract.");
+        var tokenizer = _layaTokenizer
+            ?? throw new InvalidDataException("Laya ONNX tokenizer was not initialized.");
+        var batch = LayaOnnxInputBuilder.CreateBatch(request, contract, tokenizer, cancellationToken);
+        using var tokenIds = OrtValue.CreateTensorValueFromMemory(batch.Ids, batch.InputShape);
+        using var attentionMask = OrtValue.CreateTensorValueFromMemory(batch.Attention, batch.InputShape);
+        using var markerPositionsValue = OrtValue.CreateTensorValueFromMemory(batch.MarkerPositions, batch.MarkerShape);
+        using var markerMaskValue = OrtValue.CreateTensorValueFromMemory(batch.MarkerMask, batch.MarkerShape);
+        using var questionTypes = OrtValue.CreateTensorValueFromMemory(batch.QuestionTypes, [request.Questions.Count]);
+        var inputNames = new[]
+        {
+            contract.TokenIdsInput,
+            contract.AttentionMaskInput,
+            contract.MarkerPositionsInput,
+            contract.MarkerMaskInput,
+            contract.QuestionTypeInput
+        };
+        var inputValues = new[]
+        {
+            tokenIds,
+            attentionMask,
+            markerPositionsValue,
+            markerMaskValue,
+            questionTypes
+        };
+        var outputMetadata = _session.OutputMetadata[contract.DecisionLogitsOutput];
+        if (!outputMetadata.IsTensor || outputMetadata.Dimensions.Length != 2)
+            throw new InvalidDataException($"ONNX output '{contract.DecisionLogitsOutput}' must be a rank-2 tensor.");
+        var outputShape = new long[] { request.Questions.Count, contract.MaxOptions };
+        using var output = OrtValue.CreateAllocatedTensorValue(
+            OrtAllocator.DefaultInstance,
+            outputMetadata.ElementDataType,
+            outputShape);
+
+        await _session.RunAsync(
+            _runOptions,
+            inputNames,
+            inputValues,
+            [contract.DecisionLogitsOutput],
+            [output]);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var logits = OnnxTensorOutputReader.ReadMarkerOutput(
+            output,
+            contract.DecisionLogitsOutput,
+            outputShape,
+            outputMetadata.ElementDataType);
+        var answers = OnnxDecisionAnswerMapper.MapLaya(request, logits, contract);
+
+        return new DecisionResponse(
+            answers,
+            _bundle.Manifest.ModelId,
+            new(batch.InputTokens, request.Questions.Count));
+    }
+
+    /// <summary>Releases the ONNX session, run options, tokenizer, and bundle.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        try
+        {
+            _session.Dispose();
+        }
+        finally
+        {
+            try
+            {
+                _runOptions.Dispose();
+            }
+            finally
+            {
+                _bundle.Dispose();
+                _disposed = true;
+            }
+        }
+    }
+}

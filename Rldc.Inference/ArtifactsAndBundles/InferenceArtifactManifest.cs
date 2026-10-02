@@ -1,7 +1,8 @@
+using Rldc.Inference.Models;
 using Rldc.Inference.Onnx;
 using System.Text.Json.Serialization;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Artifacts;
 
 /// <summary>Defines the compatibility contract for a local ONNX model bundle.</summary>
 public sealed record InferenceArtifactManifest

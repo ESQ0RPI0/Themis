@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Rldc.Common;
 using Rldc.Core;
+using Rldc.Tests.Models;
 
 namespace Rldc.Tests;
 

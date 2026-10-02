@@ -1,4 +1,4 @@
-namespace Rldc.Inference;
+namespace Rldc.Inference.Artifacts;
 
 /// <summary>Represents a validated local model bundle and its manifest.</summary>
 public sealed class InferenceArtifactBundle : IDisposable

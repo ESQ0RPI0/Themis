@@ -1,11 +1,12 @@
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.ML.OnnxRuntime;
 using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Core.Packing;
-using Rldc.Inference;
+using Rldc.Inference.Artifacts;
 using Rldc.Inference.Extensions;
-using Rldc.Inference.Onnx;
+using Rldc.Inference.Providers;
+using System.Text.Json;
 
 return await ModelTools.RunAsync(args);
 
@@ -62,7 +63,7 @@ internal static class ModelTools
             options.Required("bundle"),
             Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
         using var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
-        using var provider = new OnnxDecisionInferenceProvider(bundle);
+        using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new { text = "Rldc ONNX validation fixture" }),
             "What typed decision does this state represent?",

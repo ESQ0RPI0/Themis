@@ -1,4 +1,4 @@
-using Rldc.Inference;
+using Rldc.Inference.Artifacts;
 
 namespace Rldc.Tests;
 

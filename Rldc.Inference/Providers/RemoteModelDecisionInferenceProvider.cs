@@ -2,8 +2,9 @@ using Rldc.Common.Requests;
 using Rldc.Common.Responses;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
+using Rldc.Inference.Artifacts;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Providers;
 
 /// <summary>Acquires a remote ONNX model and delegates inference to it.</summary>
 internal sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
@@ -73,7 +74,7 @@ internal sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceP
             try
             {
                 _modelId = bundle.Manifest.ModelId;
-                _provider = new OnnxDecisionInferenceProvider(bundle);
+                _provider = new OnnxDecisionInferenceProvider(bundle, new Microsoft.ML.OnnxRuntime.RunOptions());
             }
             catch
             {

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Artifacts;
 
 /// <summary>Loads and validates a local ONNX artifact bundle.</summary>
 public sealed class InferenceArtifactBundleLoader

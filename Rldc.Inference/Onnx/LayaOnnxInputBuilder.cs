@@ -1,0 +1,153 @@
+using Rldc.Common;
+using Rldc.Common.Requests;
+using Rldc.Inference.Tokenizers;
+using System.Text.Json;
+
+namespace Rldc.Inference.Onnx;
+
+/// <summary>Tokenizes Laya decision requests and prepares the model's batched tensor inputs.</summary>
+internal static class LayaOnnxInputBuilder
+{
+    /// <summary>Builds padded input tensors and option-marker metadata for a Laya request.</summary>
+    /// <param name="request">Decision request to encode.</param>
+    /// <param name="contract">Laya model input contract.</param>
+    /// <param name="tokenizer">Laya tokenizer loaded from the model bundle.</param>
+    /// <param name="cancellationToken">Token used to cancel batch construction.</param>
+    /// <returns>Encoded model inputs and request token count.</returns>
+    public static LayaOnnxInputBatch CreateBatch(
+        DecisionRequest request,
+        LayaOnnxModelContract contract,
+        LayaTokenizer tokenizer,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+        ArgumentNullException.ThrowIfNull(contract, nameof(contract));
+        ArgumentNullException.ThrowIfNull(tokenizer, nameof(tokenizer));
+
+        var rows = request.Questions
+            .Select(question => BuildRow(
+                request.CentralQuestion,
+                request.State,
+                question.Value,
+                contract,
+                tokenizer))
+            .ToArray();
+        var inputTokens = rows.Sum(row => row.Attention.Count(value => value != 0));
+        var markerCount = rows.Max(row => row.MarkerPositions.Count);
+        if (markerCount > contract.MaxOptions)
+            throw new InvalidDataException($"The request contains {markerCount} options; the bundle supports {contract.MaxOptions}.");
+
+        var ids = new long[rows.Length * contract.SequenceLength];
+        var attention = new long[ids.Length];
+        var markerPositions = new long[rows.Length * markerCount];
+        var markerMask = new bool[markerPositions.Length];
+        var qtypes = new long[rows.Length];
+        for (var row = 0; row < rows.Length; row++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Array.Copy(rows[row].Ids, 0, ids, row * contract.SequenceLength, contract.SequenceLength);
+            Array.Copy(rows[row].Attention, 0, attention, row * contract.SequenceLength, contract.SequenceLength);
+            for (var marker = 0; marker < rows[row].MarkerPositions.Count; marker++)
+            {
+                markerPositions[row * markerCount + marker] = rows[row].MarkerPositions[marker];
+                markerMask[row * markerCount + marker] = true;
+            }
+            qtypes[row] = rows[row].QuestionType;
+        }
+
+        return new LayaOnnxInputBatch(
+            ids,
+            attention,
+            markerPositions,
+            markerMask,
+            qtypes,
+            [rows.Length, contract.SequenceLength],
+            [rows.Length, markerCount],
+            inputTokens);
+    }
+
+    private static LayaRow BuildRow(
+        string centralQuestion,
+        JsonElement state,
+        QuestionDefinition question,
+        LayaOnnxModelContract contract,
+        LayaTokenizer tokenizer)
+    {
+        var options = RenderOptions(question);
+        var head = tokenizer.EncodeToIds(
+            $"{centralQuestion}\n{question.Type.ToString().ToLowerInvariant()} question: {question.Instructions.Replace("[MASK]", " ")}");
+        var optionTokens = options
+            .Select(option => new[] { tokenizer.MaskTokenId }
+                .Concat(tokenizer.EncodeToIds($" {option.Replace("[MASK]", " ")}").Take(48))
+                .ToArray())
+            .ToArray();
+        var budget = 192 - optionTokens.Sum(option => option.Length);
+        if (budget < 16)
+        {
+            var per = Math.Max(4, (192 - 16) / Math.Max(1, optionTokens.Length));
+            optionTokens = optionTokens.Select(option => option.Take(per).ToArray()).ToArray();
+            budget = 192 - optionTokens.Sum(option => option.Length);
+        }
+
+        var ids = new List<int> { tokenizer.ClsTokenId };
+        ids.AddRange(head.Take(Math.Max(8, budget)));
+        ids.Add(tokenizer.SepTokenId);
+        var markers = new List<int>(optionTokens.Length);
+        foreach (var option in optionTokens)
+        {
+            markers.Add(ids.Count);
+            ids.AddRange(option);
+        }
+        ids.Add(tokenizer.SepTokenId);
+        var stateTokens = tokenizer.EncodeToIds(state.ValueKind == JsonValueKind.String
+            ? state.GetString() ?? string.Empty
+            : state.GetRawText());
+        var room = Math.Max(0, contract.SequenceLength - ids.Count - 1);
+        ids.AddRange(stateTokens.Take(room));
+        ids.Add(tokenizer.SepTokenId);
+        ids = ids.Take(contract.SequenceLength).ToList();
+        var padded = Enumerable.Repeat(tokenizer.PadTokenId, contract.SequenceLength).ToArray();
+        var attention = new long[contract.SequenceLength];
+        for (var index = 0; index < ids.Count; index++)
+        {
+            padded[index] = ids[index];
+            attention[index] = 1;
+        }
+        return new LayaRow(
+            padded.Select(value => (long)value).ToArray(),
+            attention,
+            markers.Where(marker => marker < contract.SequenceLength).ToArray(),
+            question.Type switch
+            {
+                QuestionType.Choice => 0,
+                QuestionType.Score => 1,
+                QuestionType.Noul => 2,
+                _ => throw new InvalidDataException($"Unsupported Laya question type '{question.Type}'.")
+            });
+    }
+
+    private static IReadOnlyList<string> RenderOptions(QuestionDefinition question) =>
+        question.Type switch
+        {
+            QuestionType.Choice => question.Criteria.EnumerateObject()
+                .Select(property => property.Value.ValueKind is JsonValueKind.Null
+                    ? property.Name
+                    : $"{property.Name}: {property.Value.GetRawText()}")
+                .ToArray(),
+            QuestionType.Score => question.Criteria.EnumerateArray()
+                .Select((value, index) => $"level {index}: {value.GetRawText()}")
+                .ToArray(),
+            QuestionType.Noul =>
+            [
+                "false: no, the statement does not hold",
+                "true: yes, the statement holds"
+            ],
+            _ => throw new InvalidDataException($"Unsupported Laya question type '{question.Type}'.")
+        };
+
+    private sealed record LayaRow(
+        long[] Ids,
+        long[] Attention,
+        IReadOnlyList<int> MarkerPositions,
+        long QuestionType);
+}

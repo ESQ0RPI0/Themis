@@ -31,18 +31,32 @@ build files under the ignored `artifacts` directory:
 dotnet test .\Rldc.Tests\Rldc.Tests.csproj --artifacts-path .\artifacts
 ```
 
-To run only the model-independent tests, exclude the optional ONNX integration
-test:
+To run only the model-independent tests, exclude the optional integration
+tests:
 
 ```powershell
 dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "FullyQualifiedName!~LayaOnnxIntegrationTests"
+  --filter "FullyQualifiedName!~IntegrationTests"
 ```
 
-The integration test runs when a prepared bundle is available beneath
-`RLDC_MODEL_PATH`; otherwise, MSTest reports it as inconclusive. See
+The ONNX integration tests run when a prepared bundle is available beneath
+`RLDC_MODEL_PATH`; otherwise, MSTest reports them as inconclusive. See
 `Rldc.ModelTools/README.md` for preparing a bundle.
+
+The real-model ONNX integration tests share one artifact bundle and ONNX
+provider for the test process. The fixture initializes them on first setup,
+serializes inference calls, and disposes the provider at assembly cleanup.
+This limits peak test memory without changing individual inference results.
+The randomized-choice benchmark reports shared-provider startup, warmup,
+sampled managed/process memory, and latency distribution summaries; memory is
+diagnostic output, not a fixed pass/fail threshold. To run one benchmark row:
+
+```powershell
+dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "Name~100 iterations"
+```
 
 ## Engine attributes and runtime mappings
 
@@ -266,10 +280,10 @@ dotnet run --project .\Rldc.ModelTools -- validate `
 The C# tool replaces the previous Python importer and validation scripts.
 There is no Python dependency in the runtime or preparation workflow.
 
-The real-model integration test uses the bundle directory name configured by
-its `BundleDirectoryName` constant beneath `RLDC_MODEL_PATH`. Set
+The real-model integration tests use the bundle directory configured by the
+shared test fixture beneath `RLDC_MODEL_PATH`. Set
 `RLDC_LAYA_ONNX_SOURCE` to change the public source URL. When the required
-model root is missing, the optional integration test is skipped rather than
+model root is missing, the optional integration tests are skipped rather than
 reading from a hard-coded folder.
 
 ## Bundle contract

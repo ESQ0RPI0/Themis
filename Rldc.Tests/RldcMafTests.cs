@@ -6,6 +6,7 @@ using Rldc.Common.Responses;
 using Rldc.Core.Interfaces;
 using Rldc.Maf;
 using Rldc.Maf.Extensions;
+using Rldc.Tests.Models;
 
 namespace Rldc.Tests;
 

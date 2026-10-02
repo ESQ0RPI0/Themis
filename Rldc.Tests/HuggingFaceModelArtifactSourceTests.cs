@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using Rldc.Core;
 using Rldc.Inference;
+using Rldc.Inference.Artifacts;
+using Rldc.Inference.Models;
 
 namespace Rldc.Tests;
 

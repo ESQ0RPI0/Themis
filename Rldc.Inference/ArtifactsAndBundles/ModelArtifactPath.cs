@@ -1,4 +1,4 @@
-namespace Rldc.Inference;
+namespace Rldc.Inference.Artifacts;
 
 /// <summary>Restricts model artifact input and output paths to the configured model-data root.</summary>
 internal static class ModelArtifactPath

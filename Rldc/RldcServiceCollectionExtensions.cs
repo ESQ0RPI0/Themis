@@ -6,6 +6,9 @@ using Rldc.Common.Interfaces;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;
+using Rldc.Inference.Artifacts;
+using Rldc.Inference.Models;
+using Rldc.Inference.Providers;
 
 namespace Rldc;
 
@@ -61,7 +64,9 @@ public static class RldcServiceCollectionExtensions
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
                 var localPath = ResolveLocalModelPath(options.Model, modelStorageDirectory);
-                return new OnnxDecisionInferenceProvider(new InferenceArtifactBundleLoader().Load(localPath));
+                return new OnnxDecisionInferenceProvider(
+                    new InferenceArtifactBundleLoader().Load(localPath),
+                    new Microsoft.ML.OnnxRuntime.RunOptions());
             }
 
             throw new InvalidOperationException(

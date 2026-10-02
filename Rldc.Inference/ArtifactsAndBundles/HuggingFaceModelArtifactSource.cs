@@ -4,8 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
+using Rldc.Inference.Models;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Artifacts;
 
 /// <summary>Downloads and validates prepared Rldc ONNX bundles from Hugging Face Hub.</summary>
 internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource

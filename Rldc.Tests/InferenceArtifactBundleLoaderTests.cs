@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Rldc.Inference;
+using Rldc.Inference.Artifacts;
 
 namespace Rldc.Tests;
 

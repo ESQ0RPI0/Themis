@@ -44,7 +44,7 @@ dotnet run --project .\Rldc.ModelTools -- validate `
   --bundle "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16"
 ```
 
-The real-model integration test resolves its code-configured bundle directory
+The real-model integration tests resolve their shared bundle directory
 under the required `RLDC_MODEL_PATH`. Set `RLDC_LAYA_ONNX_SOURCE` to select a
 different public source URL.
 

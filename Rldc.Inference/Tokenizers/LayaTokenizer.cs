@@ -1,8 +1,9 @@
 using System.Text.Json;
 using Microsoft.ML.Tokenizers;
 
-namespace Rldc.Inference;
+namespace Rldc.Inference.Tokenizers;
 
+/// <summary>Owns the single BPE tokenizer and special-token IDs required by Laya inference.</summary>
 internal sealed class LayaTokenizer
 {
     private readonly BpeTokenizer _tokenizer;
@@ -21,17 +22,27 @@ internal sealed class LayaTokenizer
         PadTokenId = padTokenId;
     }
 
+    /// <summary>Gets the ID of the Laya classification token.</summary>
     public int ClsTokenId { get; }
 
+    /// <summary>Gets the ID of the Laya separator token.</summary>
     public int SepTokenId { get; }
 
+    /// <summary>Gets the ID of the Laya mask token.</summary>
     public int MaskTokenId { get; }
 
+    /// <summary>Gets the ID of the Laya padding token.</summary>
     public int PadTokenId { get; }
 
+    /// <summary>Encodes text without automatically adding special tokens.</summary>
+    /// <param name="text">Text to encode.</param>
+    /// <returns>The encoded token IDs.</returns>
     public IReadOnlyList<int> EncodeToIds(string text) =>
         _tokenizer.EncodeToIds(text, false, false);
 
+    /// <summary>Loads the BPE tokenizer and required Laya special-token IDs.</summary>
+    /// <param name="tokenizerPath">Path to the Hugging Face tokenizer JSON file.</param>
+    /// <returns>The initialized Laya tokenizer.</returns>
     public static LayaTokenizer Load(string tokenizerPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
@@ -55,7 +66,7 @@ internal sealed class LayaTokenizer
                     : throw new InvalidDataException($"Laya tokenizer is missing required token '{token}'.");
 
         return new LayaTokenizer(
-            BpeTokenizerLoader.Load(tokenizerPath),
+            BpeTokenizerLoader.Load(root),
             FindTokenId("[CLS]"),
             FindTokenId("[SEP]"),
             FindTokenId("[MASK]"),

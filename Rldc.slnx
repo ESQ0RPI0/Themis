@@ -5,6 +5,9 @@
   <Folder Name="/modules/">
     <Project Path="Rldc.Maf/Rldc.Maf.csproj" Id="0a1c56ff-a69f-4791-aee1-e8f3b36e4fc5" />
   </Folder>
+  <Folder Name="/support/">
+    <File Path="README_AI.md" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="Rldc.Tests/Rldc.Tests.csproj" />
   </Folder>

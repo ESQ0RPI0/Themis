@@ -5,7 +5,7 @@ using Rldc.Common.Requests;
 using Rldc.Common.Responses;
 using Rldc.Core.Interfaces;
 
-namespace Rldc.Tests;
+namespace Rldc.Tests.Models;
 
 internal sealed class RecordingDecisionInferenceProvider(
     Func<DecisionRequest, int, DecisionAnswer> answerFactory) : IDecisionInferenceProvider

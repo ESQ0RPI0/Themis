@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;
+using Rldc.Tests.Models;
 
 namespace Rldc.Tests;
 

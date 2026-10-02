@@ -10,6 +10,7 @@ using Rldc.Engine;
 using Rldc.Engine.Extensions;
 using Rldc.Engine.Interfaces;
 using Rldc.Engine.Mapping;
+using Rldc.Tests.Models;
 
 namespace Rldc.Tests;
 
