@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;
+using Rldc.Inference.Artifacts;
 using Rldc.Inference.Models;
 using Rldc.Inference.Providers;
 using Rldc.Tests.Models;
@@ -90,6 +91,28 @@ public sealed class RldcServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsNotNull(provider.GetRequiredService<IHttpClientFactory>());
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenDownloadsAreNotConfigured_DisablesModelDownloads()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsFalse(
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<RldcOptions>>()
+                .Value.AllowModelDownloads);
+    }
+
+    [TestMethod]
+    public void AddRldcHuggingFaceModelDownloader_WhenRegistered_ProvidesDownloaderService()
+    {
+        var services = new ServiceCollection();
+        services.AddRldcHuggingFaceModelDownloader();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsNotNull(provider.GetRequiredService<IModelDownloader>());
     }
 
     [TestMethod]

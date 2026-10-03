@@ -81,6 +81,18 @@ internal static class OnnxDecisionAnswerMapper
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         ArgumentNullException.ThrowIfNull(logits, nameof(logits));
         ArgumentNullException.ThrowIfNull(contract, nameof(contract));
+        return MapLaya(request, logits, contract.Temperature, contract.TemperatureByOptions);
+    }
+
+    /// <summary>Calibrates Laya logits using the supplied bundle calibration and maps typed answers.</summary>
+    public static Dictionary<string, DecisionAnswer> MapLaya(
+        DecisionRequest request,
+        float[][] logits,
+        IReadOnlyList<double>? temperature,
+        IReadOnlyDictionary<string, double>? temperatureByOptions)
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+        ArgumentNullException.ThrowIfNull(logits, nameof(logits));
 
         var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
         var questionIds = request.Questions.Keys.ToArray();
@@ -90,9 +102,13 @@ internal static class OnnxDecisionAnswerMapper
             var optionCount = question.Type == QuestionType.Noul
                 ? 2
                 : ExtractLayaLabels(question.Criteria).Count;
-            var temperature = GetLayaTemperature(question.Type, optionCount, contract);
+            var calibrationTemperature = GetLayaTemperature(
+                question.Type,
+                optionCount,
+                temperature,
+                temperatureByOptions);
             var calibratedLogits = logits[index]
-                .Select(value => (float)(value / temperature))
+                .Select(value => (float)(value / calibrationTemperature))
                 .ToArray();
             answers[questionIds[index]] = question.Type switch
             {
@@ -116,7 +132,8 @@ internal static class OnnxDecisionAnswerMapper
     private static double GetLayaTemperature(
         QuestionType questionType,
         int optionCount,
-        LayaOnnxModelContract contract)
+        IReadOnlyList<double>? temperature,
+        IReadOnlyDictionary<string, double>? temperatureByOptions)
     {
         var typeName = questionType switch
         {
@@ -126,12 +143,12 @@ internal static class OnnxDecisionAnswerMapper
             _ => throw new InvalidDataException($"Unsupported Laya question type '{questionType}'.")
         };
         var key = $"{typeName}:{(optionCount <= 2 ? "2" : optionCount <= 5 ? "3-5" : optionCount <= 10 ? "6-10" : "11+")}";
-        if (contract.TemperatureByOptions?.TryGetValue(key, out var byOptions) == true && byOptions > 0)
+        if (temperatureByOptions?.TryGetValue(key, out var byOptions) == true && byOptions > 0)
             return byOptions;
         var index = (int)questionType;
-        if (contract.Temperature is not null && index >= 0 && index < contract.Temperature.Count &&
-            contract.Temperature[index] > 0)
-            return contract.Temperature[index];
+        if (temperature is not null && index >= 0 && index < temperature.Count &&
+            temperature[index] > 0)
+            return temperature[index];
         return 1d;
     }
 

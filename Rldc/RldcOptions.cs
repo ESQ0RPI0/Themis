@@ -20,4 +20,7 @@ public sealed class RldcOptions
 
     /// <summary>Gets or sets whether typed tasks are detected automatically.</summary>
     public bool AutoTaskDetection { get; set; }
+
+    /// <summary>Gets or sets whether runtime model acquisition may download remote model artifacts; disabled by default.</summary>
+    public bool AllowModelDownloads { get; set; }
 }

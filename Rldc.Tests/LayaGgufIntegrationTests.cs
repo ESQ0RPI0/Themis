@@ -1,0 +1,73 @@
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using Rldc.Common;
+using Rldc.Common.Requests;
+using Rldc.Inference.Gguf;
+
+namespace Rldc.Tests;
+
+[TestClass]
+public sealed class LayaGgufIntegrationTests
+{
+    [TestMethod]
+    [TestCategory("LayaGgufIntegration")]
+    public async Task InferAsync_WhenBundleAndLlamaCppEndpointAreAvailable_ReturnsTypedAnswers()
+    {
+        var bundleDirectory = Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_MODEL_PATH") ??
+                              Path.Combine(
+                                  Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                  "Rldc",
+                                  "models",
+                                  "laya-gguf");
+        if (!File.Exists(Path.Combine(bundleDirectory, "laya-gguf-manifest.json")))
+        {
+            Assert.Inconclusive(
+                $"No Laya GGUF bundle is present at '{bundleDirectory}'. Pack or provide the bundle before running this integration.");
+        }
+
+        var endpoint = Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_ENDPOINT") ??
+                       "http://localhost:8080/embedding";
+        using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        try
+        {
+            using var probe = await httpClient.GetAsync(endpoint).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            Assert.Inconclusive($"No llama.cpp server is reachable at '{endpoint}': {exception.Message}");
+        }
+
+        using var provider = new LayaGgufDecisionInferenceProvider(
+            httpClient,
+            Options.Create(new LayaGgufOptions
+            {
+                BundleDirectory = bundleDirectory,
+                EmbeddingsEndpoint = new Uri(endpoint)
+            }));
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new
+            {
+                subject = "Duplicate charge on invoice 4411",
+                body = "We were billed twice for March. Please refund the duplicate."
+            }),
+            "Which team should handle this ticket?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["department"] = new(
+                    QuestionType.Choice,
+                    "Which team should handle this?",
+                    JsonSerializer.SerializeToElement(new Dictionary<string, string>
+                    {
+                        ["billing"] = "invoices, payments, refunds",
+                        ["technical"] = "bugs and outages",
+                        ["sales"] = "pricing"
+                    }))
+            });
+
+        var response = await provider.InferAsync(request, "rl-agent").ConfigureAwait(false);
+
+        Assert.HasCount(1, response.Answers);
+        Assert.IsTrue(response.Answers["department"] is Rldc.Common.Answers.ChoiceAnswer);
+        Assert.IsGreaterThan(0, response.Usage.InputTokens);
+    }
+}

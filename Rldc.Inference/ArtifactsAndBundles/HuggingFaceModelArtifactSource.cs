@@ -1,4 +1,3 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,20 +10,20 @@ namespace Rldc.Inference.Artifacts;
 /// <summary>Downloads and validates prepared Rldc ONNX bundles from Hugging Face Hub.</summary>
 internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 {
-    private readonly HttpClient _httpClient;
     private readonly HuggingFaceModelSourceOptions _options;
+    private readonly IServiceProvider _services;
     private readonly InferenceArtifactBundleLoader _bundleLoader = new();
 
     /// <summary>Creates a Hugging Face artifact source.</summary>
-    /// <param name="httpClient">HTTP client used for Hub downloads.</param>
     /// <param name="options">Hub acquisition options.</param>
-    public HuggingFaceModelArtifactSource(HttpClient httpClient, HuggingFaceModelSourceOptions options)
+    /// <param name="services">Services used to resolve the optional model downloader on a cache miss.</param>
+    public HuggingFaceModelArtifactSource(
+        HuggingFaceModelSourceOptions options,
+        IServiceProvider services)
     {
-        _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _services = services ?? throw new ArgumentNullException(nameof(services));
         ArgumentException.ThrowIfNullOrWhiteSpace(_options.CacheDirectory);
-        if (_options.HubBaseUri is null)
-            throw new ArgumentNullException(nameof(options), "A Hub base URI is required.");
     }
 
     /// <summary>Downloads a model repository revision into the local cache.</summary>
@@ -59,11 +58,17 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             }
         }
 
+        ModelDownloaderResolution.EnsureDownloadsAllowed(_options.AllowModelDownloads);
+        var downloader = ModelDownloaderResolution.Resolve(_services);
         var stagingPath = Path.Combine(cacheRoot, $".{cacheKey}.{Guid.NewGuid():N}.staging");
         Directory.CreateDirectory(stagingPath);
         try
         {
-            await DownloadFileAsync(reference, "manifest.json", stagingPath, cancellationToken).ConfigureAwait(false);
+            await downloader.DownloadFileAsync(
+                reference,
+                "manifest.json",
+                Path.Combine(stagingPath, "manifest.json"),
+                cancellationToken).ConfigureAwait(false);
             var manifest = ReadManifest(Path.Combine(stagingPath, "manifest.json"));
             var files = manifest.Files
                 .Select(file => file.Path)
@@ -77,7 +82,11 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             foreach (var file in files)
             {
                 ValidateRelativePath(file!);
-                await DownloadFileAsync(reference, file!, stagingPath, cancellationToken).ConfigureAwait(false);
+                await downloader.DownloadFileAsync(
+                    reference,
+                    file!,
+                    Path.Combine(stagingPath, file!),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             _bundleLoader.Load(stagingPath).Dispose();
@@ -95,42 +104,6 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             if (Directory.Exists(stagingPath))
                 Directory.Delete(stagingPath, recursive: true);
         }
-    }
-
-    private async Task DownloadFileAsync(
-        ModelArtifactReference reference,
-        string relativePath,
-        string destinationRoot,
-        CancellationToken cancellationToken)
-    {
-        ValidateRelativePath(relativePath);
-        var relativeUri = $"{Uri.EscapeDataString(reference.RepositoryId).Replace("%2F", "/", StringComparison.OrdinalIgnoreCase)}/resolve/{Uri.EscapeDataString(reference.Revision)}/{string.Join("/", relativePath.Split('/').Select(Uri.EscapeDataString))}";
-        var requestUri = new Uri(_options.HubBaseUri, relativeUri);
-        using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        var token = Environment.GetEnvironmentVariable("HF_TOKEN");
-        if (!string.IsNullOrWhiteSpace(token))
-            request.Headers.Authorization = new("Bearer", token);
-
-        using var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new InvalidDataException($"Hugging Face access was denied for '{reference.RepositoryId}'.");
-        response.EnsureSuccessStatusCode();
-
-        var destinationPath = Path.GetFullPath(Path.Combine(destinationRoot, relativePath));
-        var destinationDirectory = Path.GetDirectoryName(destinationPath)
-            ?? throw new InvalidDataException($"Model file '{relativePath}' has no destination directory.");
-        Directory.CreateDirectory(destinationDirectory);
-        var temporaryPath = destinationPath + $".{Guid.NewGuid():N}.tmp";
-        await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-        await using (var output = File.Create(temporaryPath))
-        {
-            await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-        }
-
-        File.Move(temporaryPath, destinationPath, overwrite: true);
     }
 
     private static InferenceArtifactManifest ReadManifest(string path)

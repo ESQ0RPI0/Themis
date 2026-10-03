@@ -6,6 +6,6 @@ internal sealed class HuggingFaceModelSourceOptions
     /// <summary>Gets or sets the required local cache directory.</summary>
     public required string CacheDirectory { get; init; }
 
-    /// <summary>Gets or sets the Hub hostname.</summary>
-    public Uri HubBaseUri { get; set; } = new("https://huggingface.co/");
+    /// <summary>Gets or sets whether cache misses may download remote artifacts.</summary>
+    public bool AllowModelDownloads { get; init; }
 }

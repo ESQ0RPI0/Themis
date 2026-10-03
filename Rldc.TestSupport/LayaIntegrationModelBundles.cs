@@ -47,7 +47,9 @@ public static class LayaIntegrationModelBundles
                 await UpdateCachedManifestAsync(manifestPath, modelFile, cancellationToken).ConfigureAwait(false))
                 return bundlePath;
 
-            var services = new ServiceCollection().AddRldcOnnxModelPackers();
+            var services = new ServiceCollection()
+                .AddRldcOnnxModelPackers()
+                .AddRldcHuggingFaceModelDownloader();
             using var serviceProvider = services.BuildServiceProvider();
             var request = new ModelPackRequest
             {
@@ -56,7 +58,8 @@ public static class LayaIntegrationModelBundles
                 OutputDirectory = bundlePath,
                 ModelRootDirectory = modelRoot,
                 ModelFile = modelFile,
-                TokenizerFile = TokenizerFile
+                TokenizerFile = TokenizerFile,
+                AllowDownload = true
             };
             await serviceProvider.GetRequiredService<IModelPackerRegistry>()
                 .Get(Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey)

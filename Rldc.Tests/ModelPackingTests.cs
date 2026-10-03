@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core.Packing;
 using Rldc.Inference.Extensions;
+using Rldc.Inference.Gguf;
 using Rldc.Inference.Onnx;
 
 namespace Rldc.Tests;
@@ -21,6 +22,70 @@ public sealed class ModelPackingTests
         Assert.AreEqual(
             Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
             packer.FormatKey);
+    }
+
+    [TestMethod]
+    public void AddRldcLayaGgufModelPacker_WhenBuiltInFormatIsRequested_ReturnsGgufPacker()
+    {
+        var services = new ServiceCollection()
+            .AddRldcLayaGgufModelPacker();
+        using var provider = services.BuildServiceProvider();
+
+        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey);
+
+        Assert.AreEqual(
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
+            packer.FormatKey);
+    }
+
+    [TestMethod]
+    public async Task LayaGgufPacker_WhenDownloadIsNotAllowed_ExplainsLocalArtifactRequirement()
+    {
+        var root = CreateTemporaryDirectory();
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        try
+        {
+            var packer = new LayaGgufModelPacker(provider);
+            var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                packer.PackAsync(new ModelPackRequest
+                {
+                    Source = "fr0stbit3/laya-gguf",
+                    OutputDirectory = "bundle",
+                    ModelRootDirectory = root
+                }));
+
+            StringAssert.Contains(exception.Message, "Model downloads are disabled");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task LayaGgufPacker_WhenDownloaderIsMissing_ExplainsRequiredRegistration()
+    {
+        var root = CreateTemporaryDirectory();
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        try
+        {
+            var packer = new LayaGgufModelPacker(provider);
+            var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                packer.PackAsync(new ModelPackRequest
+                {
+                    Source = "fr0stbit3/laya-gguf",
+                    OutputDirectory = "bundle",
+                    ModelRootDirectory = root,
+                    AllowDownload = true
+                }));
+
+            StringAssert.Contains(exception.Message, "no IModelDownloader is registered");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [TestMethod]
@@ -159,6 +224,13 @@ public sealed class ModelPackingTests
 
         public Task PackAsync(ModelPackRequest request, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+    }
+
+    private static string CreateTemporaryDirectory()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "rldc-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
     }
 
     private sealed class TestLayaModelPacker : IModelPacker

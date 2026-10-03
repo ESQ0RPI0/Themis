@@ -48,6 +48,9 @@ public sealed record ModelPackRequest
 
     /// <summary>Gets the source revision.</summary>
     public string Revision { get; init; } = "main";
+
+    /// <summary>Gets whether this packing operation may download remote model files.</summary>
+    public bool AllowDownload { get; init; }
 }
 
 /// <summary>Resolves model packers by explicit format key.</summary>

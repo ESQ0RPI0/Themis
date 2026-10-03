@@ -44,12 +44,11 @@ public static class RldcServiceCollectionExtensions
             {
                 CacheDirectory = RldcModelStorage.ResolveCacheDirectory(
                     modelStorageDirectory,
-                    options.HuggingFaceCacheDirectory)
+                    options.HuggingFaceCacheDirectory),
+                AllowModelDownloads = options.AllowModelDownloads
             };
 
-            var httpFactory = x.GetRequiredService<IHttpClientFactory>();
-
-            return new HuggingFaceModelArtifactSource(httpFactory.CreateClient(), sourceOptions);
+            return new HuggingFaceModelArtifactSource(sourceOptions, x);
         });
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {

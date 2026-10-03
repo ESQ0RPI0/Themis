@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
+using Rldc.Core.Interfaces;
 using Rldc.Inference;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Models;
@@ -30,10 +32,12 @@ public sealed class HuggingFaceModelArtifactSourceTests
     public async Task ResolveAsync_WhenBundleIsDownloaded_CachesValidatedFiles()
     {
         var handler = new FixtureHandler(CreateFiles());
-        using var client = new HttpClient(handler);
-        var source = new HuggingFaceModelArtifactSource(
-            client,
-            new HuggingFaceModelSourceOptions { CacheDirectory = _root });
+        using var client = CreateClient(handler);
+        var services = new ServiceCollection()
+            .AddSingleton<IModelDownloader>(new HuggingFaceModelDownloader(client))
+            .BuildServiceProvider();
+        using var serviceProvider = services;
+        var source = CreateSource(serviceProvider, allowModelDownloads: true);
 
         var reference = new ModelArtifactReference
         {
@@ -42,7 +46,9 @@ public sealed class HuggingFaceModelArtifactSourceTests
         };
         var firstPath = await source.ResolveAsync(reference, CancellationToken.None);
         var requestCountAfterFirstResolve = handler.RequestCount;
-        var secondPath = await source.ResolveAsync(reference, CancellationToken.None);
+        using var emptyProvider = new ServiceCollection().BuildServiceProvider();
+        var offlineSource = CreateSource(emptyProvider, allowModelDownloads: false);
+        var secondPath = await offlineSource.ResolveAsync(reference, CancellationToken.None);
 
         Assert.AreEqual(firstPath, secondPath);
         Assert.AreEqual(requestCountAfterFirstResolve, handler.RequestCount);
@@ -53,18 +59,62 @@ public sealed class HuggingFaceModelArtifactSourceTests
     [TestMethod]
     public async Task ResolveAsync_WhenRepositoryIsPrivateWithoutAccess_ThrowsInvalidDataException()
     {
-        using var client = new HttpClient(new FixtureHandler(
+        using var client = CreateClient(new FixtureHandler(
             new Dictionary<string, string>(),
             HttpStatusCode.Unauthorized));
-        var source = new HuggingFaceModelArtifactSource(
-            client,
-            new HuggingFaceModelSourceOptions { CacheDirectory = _root });
+        var services = new ServiceCollection()
+            .AddSingleton<IModelDownloader>(new HuggingFaceModelDownloader(client))
+            .BuildServiceProvider();
+        using var serviceProvider = services;
+        var source = CreateSource(serviceProvider, allowModelDownloads: true);
 
         await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
             source.ResolveAsync(
                 new ModelArtifactReference { RepositoryId = "owner/private", Revision = "main" },
                 CancellationToken.None));
     }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenDownloadsAreDisabledAndBundleIsMissing_ExplainsLocalModelRequirement()
+    {
+        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
+        var source = CreateSource(serviceProvider, allowModelDownloads: false);
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            source.ResolveAsync(
+                new ModelArtifactReference { RepositoryId = "owner/model", Revision = "main" },
+                CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "Model downloads are disabled");
+    }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenDownloaderIsNotRegistered_ExplainsRequiredRegistration()
+    {
+        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
+        var source = CreateSource(serviceProvider, allowModelDownloads: true);
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            source.ResolveAsync(
+                new ModelArtifactReference { RepositoryId = "owner/model", Revision = "main" },
+                CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "no IModelDownloader is registered");
+    }
+
+    private HuggingFaceModelArtifactSource CreateSource(
+        IServiceProvider serviceProvider,
+        bool allowModelDownloads) =>
+        new(
+            new HuggingFaceModelSourceOptions
+            {
+                CacheDirectory = _root,
+                AllowModelDownloads = allowModelDownloads
+            },
+            serviceProvider);
+
+    private static HttpClient CreateClient(HttpMessageHandler handler) =>
+        new(handler) { BaseAddress = new Uri("https://huggingface.co/") };
 
     private static IReadOnlyDictionary<string, string> CreateFiles()
     {

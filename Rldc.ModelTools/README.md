@@ -1,8 +1,17 @@
 # Rldc.ModelTools
 
-`Rldc.ModelTools` prepares already-exported ONNX repositories for Rldc. It
-does not export SafeTensors or Transformers checkpoints. The CLI remains a
-repository tool and is not a NuGet package.
+`Rldc.ModelTools` prepares existing ONNX repositories and the Laya GGUF
+distribution for Rldc. It does not export arbitrary SafeTensors or
+Transformers checkpoints. The CLI remains a repository tool and is not a
+NuGet package.
+
+## Download permission
+
+Downloads are disabled by default. Add `--allow-download true` to explicitly
+permit the CLI to register its Hugging Face downloader and fetch remote files.
+Without that option, remote packing is rejected; the built-in GGUF packer can
+instead use a directory containing the required local artifacts. Set `HF_TOKEN`
+only through the host environment or a secret manager for private repositories.
 
 ## Package an ONNX repository
 
@@ -16,6 +25,7 @@ dotnet run --project .\Rldc.ModelTools -- pack `
   --model-file laya.onnx `
   --tokenizer-file tokenizer.json `
   --output "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx" `
+  --allow-download true `
   --sequence-length 512 `
   --max-options 32
 ```
@@ -27,6 +37,76 @@ The `--format laya-onnx` option selects the built-in keyed packer. Applications
 can reference `Rldc.Core` for the packing contracts and `Rldc.Inference` for
 the ONNX packers, then register another `IModelPacker` under a different
 format key and invoke it through `IModelPackerRegistry`.
+
+## Package Laya GGUF for typed decisions
+
+`fr0stbit3/laya-gguf` contains a ModernBERT GGUF embedding backbone plus a
+separate `laya-head.safetensors` decision head, tokenizer, and
+`rl_agent_config.json`. The built-in `laya-gguf` packer defaults to the
+recommended Q8_0 backbone and pins the repository revision
+`ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c`.
+Use `--model-file laya-F16.gguf`, `laya-Q6_K.gguf`, or `laya-Q4_K_M.gguf` to
+select another published quantization.
+
+```powershell
+$env:RLDC_LAYA_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
+dotnet run --project .\Rldc.ModelTools -- pack `
+  --format laya-gguf `
+  --output . `
+  --allow-download true
+```
+
+For offline packing, download/provision the five required source files
+(`laya-Q8_0.gguf`, `laya-head.safetensors`, `tokenizer.json`,
+`tokenizer_config.json`, and `rl_agent_config.json`) into one directory, then
+pass that directory as `--source` and omit `--allow-download`:
+
+```powershell
+dotnet run --project .\Rldc.ModelTools -- pack `
+  --format laya-gguf `
+  --source 'E:\ModelFiles\laya-gguf' `
+  --output .
+```
+
+The GGUF bundle is separate from `RLDC_MODEL_PATH` and Ollama's private model
+store. Its path is `RLDC_LAYA_GGUF_MODEL_PATH`, or
+`%LOCALAPPDATA%\Rldc\models\laya-gguf` when unset. Validate the bundle without
+running inference:
+
+```powershell
+dotnet run --project .\Rldc.ModelTools -- validate `
+  --format laya-gguf `
+  --bundle .
+```
+
+The GGUF is not a chat model. Run an external llama.cpp server with embedding
+output enabled and pooling disabled:
+
+```powershell
+llama-server -m "$env:RLDC_LAYA_GGUF_MODEL_PATH\laya-Q8_0.gguf" `
+  --embeddings --pooling none -c 2048 -ub 2048 -b 2048 --port 8080
+```
+
+Register the typed-decision provider through Rldc's service callback; set the
+router's default model to the bundle's `rl-agent` model identifier:
+
+```csharp
+using Rldc.Inference.Gguf;
+
+services.AddRldc(
+    options => options.DefaultModel = "rl-agent",
+    configureServices: registrations =>
+        registrations.AddRldcLayaGgufDecisionInference(options =>
+        {
+            options.BundleDirectory = Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_MODEL_PATH");
+            options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
+        }));
+```
+
+Rldc does not start or configure llama.cpp. The server must use the same GGUF
+backbone as the packed bundle; `LayaGgufDecisionInferenceProvider` sends token
+IDs to its `/embedding` endpoint and runs the separate decision head locally.
+This provider is independent of the Ollama chat provider.
 
 ```csharp
 services.AddRldcModelPackers();

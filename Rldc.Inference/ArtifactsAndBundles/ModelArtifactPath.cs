@@ -6,20 +6,24 @@ internal static class ModelArtifactPath
     /// <summary>Resolves a path beneath the required model-data root.</summary>
     /// <param name="path">Absolute path or path relative to the model-data root.</param>
     /// <param name="modelRoot">Environment-provided model-data root.</param>
+    /// <param name="modelRootEnvironmentVariable">Environment variable name used in path validation errors.</param>
     /// <returns>The normalized path beneath the root.</returns>
-    internal static string ResolveUnderRoot(string path, string? modelRoot)
+    internal static string ResolveUnderRoot(
+        string path,
+        string? modelRoot,
+        string modelRootEnvironmentVariable = "RLDC_MODEL_PATH")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (string.IsNullOrWhiteSpace(modelRoot))
         {
             throw new InvalidOperationException(
-                "Set the RLDC_MODEL_PATH environment variable to an absolute directory for model data.");
+                $"Set the {modelRootEnvironmentVariable} environment variable to an absolute directory for model data.");
         }
 
         if (!Path.IsPathRooted(modelRoot))
         {
             throw new InvalidOperationException(
-                "The RLDC_MODEL_PATH environment variable must contain an absolute directory path.");
+                $"The {modelRootEnvironmentVariable} environment variable must contain an absolute directory path.");
         }
 
         var fullRoot = Path.GetFullPath(modelRoot);
@@ -32,7 +36,7 @@ internal static class ModelArtifactPath
             Path.IsPathRooted(relativePath))
         {
             throw new ArgumentException(
-                "Model artifact paths must remain inside the RLDC_MODEL_PATH directory.",
+                $"Model artifact paths must remain inside the {modelRootEnvironmentVariable} directory.",
                 nameof(path));
         }
 

@@ -1,8 +1,9 @@
 # Rldc
 
 Rldc is a .NET 10 typed-decision library modeled after the Laya/RLCD API.
-Typed decisions use prepared ONNX model bundles; conversational inference
-also supports models served by a local Ollama installation.
+Typed decisions use prepared ONNX bundles or an optional Laya GGUF bundle
+served through llama.cpp; conversational inference also supports models
+served by a local Ollama installation.
 
 ## Projects
 
@@ -11,7 +12,8 @@ also supports models served by a local Ollama installation.
   generic model-packing contracts/registry.
 - `Rldc` is the dependency-injection composition root.
 - `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles,
-  and provides the Ollama conversational provider.
+  provides Laya GGUF inference through an external llama.cpp embeddings
+  endpoint, and provides the Ollama conversational provider.
 - `Rldc.Inference.WinML` provides an opt-in Windows ML runtime adapter for
   Windows-targeted applications; plain ONNX Runtime remains the default.
 - `Rldc.Engine` maps application inputs into decision requests and processes
@@ -38,7 +40,7 @@ generated build files under the ignored `artifacts` directory:
 ```powershell
 dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
 ```
 
 Run model integrations separately when network access and the model storage
@@ -105,6 +107,17 @@ is inconclusive:
 dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=OllamaIntegration"
+```
+
+The optional Laya GGUF integration uses a pre-packed bundle and a compatible
+external llama.cpp embeddings server. Set `RLDC_LAYA_GGUF_MODEL_PATH` to the
+bundle directory and optionally override the endpoint with
+`RLDC_LAYA_GGUF_ENDPOINT`:
+
+```powershell
+dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=LayaGgufIntegration"
 ```
 
 ## Engine attributes and runtime mappings
@@ -254,21 +267,30 @@ bundles fail explicitly.
 To download a prepared bundle from Hugging Face:
 
 ```csharp
+using Rldc.Inference.Artifacts;
+
+services.AddRldcHuggingFaceModelDownloader();
 services.AddRldc(options =>
 {
     options.Model =
         "https://huggingface.co/my-org/laya-receptron/tree/<commit-sha>";
     options.HuggingFaceCacheDirectory = "cache";
+    options.AllowModelDownloads = true;
 });
 ```
 
-The optional cache path must stay beneath `RLDC_MODEL_PATH`. Private Hugging
+Model downloads are disabled by default. Both downloader registration and
+`AllowModelDownloads = true` are required to fetch remote artifacts; otherwise
+provide a valid local bundle. The optional cache path must stay beneath
+`RLDC_MODEL_PATH`. Private Hugging
 Face credentials are read only from `HF_TOKEN`; supply the secret through the
 host environment or a secret manager, not source code.
 
-The repository must already contain `manifest.json`, the declared ONNX file,
-tokenizer, and any external ONNX data files. The SDK downloads and validates
-those files on a cache miss; it does not run a preparation script.
+The repository must contain `manifest.json`, the declared ONNX file, tokenizer,
+and any external ONNX data files. The SDK downloads and validates those files
+on a cache miss only when downloads are enabled and an `IModelDownloader` is
+registered; it does not run a preparation script. If the downloader is
+missing, acquisition fails with actionable registration/local-bundle guidance.
 
 For a non-ONNX provider, register an implementation of
 `IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Rldc does not
@@ -312,9 +334,10 @@ applications can choose their own implementation types, factories, instances,
 and lifetimes.
 
 Model-packer registration is explicit and keyed. Register the built-in ONNX
-packer with `AddRldcOnnxModelPackers()` or register a custom `IModelPacker`
-under its format key; requesting an unregistered key fails with a
-`KeyNotFoundException` rather than selecting an implicit default.
+packer with `AddRldcOnnxModelPackers()`, the Laya GGUF packer with
+`AddRldcLayaGgufModelPacker()`, or register a custom `IModelPacker` under its
+format key; requesting an unregistered key fails with a `KeyNotFoundException`
+rather than selecting an implicit default.
 
 ## Prepare an existing ONNX repository
 
@@ -331,8 +354,17 @@ dotnet run --project .\Rldc.ModelTools -- pack `
   --output "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx" `
   --sequence-length 512 `
   --max-options 32 `
+  --allow-download true `
   --format laya-onnx
 ```
+
+Hugging Face downloads are opt-in for both model tools and runtime
+acquisition. The `laya-gguf` packer prepares the pinned
+`fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
+config; see `Rldc.ModelTools/README.md` for offline packing and llama.cpp
+setup. GGUF artifacts use `RLDC_LAYA_GGUF_MODEL_PATH` or
+`%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `RLDC_MODEL_PATH` and
+Ollama storage.
 
 The command copies the existing ONNX graph, external data, tokenizer, and
 optional calibration configuration, discovers the graph's input/output names,

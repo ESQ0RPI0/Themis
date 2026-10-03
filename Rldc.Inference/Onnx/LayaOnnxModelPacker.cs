@@ -1,16 +1,19 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
+using Microsoft.Extensions.DependencyInjection;
+using Rldc.Core;
+using Rldc.Core.Interfaces;
 using Rldc.Core.Packing;
 using Rldc.Inference.Artifacts;
 namespace Rldc.Inference.Onnx;
 
 /// <summary>Packs an ONNX repository using the Laya tensor contract.</summary>
-internal sealed class LayaOnnxModelPacker : IModelPacker
+internal sealed class LayaOnnxModelPacker(IServiceProvider services) : IModelPacker
 {
     /// <summary>The default explicit format key for Laya ONNX bundles.</summary>
     internal const string DefaultFormatKey = "laya-onnx";
+    private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
 
     /// <inheritdoc />
     public string FormatKey => DefaultFormatKey;
@@ -20,28 +23,37 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
     {
         ArgumentNullException.ThrowIfNull(request);
         ValidateRequest(request);
+        ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
+        var downloader = ModelDownloaderResolution.Resolve(_services);
         var output = ModelArtifactPath.ResolveUnderRoot(
             request.OutputDirectory,
             request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
-        var reference = HuggingFaceReference.Parse(request.Source, request.Revision);
+        var reference = HuggingFaceModelReferenceParser.Parse(request.Source, request.Revision);
         Directory.CreateDirectory(output);
 
-        using var client = new HttpClient { BaseAddress = new Uri("https://huggingface.co/") };
-        var token = Environment.GetEnvironmentVariable("HF_TOKEN");
-        if (!string.IsNullOrWhiteSpace(token))
-            client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-
-        var modelTarget = await DownloadAsync(client, reference, request.ModelFile, output, cancellationToken).ConfigureAwait(false);
-        var tokenizerTarget = await DownloadAsync(client, reference, request.TokenizerFile, output, cancellationToken).ConfigureAwait(false);
-        var repositoryFiles = await ListFilesAsync(client, reference, cancellationToken).ConfigureAwait(false);
+        var modelTarget = await DownloadAsync(downloader, reference, request.ModelFile, output, cancellationToken)
+            .ConfigureAwait(false);
+        var tokenizerTarget = await DownloadAsync(downloader, reference, request.TokenizerFile, output, cancellationToken)
+            .ConfigureAwait(false);
+        var repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
         var externalFiles = SelectExternalDataFiles(request, repositoryFiles);
 
         var copiedFiles = new List<string> { modelTarget, tokenizerTarget };
         foreach (var externalFile in externalFiles.Distinct(StringComparer.Ordinal))
-            copiedFiles.Add(await DownloadAsync(client, reference, externalFile, output, cancellationToken).ConfigureAwait(false));
+            copiedFiles.Add(await DownloadAsync(
+                downloader,
+                reference,
+                externalFile,
+                output,
+                cancellationToken).ConfigureAwait(false));
 
         if (repositoryFiles.Contains(request.ConfigFile, StringComparer.Ordinal))
-            copiedFiles.Add(await DownloadAsync(client, reference, request.ConfigFile, output, cancellationToken).ConfigureAwait(false));
+            copiedFiles.Add(await DownloadAsync(
+                downloader,
+                reference,
+                request.ConfigFile,
+                output,
+                cancellationToken).ConfigureAwait(false));
 
         using var session = new InferenceSession(Path.Combine(output, modelTarget));
         var requiredInputs = new[] { "input_ids", "attention_mask", "marker_pos", "marker_mask", "qtype" };
@@ -173,42 +185,19 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
         return dimensions[1];
     }
 
-    private static async Task<string[]> ListFilesAsync(
-        HttpClient client,
-        HuggingFaceReference reference,
-        CancellationToken cancellationToken)
-    {
-        var path = $"api/models/{reference.RepositoryId}/tree/{Uri.EscapeDataString(reference.Revision)}?recursive=true&limit=1000";
-        using var response = await client.GetAsync(path, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
-        return document.RootElement.EnumerateArray()
-            .Where(static item => item.TryGetProperty("type", out var type) && type.GetString() == "file")
-            .Select(item => item.GetProperty("path").GetString() ?? throw new InvalidDataException("Repository file path is missing."))
-            .ToArray();
-    }
-
     private static async Task<string> DownloadAsync(
-        HttpClient client,
-        HuggingFaceReference reference,
+        IModelDownloader downloader,
+        ModelArtifactReference reference,
         string relativePath,
         string output,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath) ||
-            relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Any(static segment => segment is "." or ".."))
-            throw new InvalidDataException($"Unsafe model path '{relativePath}'.");
-
-        var uri = $"{reference.RepositoryId}/resolve/{Uri.EscapeDataString(reference.Revision)}/{string.Join("/", relativePath.Split('/').Select(Uri.EscapeDataString))}";
-        using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new InvalidDataException($"Hugging Face access was denied for '{reference.RepositoryId}'.");
-        response.EnsureSuccessStatusCode();
-
         var target = Path.GetFileName(relativePath);
-        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using var file = File.Create(Path.Combine(output, target));
-        await input.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+        await downloader.DownloadFileAsync(
+            reference,
+            relativePath,
+            Path.Combine(output, target),
+            cancellationToken).ConfigureAwait(false);
         return target;
     }
 
@@ -241,25 +230,4 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
         IReadOnlyList<double>? Temperature,
         IReadOnlyDictionary<string, double>? TemperatureByOptions);
 
-    private sealed record HuggingFaceReference(string RepositoryId, string Revision)
-    {
-        public static HuggingFaceReference Parse(string source, string defaultRevision)
-        {
-            if (Uri.TryCreate(source, UriKind.Absolute, out var uri))
-            {
-                if (!string.Equals(uri.Host, "huggingface.co", StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException("The model URL must point to huggingface.co.", nameof(source));
-                var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (segments.Length < 2)
-                    throw new ArgumentException("The Hugging Face URL must contain owner and repository.", nameof(source));
-                var revision = segments.Length >= 4 && segments[2] is "tree" or "resolve" ? segments[3] : defaultRevision;
-                return new($"{segments[0]}/{segments[1]}", revision);
-            }
-
-            var parts = source.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length != 2)
-                throw new ArgumentException("The source must be a Hugging Face URL or owner/name.", nameof(source));
-            return new(source, defaultRevision);
-        }
-    }
 }
