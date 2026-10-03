@@ -11,6 +11,7 @@ internal sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceP
 {
     private readonly IModelArtifactSource _artifactSource;
     private readonly ModelArtifactReference _reference;
+    private readonly IInferenceRuntimeInitializer _runtimeInitializer;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly InferenceArtifactBundleLoader _bundleLoader = new();
     private readonly Task _initializationTask;
@@ -21,12 +22,15 @@ internal sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceP
     /// <summary>Creates a remote ONNX model provider and starts acquisition.</summary>
     /// <param name="artifactSource">Source used to acquire the model bundle.</param>
     /// <param name="reference">Remote model reference.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the inference session is created.</param>
     public RemoteModelDecisionInferenceProvider(
         IModelArtifactSource artifactSource,
-        ModelArtifactReference reference)
+        ModelArtifactReference reference,
+        IInferenceRuntimeInitializer runtimeInitializer)
     {
         _artifactSource = artifactSource ?? throw new ArgumentNullException(nameof(artifactSource));
         _reference = reference ?? throw new ArgumentNullException(nameof(reference));
+        _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
         _initializationTask = EnsureInitializedAsync(CancellationToken.None);
     }
 
@@ -74,7 +78,10 @@ internal sealed class RemoteModelDecisionInferenceProvider : IDecisionInferenceP
             try
             {
                 _modelId = bundle.Manifest.ModelId;
-                _provider = new OnnxDecisionInferenceProvider(bundle, new Microsoft.ML.OnnxRuntime.RunOptions());
+                _provider = new OnnxDecisionInferenceProvider(
+                    bundle,
+                    new Microsoft.ML.OnnxRuntime.RunOptions(),
+                    _runtimeInitializer);
             }
             catch
             {

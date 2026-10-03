@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Rldc.Core.Packing;
 using Rldc.Inference.Onnx;
 
@@ -17,7 +18,7 @@ public static class ModelPackerServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddRldcModelPackers();
-        services.AddKeyedSingleton<IModelPacker, LayaOnnxModelPacker>(LayaOnnxFormatKey);
+        services.TryAddKeyedSingleton<IModelPacker, LayaOnnxModelPacker>(LayaOnnxFormatKey);
         return services;
     }
 }

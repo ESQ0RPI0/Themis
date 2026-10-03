@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Rldc.Core.Packing;
 
@@ -78,7 +79,7 @@ public static class ModelPackerServiceCollectionExtensions
     public static IServiceCollection AddRldcModelPackers(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton<IModelPackerRegistry, ModelPackerRegistry>();
+        services.TryAddSingleton<IModelPackerRegistry, ModelPackerRegistry>();
         return services;
     }
 }

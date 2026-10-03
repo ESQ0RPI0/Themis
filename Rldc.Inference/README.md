@@ -3,6 +3,11 @@
 `Rldc.Inference` validates prepared ONNX bundles, runs typed inference, and
 provides the built-in ONNX model packer.
 
+The package targets `net10.0` and provides the default ONNX Runtime path.
+Windows applications can add the optional `Rldc.Inference.WinML` package and
+call `AddRldcWinML()` from `Rldc.Inference.Extensions` to enable Windows ML
+execution-provider discovery.
+
 ## Inference contracts
 
 `OnnxDecisionInferenceProvider` dispatches by the contract declared in the

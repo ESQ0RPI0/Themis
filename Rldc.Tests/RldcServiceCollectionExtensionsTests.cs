@@ -58,6 +58,29 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    public void AddRldc_WhenRuntimeInitializerIsCustomized_PreservesCustomRegistration()
+    {
+        var initializer = new TestInferenceRuntimeInitializer();
+        var services = new ServiceCollection();
+        services.AddRldc(
+            configureServices: registrations =>
+                registrations.AddSingleton<IInferenceRuntimeInitializer>(initializer));
+        using var provider = services.BuildServiceProvider();
+
+        Assert.AreSame(initializer, provider.GetRequiredService<IInferenceRuntimeInitializer>());
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenRuntimeInitializerIsNotCustomized_RegistersDefault()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsNotNull(provider.GetRequiredService<IInferenceRuntimeInitializer>());
+    }
+
+    [TestMethod]
     public void AddRldc_WhenRegistered_ProvidesHttpClientFactory()
     {
         var services = new ServiceCollection();
@@ -79,5 +102,11 @@ public sealed class RldcServiceCollectionExtensionsTests
             ArgumentNullException.ThrowIfNull(reference);
             return _pendingPath.Task;
         }
+    }
+
+    private sealed class TestInferenceRuntimeInitializer : IInferenceRuntimeInitializer
+    {
+        public Task InitializeAsync(CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

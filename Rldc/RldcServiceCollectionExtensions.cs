@@ -7,6 +7,7 @@ using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;
 using Rldc.Inference.Artifacts;
+using Rldc.Inference.Extensions;
 using Rldc.Inference.Models;
 using Rldc.Inference.Providers;
 
@@ -32,6 +33,7 @@ public static class RldcServiceCollectionExtensions
             services.Configure(configure);
         }
         configureServices?.Invoke(services);
+        services.AddRldcOnnxInferenceRuntime();
         services.AddHttpClient();
         services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
         services.TryAddSingleton<IModelArtifactSource>(x =>
@@ -59,14 +61,16 @@ public static class RldcServiceCollectionExtensions
                     var reference = ParseHuggingFaceReference(modelUri);
                     return new RemoteModelDecisionInferenceProvider(
                         x.GetRequiredService<IModelArtifactSource>(),
-                        reference);
+                        reference,
+                        x.GetRequiredService<IInferenceRuntimeInitializer>());
                 }
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
                 var localPath = ResolveLocalModelPath(options.Model, modelStorageDirectory);
                 return new OnnxDecisionInferenceProvider(
                     new InferenceArtifactBundleLoader().Load(localPath),
-                    new Microsoft.ML.OnnxRuntime.RunOptions());
+                    new Microsoft.ML.OnnxRuntime.RunOptions(),
+                    x.GetRequiredService<IInferenceRuntimeInitializer>());
             }
 
             throw new InvalidOperationException(

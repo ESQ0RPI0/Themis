@@ -11,6 +11,8 @@ not export checkpoints or load SafeTensors files.
   generic model-packing contracts/registry.
 - `Rldc` is the dependency-injection composition root.
 - `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
+- `Rldc.Inference.WinML` provides an opt-in Windows ML runtime adapter for
+  Windows-targeted applications; plain ONNX Runtime remains the default.
 - `Rldc.Engine` maps application inputs into decision requests and processes
   queued commands through the RLDC decision router; it is not packaged yet.
 - `Rldc.ModelTools` provides the CLI presentation layer for model packing and
@@ -21,6 +23,7 @@ not export checkpoints or load SafeTensors files.
 
 The .NET 10 NuGet packages are published separately: `Rldc.Common`,
 `Rldc.Core`, `Rldc`, `Rldc.Inference`, and `Rldc.Maf`.
+`Rldc.Inference.WinML` is an optional package for Windows applications.
 
 ## Run tests
 
@@ -225,10 +228,27 @@ For a non-ONNX provider, register an implementation of
 `IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Rldc does not
 register a deterministic provider in production.
 
+Windows-targeted applications can opt into Windows ML's execution-provider
+catalog while continuing to use the same ONNX model bundles and inference
+contracts:
+
+```csharp
+services.AddRldc(options => options.Model = "laya-production");
+services.AddRldcWinML();
+```
+
+`AddRldcWinML` is available when targeting
+`net10.0-windows10.0.18362.0` or later. Windows ML can download compatible,
+certified GPU or NPU execution providers during the first inference; dynamic
+hardware-specific providers require Windows 11 version 24H2 or later. The
+regular `net10.0` target remains a cross-platform CPU ONNX Runtime path.
+If execution-provider initialization fails, the inference call reports the
+failure instead of silently falling back to CPU.
+
 Use the optional service callback to select custom implementations of
 `IDecisionInferenceProvider`, `IModelArtifactSource`, `IInferenceProvider`,
-`IModelRouter`, or other Rldc services. Custom registrations made in this
-callback take precedence over Rldc defaults:
+`IModelRouter`, `IInferenceRuntimeInitializer`, or other Rldc services.
+Custom registrations made in this callback take precedence over Rldc defaults:
 
 ```csharp
 services.AddRldc(
@@ -244,6 +264,11 @@ services.AddRldc(
 The callback uses standard `IServiceCollection` registration methods, so
 applications can choose their own implementation types, factories, instances,
 and lifetimes.
+
+Model-packer registration is explicit and keyed. Register the built-in ONNX
+packer with `AddRldcOnnxModelPackers()` or register a custom `IModelPacker`
+under its format key; requesting an unregistered key fails with a
+`KeyNotFoundException` rather than selecting an implicit default.
 
 ## Prepare an existing ONNX repository
 

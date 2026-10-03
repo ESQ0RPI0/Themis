@@ -19,28 +19,43 @@ namespace Rldc.Inference.Providers;
 public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
     private readonly InferenceArtifactBundle _bundle;
-    private readonly InferenceSession _session;
+    private readonly string _modelPath;
+    private readonly IInferenceRuntimeInitializer _runtimeInitializer;
+    private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly BpeTokenizer? _tokenizer;
     private readonly LayaTokenizer? _layaTokenizer;
 
     private readonly RunOptions _runOptions;
+    private InferenceSession? _session;
     private bool _disposed;
 
-    /// <summary>Loads an ONNX model and tokenizer from a validated bundle.</summary>
+    /// <summary>Initializes an ONNX provider using the default ONNX Runtime setup.</summary>
     /// <param name="bundle">Validated artifact bundle.</param>
     /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
     public OnnxDecisionInferenceProvider(InferenceArtifactBundle bundle, RunOptions runOptions)
+        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer())
+    {
+    }
+
+    /// <summary>Initializes an ONNX provider with a selected runtime initializer.</summary>
+    /// <param name="bundle">Validated artifact bundle.</param>
+    /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the session is created.</param>
+    public OnnxDecisionInferenceProvider(
+        InferenceArtifactBundle bundle,
+        RunOptions runOptions,
+        IInferenceRuntimeInitializer runtimeInitializer)
     {
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
         if (!_bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("OnnxDecisionInferenceProvider requires an onnx manifest runtime.");
         _runOptions = runOptions ?? throw new ArgumentNullException(nameof(runOptions));
+        _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
 
-        InferenceSession? session = null;
         try
         {
             var tokenizerPath = _bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile);
-            session = new InferenceSession(_bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!));
+            _modelPath = _bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!);
             if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
             {
                 _tokenizer = null;
@@ -51,26 +66,11 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                 _tokenizer = BpeTokenizerLoader.Load(tokenizerPath);
                 _layaTokenizer = null;
             }
-
-            _session = session;
         }
         catch (Exception exception)
         {
-            try
-            {
-                session?.Dispose();
-            }
-            finally
-            {
-                try
-                {
-                    _runOptions.Dispose();
-                }
-                finally
-                {
-                    _bundle.Dispose();
-                }
-            }
+            _runOptions.Dispose();
+            _bundle.Dispose();
 
             if (exception is InvalidDataException or NotSupportedException)
                 throw;
@@ -95,16 +95,16 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
 
         cancellationToken.ThrowIfCancellationRequested();
-
         if (!model.Equals(_bundle.Manifest.ModelId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Model '{model}' does not match bundle modelId '{_bundle.Manifest.ModelId}'.");
 
+        var session = await EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
         var stopwatch = Stopwatch.StartNew();
         if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
-            return WithLatency(await InferLayaAsync(request, cancellationToken), stopwatch);
+            return WithLatency(await InferLayaAsync(request, session, cancellationToken), stopwatch);
 
         if (_bundle.Manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
-            return WithLatency(await InferTransformersAsync(request, cancellationToken), stopwatch);
+            return WithLatency(await InferTransformersAsync(request, session, cancellationToken), stopwatch);
 
         var contract = _bundle.Manifest.TypedHeadsModelContract
             ?? throw new InvalidDataException("Typed-head ONNX manifests require typedHeadsModelContract.");
@@ -135,7 +135,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                     inputShape)));
         }
 
-        using var results = _session.Run(inputs);
+        using var results = session.Run(inputs);
         var choice = OnnxTensorOutputReader.ReadOutput(results, contract.ChoiceLogitsOutput);
         var score = OnnxTensorOutputReader.ReadOutput(results, contract.ScoreLogitsOutput);
         var noul = OnnxTensorOutputReader.ReadOutput(results, contract.NoulLogitsOutput);
@@ -159,6 +159,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     /// <summary>Runs asynchronous inference for a Transformers sequence-classification contract.</summary>
     private async ValueTask<DecisionResponse> InferTransformersAsync(
         DecisionRequest request,
+        InferenceSession session,
         CancellationToken cancellationToken)
     {
         var contract = _bundle.Manifest.TransformersModelContract
@@ -196,7 +197,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             inputValues.Add(tokenTypeIdsValue);
         }
 
-        var outputMetadata = _session.OutputMetadata[contract.LogitsOutput];
+        var outputMetadata = session.OutputMetadata[contract.LogitsOutput];
         if (!outputMetadata.IsTensor || outputMetadata.Dimensions.Length != 2)
             throw new InvalidDataException($"ONNX output '{contract.LogitsOutput}' must be a rank-2 tensor.");
         var outputWidth = outputMetadata.Dimensions[1] > 0
@@ -208,7 +209,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             outputMetadata.ElementDataType,
             outputShape);
 
-        await _session.RunAsync(
+        await session.RunAsync(
             _runOptions,
             inputNames,
             inputValues,
@@ -233,6 +234,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     /// <remarks>The ONNX session runs asynchronously with preallocated OrtValue inputs and output.</remarks>
     private async ValueTask<DecisionResponse> InferLayaAsync(
         DecisionRequest request,
+        InferenceSession session,
         CancellationToken cancellationToken)
     {
         var contract = _bundle.Manifest.LayaModelContract
@@ -261,7 +263,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             markerMaskValue,
             questionTypes
         };
-        var outputMetadata = _session.OutputMetadata[contract.DecisionLogitsOutput];
+        var outputMetadata = session.OutputMetadata[contract.DecisionLogitsOutput];
         if (!outputMetadata.IsTensor || outputMetadata.Dimensions.Length != 2)
             throw new InvalidDataException($"ONNX output '{contract.DecisionLogitsOutput}' must be a rank-2 tensor.");
         // MaxOptions limits request cardinality; the exported graph can emit a wider padded logits tensor.
@@ -275,7 +277,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             outputMetadata.ElementDataType,
             outputShape);
 
-        await _session.RunAsync(
+        await session.RunAsync(
             _runOptions,
             inputNames,
             inputValues,
@@ -297,6 +299,33 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             new(batch.InputTokens, request.Questions.Count));
     }
 
+    private async Task<InferenceSession> EnsureSessionAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var session = Volatile.Read(ref _session);
+        if (session is not null)
+            return session;
+
+        await _initializationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            session = Volatile.Read(ref _session);
+            if (session is not null)
+                return session;
+
+            await _runtimeInitializer.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            session = new InferenceSession(_modelPath);
+            Volatile.Write(ref _session, session);
+            return session;
+        }
+        finally
+        {
+            _initializationGate.Release();
+        }
+    }
+
     /// <summary>Releases the ONNX session, run options, tokenizer, and bundle.</summary>
     public void Dispose()
     {
@@ -304,7 +333,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             return;
         try
         {
-            _session.Dispose();
+            _session?.Dispose();
         }
         finally
         {
@@ -315,6 +344,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             finally
             {
                 _bundle.Dispose();
+                _initializationGate.Dispose();
                 _disposed = true;
             }
         }

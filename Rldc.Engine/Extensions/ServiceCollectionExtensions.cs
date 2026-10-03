@@ -18,13 +18,13 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
-        services.AddSingleton<RldcMappingRegistry>();
-        services.AddSingleton<MappingAttributeInspector>();
-        services.AddScoped<IRldcHandler, RldcHandler>();
-        services.AddSingleton(typeof(IRldcMapper<>), typeof(RldcMapper<>));
-        services.AddScoped(typeof(IRldcCommandQueue<>), typeof(RldcCommandQueue<>));
-        services.AddScoped(typeof(IRldcCommandService<>), typeof(RldcCommandService<>));
-        services.AddScoped(typeof(IRldcProcessor<>), typeof(RldcProcessor<>));
+        services.TryAddSingleton<RldcMappingRegistry>();
+        services.TryAddSingleton<MappingAttributeInspector>();
+        services.TryAddScoped<IRldcHandler, RldcHandler>();
+        services.TryAddSingleton(typeof(IRldcMapper<>), typeof(RldcMapper<>));
+        services.TryAddScoped(typeof(IRldcCommandQueue<>), typeof(RldcCommandQueue<>));
+        services.TryAddScoped(typeof(IRldcCommandService<>), typeof(RldcCommandService<>));
+        services.TryAddScoped(typeof(IRldcProcessor<>), typeof(RldcProcessor<>));
         return services;
     }
 }
