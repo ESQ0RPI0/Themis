@@ -3,6 +3,15 @@
 `Rldc.Inference` validates prepared ONNX bundles, runs typed inference, and
 provides the built-in ONNX model packer.
 
+## Inference contracts
+
+`OnnxDecisionInferenceProvider` dispatches by the contract declared in the
+bundle manifest. Transformers sequence classification is an ONNX contract, not
+a separate runtime: it shares the provider's session, BPE input preparation,
+and answer mapping, while using the contract's single logits output. Keeping
+that route in a private method separates contract-specific work without
+duplicating service registration or native-session ownership.
+
 Set `RLDC_MODEL_PATH` to an absolute model-data directory before using the
 default Rldc composition root. Hugging Face credentials are read only from
 `HF_TOKEN`; downloaded bundles are cached beneath `RLDC_MODEL_PATH`.

@@ -1,4 +1,5 @@
 using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
 using System.Diagnostics;
 using Rldc.Common.Requests;
@@ -11,7 +12,10 @@ using Rldc.Inference.Tokenizers;
 namespace Rldc.Inference.Providers;
 
 /// <summary>Runs typed decisions against a validated ONNX model bundle.</summary>
-/// <remarks>The provider owns its ONNX session and run options and loads only the tokenizer required by the bundle contract.</remarks>
+/// <remarks>
+/// The provider owns its ONNX session and bundle, then dispatches by the manifest's ONNX contract.
+/// Transformers sequence-classification is a private contract path that shares the ONNX runtime and BPE components.
+/// </remarks>
 public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
     private readonly InferenceArtifactBundle _bundle;
@@ -106,14 +110,30 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             ?? throw new InvalidDataException("Typed-head ONNX manifests require typedHeadsModelContract.");
         var tokenizer = _tokenizer
             ?? throw new InvalidDataException("Typed-head ONNX tokenizer was not initialized.");
-        var (inputs, inputTokens) = BpeOnnxInputBuilder.CreateInputs(
+        var batch = BpeOnnxInputBuilder.CreateBatch(
             request,
             contract.SequenceLength,
             tokenizer,
-            contract.TokenIdsInput,
-            contract.AttentionMaskInput,
-            contract.TokenTypeIdsInput,
+            contract.TokenTypeIdsInput is not null,
             cancellationToken);
+        var inputShape = batch.Shape;
+        var inputs = new List<NamedOnnxValue>
+        {
+            NamedOnnxValue.CreateFromTensor(
+                contract.TokenIdsInput,
+                new DenseTensor<long>(batch.TokenIds, inputShape)),
+            NamedOnnxValue.CreateFromTensor(
+                contract.AttentionMaskInput,
+                new DenseTensor<long>(batch.AttentionMask, inputShape))
+        };
+        if (contract.TokenTypeIdsInput is not null)
+        {
+            inputs.Add(NamedOnnxValue.CreateFromTensor(
+                contract.TokenTypeIdsInput,
+                new DenseTensor<long>(
+                    batch.TokenTypeIds ?? throw new InvalidDataException("Token type IDs were not initialized."),
+                    inputShape)));
+        }
 
         using var results = _session.Run(inputs);
         var choice = OnnxTensorOutputReader.ReadOutput(results, contract.ChoiceLogitsOutput);
@@ -124,7 +144,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         return WithLatency(new DecisionResponse(
             answers,
             _bundle.Manifest.ModelId,
-            new(inputTokens, request.Questions.Count)), stopwatch);
+            new(batch.InputTokens, request.Questions.Count)), stopwatch);
     }
 
     private static DecisionResponse WithLatency(DecisionResponse response, Stopwatch stopwatch)
@@ -136,9 +156,8 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         };
     }
 
-    /// <summary>Runs inference for a Transformers sequence-classification contract.</summary>
-    /// <remarks>The ONNX run completes synchronously, so a completed value task avoids an intermediate task allocation.</remarks>
-    private ValueTask<DecisionResponse> InferTransformersAsync(
+    /// <summary>Runs asynchronous inference for a Transformers sequence-classification contract.</summary>
+    private async ValueTask<DecisionResponse> InferTransformersAsync(
         DecisionRequest request,
         CancellationToken cancellationToken)
     {
@@ -146,27 +165,72 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             ?? throw new InvalidDataException("Transformers ONNX manifests require transformersModelContract.");
         var tokenizer = _tokenizer
             ?? throw new InvalidDataException("Transformers ONNX tokenizer was not initialized.");
-        var (inputs, inputTokens) = BpeOnnxInputBuilder.CreateInputs(
+        var batch = BpeOnnxInputBuilder.CreateBatch(
             request,
             contract.SequenceLength,
             tokenizer,
-            contract.TokenIdsInput,
-            contract.AttentionMaskInput,
-            contract.TokenTypeIdsInput,
+            contract.TokenTypeIdsInput is not null,
             cancellationToken);
 
-        using var results = _session.Run(inputs);
-        var logits = OnnxTensorOutputReader.ReadOutput(results, contract.LogitsOutput);
+        var inputShape = new long[] { batch.Shape[0], batch.Shape[1] };
+        using var tokenIds = OrtValue.CreateTensorValueFromMemory(batch.TokenIds, inputShape);
+        using var attentionMask = OrtValue.CreateTensorValueFromMemory(batch.AttentionMask, inputShape);
+        using var tokenTypeIds = batch.TokenTypeIds is null
+            ? null
+            : OrtValue.CreateTensorValueFromMemory(batch.TokenTypeIds, inputShape);
+        var inputNames = new List<string>
+        {
+            contract.TokenIdsInput,
+            contract.AttentionMaskInput
+        };
+        var inputValues = new List<OrtValue>
+        {
+            tokenIds,
+            attentionMask
+        };
+        if (contract.TokenTypeIdsInput is not null)
+        {
+            var tokenTypeIdsValue = tokenTypeIds
+                ?? throw new InvalidDataException("Token type IDs were not initialized.");
+            inputNames.Add(contract.TokenTypeIdsInput);
+            inputValues.Add(tokenTypeIdsValue);
+        }
+
+        var outputMetadata = _session.OutputMetadata[contract.LogitsOutput];
+        if (!outputMetadata.IsTensor || outputMetadata.Dimensions.Length != 2)
+            throw new InvalidDataException($"ONNX output '{contract.LogitsOutput}' must be a rank-2 tensor.");
+        var outputWidth = outputMetadata.Dimensions[1] > 0
+            ? outputMetadata.Dimensions[1]
+            : contract.LabelCount;
+        var outputShape = new long[] { batch.Shape[0], outputWidth };
+        using var output = OrtValue.CreateAllocatedTensorValue(
+            OrtAllocator.DefaultInstance,
+            outputMetadata.ElementDataType,
+            outputShape);
+
+        await _session.RunAsync(
+            _runOptions,
+            inputNames,
+            inputValues,
+            [contract.LogitsOutput],
+            [output]);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var logits = OnnxTensorOutputReader.ReadOrtOutput(
+            output,
+            contract.LogitsOutput,
+            outputShape,
+            outputMetadata.ElementDataType);
         var answers = OnnxDecisionAnswerMapper.MapSequenceClassification(request, logits);
 
-        return ValueTask.FromResult(new DecisionResponse(
+        return new DecisionResponse(
             answers,
             _bundle.Manifest.ModelId,
-            new(inputTokens, request.Questions.Count)));
+            new(batch.InputTokens, request.Questions.Count));
     }
 
     /// <summary>Runs inference for the Laya typed-decision contract.</summary>
-    /// <remarks>The ONNX run completes synchronously, so a completed value task avoids an intermediate task allocation.</remarks>
+    /// <remarks>The ONNX session runs asynchronously with preallocated OrtValue inputs and output.</remarks>
     private async ValueTask<DecisionResponse> InferLayaAsync(
         DecisionRequest request,
         CancellationToken cancellationToken)
@@ -200,7 +264,12 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         var outputMetadata = _session.OutputMetadata[contract.DecisionLogitsOutput];
         if (!outputMetadata.IsTensor || outputMetadata.Dimensions.Length != 2)
             throw new InvalidDataException($"ONNX output '{contract.DecisionLogitsOutput}' must be a rank-2 tensor.");
-        var outputShape = new long[] { request.Questions.Count, contract.MaxOptions };
+        // MaxOptions limits request cardinality; the exported graph can emit a wider padded logits tensor.
+        var outputShape = new long[]
+        {
+            request.Questions.Count,
+            outputMetadata.Dimensions[1] > 0 ? outputMetadata.Dimensions[1] : contract.MaxOptions
+        };
         using var output = OrtValue.CreateAllocatedTensorValue(
             OrtAllocator.DefaultInstance,
             outputMetadata.ElementDataType,
@@ -215,7 +284,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var logits = OnnxTensorOutputReader.ReadMarkerOutput(
+        var logits = OnnxTensorOutputReader.ReadOrtOutput(
             output,
             contract.DecisionLogitsOutput,
             outputShape,

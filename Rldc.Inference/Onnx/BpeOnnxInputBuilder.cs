@@ -1,5 +1,3 @@
-using Microsoft.ML.OnnxRuntime;
-using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
 using Rldc.Common.Requests;
 
@@ -8,28 +6,22 @@ namespace Rldc.Inference.Onnx;
 /// <summary>Builds shared token ID and attention-mask inputs for BPE-based ONNX contracts.</summary>
 internal static class BpeOnnxInputBuilder
 {
-    /// <summary>Encodes request questions and creates the named ONNX tensor inputs.</summary>
+    /// <summary>Encodes request questions into flattened BPE input arrays.</summary>
     /// <param name="request">Decision request to encode.</param>
     /// <param name="sequenceLength">Maximum number of tokens per question.</param>
     /// <param name="tokenizer">Tokenizer associated with the ONNX bundle.</param>
-    /// <param name="tokenIdsInput">Model input name for token IDs.</param>
-    /// <param name="attentionMaskInput">Model input name for the attention mask.</param>
-    /// <param name="tokenTypeIdsInput">Optional model input name for token type IDs.</param>
+    /// <param name="includeTokenTypeIds">Whether the model requires token type IDs.</param>
     /// <param name="cancellationToken">Token used to cancel input construction.</param>
-    /// <returns>The named ONNX inputs and number of encoded input tokens.</returns>
-    public static (List<NamedOnnxValue> Inputs, int InputTokens) CreateInputs(
+    /// <returns>The flattened BPE inputs and number of encoded input tokens.</returns>
+    public static BpeOnnxInputBatch CreateBatch(
         DecisionRequest request,
         int sequenceLength,
         BpeTokenizer tokenizer,
-        string tokenIdsInput,
-        string attentionMaskInput,
-        string? tokenTypeIdsInput,
+        bool includeTokenTypeIds,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         ArgumentNullException.ThrowIfNull(tokenizer, nameof(tokenizer));
-        ArgumentException.ThrowIfNullOrWhiteSpace(tokenIdsInput, nameof(tokenIdsInput));
-        ArgumentException.ThrowIfNullOrWhiteSpace(attentionMaskInput, nameof(attentionMaskInput));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sequenceLength, nameof(sequenceLength));
 
         var texts = request.Questions
@@ -37,6 +29,7 @@ internal static class BpeOnnxInputBuilder
             .ToArray();
         var ids = new long[texts.Length * sequenceLength];
         var masks = new long[ids.Length];
+        var tokenTypeIds = includeTokenTypeIds ? new long[ids.Length] : null;
         var inputTokens = 0;
         for (var row = 0; row < texts.Length; row++)
         {
@@ -52,19 +45,11 @@ internal static class BpeOnnxInputBuilder
             }
         }
 
-        var inputShape = new[] { texts.Length, sequenceLength };
-        var inputs = new List<NamedOnnxValue>
-        {
-            NamedOnnxValue.CreateFromTensor(tokenIdsInput, new DenseTensor<long>(ids, inputShape)),
-            NamedOnnxValue.CreateFromTensor(attentionMaskInput, new DenseTensor<long>(masks, inputShape))
-        };
-        if (tokenTypeIdsInput is not null)
-        {
-            inputs.Add(NamedOnnxValue.CreateFromTensor(
-                tokenTypeIdsInput,
-                new DenseTensor<long>(new long[ids.Length], inputShape)));
-        }
-
-        return (inputs, inputTokens);
+        return new BpeOnnxInputBatch(
+            ids,
+            masks,
+            tokenTypeIds,
+            [texts.Length, sequenceLength],
+            inputTokens);
     }
 }

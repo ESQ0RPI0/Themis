@@ -1,9 +1,8 @@
 using Microsoft.ML.OnnxRuntime;
-using System.Diagnostics;
-using Rldc.Common.Requests;
 using Rldc.Common.Responses;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Providers;
+using System.Diagnostics;
 
 namespace Rldc.Tests.Fixtures;
 

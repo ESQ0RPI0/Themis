@@ -32,13 +32,13 @@ internal static class OnnxTensorOutputReader
         };
     }
 
-    /// <summary>Reads a rank-two float output from an allocated ONNX runtime value.</summary>
+    /// <summary>Reads a rank-two float output from an allocated ONNX Runtime value.</summary>
     /// <param name="output">Allocated ONNX output value.</param>
     /// <param name="outputName">Expected output name for diagnostics.</param>
     /// <param name="shape">Expected output dimensions.</param>
     /// <param name="elementDataType">Runtime element type of the output.</param>
     /// <returns>Output values grouped by row.</returns>
-    public static float[][] ReadMarkerOutput(
+    public static float[][] ReadOrtOutput(
         OrtValue output,
         string outputName,
         long[] shape,

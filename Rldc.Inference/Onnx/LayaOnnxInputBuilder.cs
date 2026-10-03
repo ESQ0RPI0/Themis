@@ -2,6 +2,7 @@ using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Inference.Tokenizers;
 using System.Text.Json;
+using static System.Net.WebRequestMethods;
 
 namespace Rldc.Inference.Onnx;
 
@@ -36,10 +37,11 @@ internal static class LayaOnnxInputBuilder
         var markerCount = rows.Max(row => row.MarkerPositions.Count);
         if (markerCount > contract.MaxOptions)
             throw new InvalidDataException($"The request contains {markerCount} options; the bundle supports {contract.MaxOptions}.");
+        var markerWidth = contract.MaxOptions;
 
         var ids = new long[rows.Length * contract.SequenceLength];
         var attention = new long[ids.Length];
-        var markerPositions = new long[rows.Length * markerCount];
+        var markerPositions = new long[rows.Length * markerWidth];
         var markerMask = new bool[markerPositions.Length];
         var qtypes = new long[rows.Length];
         for (var row = 0; row < rows.Length; row++)
@@ -49,8 +51,8 @@ internal static class LayaOnnxInputBuilder
             Array.Copy(rows[row].Attention, 0, attention, row * contract.SequenceLength, contract.SequenceLength);
             for (var marker = 0; marker < rows[row].MarkerPositions.Count; marker++)
             {
-                markerPositions[row * markerCount + marker] = rows[row].MarkerPositions[marker];
-                markerMask[row * markerCount + marker] = true;
+                markerPositions[row * markerWidth + marker] = rows[row].MarkerPositions[marker];
+                markerMask[row * markerWidth + marker] = true;
             }
             qtypes[row] = rows[row].QuestionType;
         }
@@ -62,7 +64,7 @@ internal static class LayaOnnxInputBuilder
             markerMask,
             qtypes,
             [rows.Length, contract.SequenceLength],
-            [rows.Length, markerCount],
+            [rows.Length, markerWidth],
             inputTokens);
     }
 
