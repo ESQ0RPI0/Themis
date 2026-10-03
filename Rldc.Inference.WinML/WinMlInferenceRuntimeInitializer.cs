@@ -9,6 +9,14 @@ internal sealed class WinMlInferenceRuntimeInitializer : IInferenceRuntimeInitia
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private bool _initialized;
 
+    public WinMlInferenceRuntimeInitializer(InferenceRuntimeConfiguration configuration)
+    {
+        Configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+    }
+
+    /// <inheritdoc />
+    public InferenceRuntimeConfiguration Configuration { get; }
+
     /// <inheritdoc />
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {

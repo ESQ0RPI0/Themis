@@ -9,6 +9,7 @@ using System.Text.Json;
 namespace Rldc.Tests.PerformanceTests;
 
 [TestClass]
+[TestCategory("ModelIntegration")]
 [DoNotParallelize]
 public sealed class EmailStateOnnxIntegrationTests
 {
@@ -24,7 +25,7 @@ public sealed class EmailStateOnnxIntegrationTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestInitialize]
-    public void SetUp() => _fixture = OnnxIntegrationTestFixture.SetUp();
+    public async Task SetUp() => _fixture = await OnnxIntegrationTestFixture.SetUpAsync();
 
     [TestMethod]
     public async Task InferAsync_WithEmailStateAndChoiceQuestion_ReturnsChoiceAnswerAndUsageMetrics()

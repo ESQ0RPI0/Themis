@@ -22,7 +22,7 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
         ValidateRequest(request);
         var output = ModelArtifactPath.ResolveUnderRoot(
             request.OutputDirectory,
-            Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
+            request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
         var reference = HuggingFaceReference.Parse(request.Source, request.Revision);
         Directory.CreateDirectory(output);
 
@@ -34,9 +34,7 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
         var modelTarget = await DownloadAsync(client, reference, request.ModelFile, output, cancellationToken).ConfigureAwait(false);
         var tokenizerTarget = await DownloadAsync(client, reference, request.TokenizerFile, output, cancellationToken).ConfigureAwait(false);
         var repositoryFiles = await ListFilesAsync(client, reference, cancellationToken).ConfigureAwait(false);
-        var externalFiles = request.ExternalDataFiles.Count > 0
-            ? request.ExternalDataFiles
-            : repositoryFiles.Where(static file => file.EndsWith(".onnx.data", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var externalFiles = SelectExternalDataFiles(request, repositoryFiles);
 
         var copiedFiles = new List<string> { modelTarget, tokenizerTarget };
         foreach (var externalFile in externalFiles.Distinct(StringComparer.Ordinal))
@@ -54,6 +52,11 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
             throw new InvalidDataException("ONNX graph does not declare outputs.");
 
         var outputNames = session.OutputMetadata.Keys.ToArray();
+        var maxOptions = ResolveMaxOptions(
+            request.MaxOptions,
+            session.InputMetadata["marker_pos"].Dimensions,
+            session.InputMetadata["marker_mask"].Dimensions,
+            session.OutputMetadata[outputNames[0]].Dimensions);
         var temperatures = await ReadCalibrationAsync(output, copiedFiles, cancellationToken).ConfigureAwait(false);
         var manifest = new InferenceArtifactManifest
         {
@@ -76,14 +79,14 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
                 DecisionLogitsOutput = outputNames[0],
                 ActionLogitsOutput = outputNames.Length > 1 ? outputNames[1] : outputNames[0],
                 SequenceLength = request.SequenceLength,
-                MaxOptions = request.MaxOptions,
+                MaxOptions = maxOptions,
                 Temperature = temperatures?.Temperature,
                 TemperatureByOptions = temperatures?.TemperatureByOptions
             },
             InputShape = [1, request.SequenceLength],
             OutputShapes = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
             {
-                ["decision"] = [1, request.MaxOptions],
+                ["decision"] = [1, maxOptions],
                 ["action"] = [1, 2]
             },
             Files = copiedFiles.Distinct(StringComparer.Ordinal).Select(path => new InferenceArtifactFile
@@ -116,6 +119,58 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
         ArgumentException.ThrowIfNullOrWhiteSpace(request.TokenizerFile);
         if (request.SequenceLength <= 0 || request.MaxOptions < 2)
             throw new ArgumentException("Sequence length must be positive and max options must be at least two.", nameof(request));
+    }
+
+    internal static IReadOnlyList<string> SelectExternalDataFiles(
+        ModelPackRequest request,
+        IReadOnlyCollection<string> repositoryFiles)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(repositoryFiles);
+        if (request.ExternalDataFiles.Count > 0)
+            return request.ExternalDataFiles.Distinct(StringComparer.Ordinal).ToArray();
+
+        var modelDataFile = $"{request.ModelFile}.data";
+        return repositoryFiles.Contains(modelDataFile, StringComparer.Ordinal)
+            ? [modelDataFile]
+            : [];
+    }
+
+    internal static int ResolveMaxOptions(
+        int requestedMaxOptions,
+        IReadOnlyList<int> markerPositionDimensions,
+        IReadOnlyList<int> markerMaskDimensions,
+        IReadOnlyList<int> decisionLogitsDimensions)
+    {
+        if (requestedMaxOptions < 2)
+            throw new ArgumentOutOfRangeException(
+                nameof(requestedMaxOptions),
+                "Laya models must support at least two options.");
+        ArgumentNullException.ThrowIfNull(markerPositionDimensions);
+        ArgumentNullException.ThrowIfNull(markerMaskDimensions);
+        ArgumentNullException.ThrowIfNull(decisionLogitsDimensions);
+
+        var fixedWidths = new[]
+        {
+            GetSecondDimension(markerPositionDimensions, "marker_pos"),
+            GetSecondDimension(markerMaskDimensions, "marker_mask"),
+            GetSecondDimension(decisionLogitsDimensions, "decision logits")
+        }.Where(static width => width > 0).ToArray();
+        var modelMaxOptions = fixedWidths.Length == 0
+            ? requestedMaxOptions
+            : fixedWidths.Min();
+        if (modelMaxOptions < 2)
+            throw new InvalidDataException("The Laya ONNX graph must support at least two decision options.");
+
+        return Math.Min(requestedMaxOptions, modelMaxOptions);
+    }
+
+    private static int GetSecondDimension(IReadOnlyList<int> dimensions, string tensorName)
+    {
+        if (dimensions.Count < 2)
+            throw new InvalidDataException($"Laya tensor '{tensorName}' must have rank two or greater.");
+
+        return dimensions[1];
     }
 
     private static async Task<string[]> ListFilesAsync(
@@ -176,8 +231,11 @@ internal sealed class LayaOnnxModelPacker : IModelPacker
         return new Calibration(temperature, byOptions);
     }
 
-    private static string ComputeHash(string path) =>
-        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+    private static string ComputeHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
 
     private sealed record Calibration(
         IReadOnlyList<double>? Temperature,

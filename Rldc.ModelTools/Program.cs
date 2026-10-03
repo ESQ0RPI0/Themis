@@ -40,6 +40,7 @@ internal static class ModelTools
             OutputDirectory = ModelArtifactPath.ResolveUnderRoot(
                 options.Required("output"),
                 Environment.GetEnvironmentVariable("RLDC_MODEL_PATH")),
+            ModelRootDirectory = Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"),
             ModelFile = options.Get("model-file", "laya.onnx"),
             TokenizerFile = options.Get("tokenizer-file", "tokenizer.json"),
             ConfigFile = options.Get("config-file", "laya_config.json"),

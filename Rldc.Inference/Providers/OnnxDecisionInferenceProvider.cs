@@ -18,9 +18,11 @@ namespace Rldc.Inference.Providers;
 /// </remarks>
 public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
+    private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
     private readonly InferenceArtifactBundle _bundle;
     private readonly string _modelPath;
     private readonly IInferenceRuntimeInitializer _runtimeInitializer;
+    private readonly InferenceRuntimeConfiguration _runtimeConfiguration;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly BpeTokenizer? _tokenizer;
     private readonly LayaTokenizer? _layaTokenizer;
@@ -51,6 +53,10 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             throw new NotSupportedException("OnnxDecisionInferenceProvider requires an onnx manifest runtime.");
         _runOptions = runOptions ?? throw new ArgumentNullException(nameof(runOptions));
         _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
+        _runtimeConfiguration = _runtimeInitializer.Configuration
+            ?? throw new InvalidOperationException("The inference runtime returned a null configuration.");
+        if (_runtimeConfiguration.ProfileFilePrefix is { } profileFilePrefix)
+            ArgumentException.ThrowIfNullOrWhiteSpace(profileFilePrefix, nameof(profileFilePrefix));
 
         try
         {
@@ -316,7 +322,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
 
             await _runtimeInitializer.InitializeAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            session = new InferenceSession(_modelPath);
+            session = CreateSession();
             Volatile.Write(ref _session, session);
             return session;
         }
@@ -325,6 +331,63 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             _initializationGate.Release();
         }
     }
+
+    private InferenceSession CreateSession()
+    {
+        using var sessionOptions = new SessionOptions();
+        if (_runtimeConfiguration.ProfileFilePrefix is not null)
+        {
+            sessionOptions.ProfileOutputPathPrefix = _runtimeConfiguration.ProfileFilePrefix;
+            sessionOptions.EnableProfiling = true;
+        }
+
+        if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.RuntimeDefault)
+            return new InferenceSession(_modelPath, sessionOptions);
+
+        var ortEnvironment = OrtEnv.Instance();
+        var selectedDevice = ortEnvironment.GetEpDevices()
+            .Where(device => IsEligibleDevice(device, _runtimeConfiguration.ExecutionPreference))
+            .OrderByDescending(static device =>
+                device.EpName.Equals(DirectMlExecutionProviderName, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
+            .FirstOrDefault();
+
+        if (selectedDevice is null)
+        {
+            if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.PreferAccelerator)
+                return new InferenceSession(_modelPath, sessionOptions);
+
+            throw new InvalidOperationException(
+                $"The inference runtime requires an accelerator, but no execution provider is available for " +
+                $"'{_runtimeConfiguration.ExecutionPreference}'.");
+        }
+
+        if (selectedDevice.EpName.Equals(DirectMlExecutionProviderName, StringComparison.OrdinalIgnoreCase))
+        {
+            // DirectML requires sequential execution and disabled memory patterns.
+            sessionOptions.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
+            sessionOptions.EnableMemoryPattern = false;
+        }
+
+        sessionOptions.AppendExecutionProvider(
+            ortEnvironment,
+            [selectedDevice],
+            new Dictionary<string, string>());
+        return new InferenceSession(_modelPath, sessionOptions);
+    }
+
+    private static bool IsEligibleDevice(
+        OrtEpDevice device,
+        InferenceExecutionPreference executionPreference) =>
+        executionPreference switch
+        {
+            InferenceExecutionPreference.PreferAccelerator or
+                InferenceExecutionPreference.RequireAccelerator =>
+                device.HardwareDevice.Type is OrtHardwareDeviceType.GPU or OrtHardwareDeviceType.NPU,
+            InferenceExecutionPreference.RequireGpu =>
+                device.HardwareDevice.Type is OrtHardwareDeviceType.GPU,
+            _ => false
+        };
 
     /// <summary>Releases the ONNX session, run options, tokenizer, and bundle.</summary>
     public void Dispose()

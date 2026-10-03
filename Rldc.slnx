@@ -10,6 +10,8 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="Rldc.Tests/Rldc.Tests.csproj" />
+    <Project Path="Rldc.Tests.WinML/Rldc.Tests.WinML.csproj" />
+    <Project Path="Rldc.TestSupport/Rldc.TestSupport.csproj" />
   </Folder>
   <Project Path="Rldc.Common/Rldc.Common.csproj" />
   <Project Path="Rldc.Core/Rldc.Core.csproj" />

@@ -12,11 +12,10 @@ rejects output and bundle paths outside this directory.
 ```powershell
 $env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
 dotnet run --project .\Rldc.ModelTools -- pack `
-  --source https://huggingface.co/sevenreasons/laya-onnx-fp16 `
-  --model-file model.onnx `
-  --tokenizer-file tokenizer/tokenizer.json `
-  --config-file rl_agent_config.json `
-  --output "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16" `
+  --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
+  --model-file laya.onnx `
+  --tokenizer-file tokenizer.json `
+  --output "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx" `
   --sequence-length 512 `
   --max-options 32
 ```
@@ -41,12 +40,35 @@ var packer = services.BuildServiceProvider()
 
 ```powershell
 dotnet run --project .\Rldc.ModelTools -- validate `
-  --bundle "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16"
+  --bundle "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx"
 ```
 
-The real-model integration tests resolve their shared bundle directory
-under the required `RLDC_MODEL_PATH`. Set `RLDC_LAYA_ONNX_SOURCE` to select a
-different public source URL.
+The real-model integration tests automatically prepare pinned public bundles
+from `Mattepiu/laya-onnx` at revision
+`a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`. They cache under
+`RLDC_MODEL_PATH` when configured, or under
+`%LOCALAPPDATA%\Rldc\test-models` otherwise. The default full-precision model
+includes a large external-data file; the INT8 integration case uses the
+smaller `int8/laya_int8.onnx` variant. These tests require network access on
+first use. No compatible public FP8 Laya artifact was available when this
+test coverage was added.
 
 Validation loads the same manifest and ONNX runtime path used by the SDK and
-runs choice, score, and noul fixtures.
+runs choice, score, and noul fixtures. To execute the Windows ML GPU
+comparison, select the integration category in the separate Windows-targeted
+test project. No environment-variable switch is required:
+
+```powershell
+dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+  --filter "TestCategory=WinMLIntegration"
+
+dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+  --filter "TestCategory=DirectMLIntegration"
+```
+
+The GPU test requires Windows ML to expose a GPU execution provider, verifies
+actual GPU node execution from the ONNX Runtime profile, and reports provider
+setup plus GPU first/warm latency measurements. Compare these with the CPU
+first/warm measurements reported by `LayaOnnxIntegrationTests` in
+`Rldc.Tests`; both use the same pinned model and typed request. The DirectML
+test is inconclusive when DirectML is not available.

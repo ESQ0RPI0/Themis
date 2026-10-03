@@ -88,6 +88,52 @@ public static class RldcServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Registers Ollama as the conversational inference provider and exposes its model catalog.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Optional Ollama endpoint and default-model configuration.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddRldcOllama(
+        this IServiceCollection services,
+        Action<OllamaOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddOptions<OllamaOptions>();
+        if (configure is not null)
+            services.Configure(configure);
+
+        services.AddHttpClient(nameof(OllamaInferenceProvider), ConfigureOllamaClient);
+        services.AddHttpClient(nameof(OllamaModelCatalog), ConfigureOllamaClient);
+        services.TryAddTransient(provider => new OllamaInferenceProvider(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaInferenceProvider)),
+            provider.GetRequiredService<IOptions<OllamaOptions>>().Value));
+        services.TryAddTransient(provider => new OllamaModelCatalog(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaModelCatalog))));
+        services.TryAddTransient<IInferenceProvider>(provider =>
+            provider.GetRequiredService<OllamaInferenceProvider>());
+        services.TryAddTransient<IOllamaModelCatalog>(provider =>
+            provider.GetRequiredService<OllamaModelCatalog>());
+        return services;
+    }
+
+    private static void ConfigureOllamaClient(IServiceProvider services, HttpClient client)
+    {
+        var endpoint = services.GetRequiredService<IOptions<OllamaOptions>>().Value.Endpoint;
+        if (endpoint is null ||
+            !endpoint.IsAbsoluteUri ||
+            (endpoint.Scheme is not "http" and not "https") ||
+            !string.IsNullOrEmpty(endpoint.Query) ||
+            !string.IsNullOrEmpty(endpoint.Fragment))
+        {
+            throw new InvalidOperationException(
+                "OllamaOptions.Endpoint must be an absolute HTTP or HTTPS base address without a query or fragment.");
+        }
+
+        var endpointBuilder = new UriBuilder(endpoint);
+        if (!endpointBuilder.Path.EndsWith("/", StringComparison.Ordinal))
+            endpointBuilder.Path += "/";
+        client.BaseAddress = endpointBuilder.Uri;
+    }
+
     private static string ResolveModelStorageDirectory(RldcOptions options) =>
         RldcModelStorage.ResolveRequiredRoot(
             Environment.GetEnvironmentVariable(RldcModelStorage.EnvironmentVariable),

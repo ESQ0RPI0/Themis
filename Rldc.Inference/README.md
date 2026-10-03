@@ -1,12 +1,19 @@
 # Rldc.Inference
 
-`Rldc.Inference` validates prepared ONNX bundles, runs typed inference, and
-provides the built-in ONNX model packer.
+`Rldc.Inference` validates prepared ONNX bundles, runs typed inference,
+provides the built-in ONNX model packer, and includes the Ollama conversational
+provider.
 
 The package targets `net10.0` and provides the default ONNX Runtime path.
 Windows applications can add the optional `Rldc.Inference.WinML` package and
 call `AddRldcWinML()` from `Rldc.Inference.Extensions` to enable Windows ML
 execution-provider discovery.
+
+The Rldc composition root's `AddRldcOllama()` method registers an
+`IInferenceProvider` for a running local Ollama server and an
+`IOllamaModelCatalog` for discovering its available models. Configure its
+endpoint and optional default model through `OllamaOptions`; this does not
+replace ONNX decision inference.
 
 ## Inference contracts
 

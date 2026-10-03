@@ -25,6 +25,7 @@
     <ProjectReference Include="..\Rldc.Inference\Rldc.Inference.csproj" />
     <ProjectReference Include="..\Rldc.Maf\Rldc.Maf.csproj" />
     <ProjectReference Include="..\Rldc.ModelTools\Rldc.ModelTools.csproj" />
+    <ProjectReference Include="..\Rldc.TestSupport\Rldc.TestSupport.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

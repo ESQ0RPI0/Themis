@@ -25,6 +25,9 @@ public sealed record ModelPackRequest
     /// <summary>Gets the output bundle directory.</summary>
     public required string OutputDirectory { get; init; }
 
+    /// <summary>Gets the model-data root that contains the output bundle.</summary>
+    public string? ModelRootDirectory { get; init; }
+
     /// <summary>Gets the model file path in the source repository.</summary>
     public string ModelFile { get; init; } = "laya.onnx";
 

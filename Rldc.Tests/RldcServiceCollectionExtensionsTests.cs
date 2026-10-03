@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;
+using Rldc.Inference.Models;
+using Rldc.Inference.Providers;
 using Rldc.Tests.Models;
 
 namespace Rldc.Tests;
@@ -88,6 +90,24 @@ public sealed class RldcServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsNotNull(provider.GetRequiredService<IHttpClientFactory>());
+    }
+
+    [TestMethod]
+    public void AddRldcOllama_WhenDefaultModelIsConfigured_RegistersProviderAndCatalog()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc();
+        services.AddRldcOllama(options => options.DefaultModel = "qwen2.5:latest");
+        using var provider = services.BuildServiceProvider();
+
+        var inferenceProvider = provider.GetRequiredService<IInferenceProvider>();
+        var modelCatalog = provider.GetRequiredService<IOllamaModelCatalog>();
+
+        Assert.IsInstanceOfType<OllamaInferenceProvider>(inferenceProvider);
+        Assert.IsNotNull(modelCatalog);
+        Assert.AreEqual(
+            "qwen2.5:latest",
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<OllamaOptions>>().Value.DefaultModel);
     }
 
     private sealed class DeferredArtifactSource : IModelArtifactSource

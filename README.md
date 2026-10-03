@@ -1,8 +1,8 @@
 # Rldc
 
 Rldc is a .NET 10 typed-decision library modeled after the Laya/RLCD API.
-Production inference uses already prepared ONNX model bundles; the SDK does
-not export checkpoints or load SafeTensors files.
+Typed decisions use prepared ONNX model bundles; conversational inference
+also supports models served by a local Ollama installation.
 
 ## Projects
 
@@ -10,13 +10,18 @@ not export checkpoints or load SafeTensors files.
 - `Rldc.Core` contains routing, orchestration, provider abstractions, and
   generic model-packing contracts/registry.
 - `Rldc` is the dependency-injection composition root.
-- `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles.
+- `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles,
+  and provides the Ollama conversational provider.
 - `Rldc.Inference.WinML` provides an opt-in Windows ML runtime adapter for
   Windows-targeted applications; plain ONNX Runtime remains the default.
 - `Rldc.Engine` maps application inputs into decision requests and processes
   queued commands through the RLDC decision router; it is not packaged yet.
 - `Rldc.ModelTools` provides the CLI presentation layer for model packing and
   bundle validation; it remains a repository tool and is not packaged.
+- `Rldc.TestSupport` downloads and caches pinned public model bundles for
+  integration tests.
+- `Rldc.Tests.WinML` contains Windows ML registration tests and GPU
+  integrations selectable by test category.
 - `Rldc.Maf` adapts Rldc conversational inference to Microsoft Agent Framework
   and `IChatClient`.
 - `Rldc.Tests` contains MSTest coverage and is not packaged.
@@ -27,25 +32,30 @@ The .NET 10 NuGet packages are published separately: `Rldc.Common`,
 
 ## Run tests
 
-From the repository root, run the complete test project. This stores generated
-build files under the ignored `artifacts` directory:
-
-```powershell
-dotnet test .\Rldc.Tests\Rldc.Tests.csproj --artifacts-path .\artifacts
-```
-
-To run only the model-independent tests, exclude the optional integration
-tests:
+From the repository root, run the model-independent test suite. This stores
+generated build files under the ignored `artifacts` directory:
 
 ```powershell
 dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "FullyQualifiedName!~IntegrationTests"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration"
 ```
 
-The ONNX integration tests run when a prepared bundle is available beneath
-`RLDC_MODEL_PATH`; otherwise, MSTest reports them as inconclusive. See
-`Rldc.ModelTools/README.md` for preparing a bundle.
+Run model integrations separately when network access and the model storage
+space are available. They download pinned full-precision and INT8 bundles on
+first use:
+
+```powershell
+dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=ModelIntegration"
+```
+
+The ONNX integrations cache under `RLDC_MODEL_PATH` when it is set, or under
+`%LOCALAPPDATA%\Rldc\test-models` otherwise. The full-precision default bundle
+is large. The INT8 test uses a separate smaller bundle and is not described as
+FP8 because no compatible public FP8 Laya export was available when these
+tests were added.
 
 The real-model ONNX integration tests share one artifact bundle and ONNX
 provider for the test process. The fixture initializes them on first setup,
@@ -59,6 +69,42 @@ diagnostic output, not a fixed pass/fail threshold. To run one benchmark row:
 dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "Name~100 iterations"
+```
+
+The Windows ML tests have a single Windows target framework. Select GPU tests
+by category; no environment-variable switch is required. The WinML test
+confirms model execution on an available GPU provider, and the DirectML test
+specifically checks DirectML when it is registered. Tests are inconclusive
+when their required provider is unavailable:
+
+```powershell
+dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=WinMLIntegration"
+
+dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=DirectMLIntegration"
+```
+
+The CPU Laya integration test and this Windows ML test use the same pinned
+bundle and typed request. The CPU test reports bundle/fixture setup and
+first/warm inference timings; the GPU test reports provider/model preparation
+and GPU first/warm timings after confirming that model nodes ran on the GPU.
+Compare their outputs without machine-specific timing thresholds. Windows ML
+may install a provider during initialization; DirectML is preferred when
+exposed by the system, which is the relevant GPU path for Radeon RX 6000-series
+hardware.
+
+Run the optional Ollama integration with a local server running and at least
+one model installed. It discovers model names from Ollama and runs inference
+with one available model; if the service or models are unavailable, the test
+is inconclusive:
+
+```powershell
+dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=OllamaIntegration"
 ```
 
 ## Engine attributes and runtime mappings
@@ -279,11 +325,10 @@ valid ONNX distributions but are not Rldc bundles because they do not contain
 ```powershell
 $env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
 dotnet run --project .\Rldc.ModelTools -- pack `
-  --source https://huggingface.co/sevenreasons/laya-onnx-fp16 `
-  --model-file model.onnx `
-  --tokenizer-file tokenizer/tokenizer.json `
-  --config-file rl_agent_config.json `
-  --output "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16" `
+  --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
+  --model-file laya.onnx `
+  --tokenizer-file tokenizer.json `
+  --output "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx" `
   --sequence-length 512 `
   --max-options 32 `
   --format laya-onnx
@@ -299,17 +344,16 @@ Validate a prepared bundle and run choice, score, and noul fixtures:
 
 ```powershell
 dotnet run --project .\Rldc.ModelTools -- validate `
-  --bundle "$env:RLDC_MODEL_PATH\sevenreasons-laya-onnx-fp16"
+  --bundle "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx"
 ```
 
 The C# tool replaces the previous Python importer and validation scripts.
 There is no Python dependency in the runtime or preparation workflow.
 
-The real-model integration tests use the bundle directory configured by the
-shared test fixture beneath `RLDC_MODEL_PATH`. Set
-`RLDC_LAYA_ONNX_SOURCE` to change the public source URL. When the required
-model root is missing, the optional integration tests are skipped rather than
-reading from a hard-coded folder.
+The integration-test fixture uses the same public Mattepiu repository at the
+pinned revision above. It downloads the default and INT8 variants on demand,
+then reuses the cached bundles from `RLDC_MODEL_PATH` or
+`%LOCALAPPDATA%\Rldc\test-models`.
 
 ## Bundle contract
 

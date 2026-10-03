@@ -1,0 +1,52 @@
+using Microsoft.Extensions.DependencyInjection;
+using Rldc.Common;
+using Rldc.Common.Requests;
+using Rldc.Core.Interfaces;
+using Rldc.Inference.Models;
+
+namespace Rldc.Tests;
+
+[TestClass]
+[TestCategory("OllamaIntegration")]
+[DoNotParallelize]
+public sealed class OllamaIntegrationTests
+{
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public async Task CompleteAsync_WhenLocalModelsAreAvailable_UsesDiscoveredModel()
+    {
+        var services = new ServiceCollection();
+        services.AddRldcOllama();
+        using var serviceProvider = services.BuildServiceProvider();
+        var catalog = serviceProvider.GetRequiredService<IOllamaModelCatalog>();
+        IReadOnlyList<string> models;
+        try
+        {
+            models = await catalog.ListModelsAsync();
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is null)
+        {
+            Assert.Inconclusive("Ollama is not reachable at its configured local endpoint.");
+            return;
+        }
+
+        if (models.Count == 0)
+        {
+            Assert.Inconclusive("Ollama is reachable, but no local models are installed.");
+            return;
+        }
+
+        var model = models[0];
+        var inferenceProvider = serviceProvider.GetRequiredService<IInferenceProvider>();
+        var response = await inferenceProvider.CompleteAsync(
+            new InferenceRequest(
+                model,
+                [new ChatMessage("user", "Reply with the word ready.")],
+                new(MaxTokens: 8)),
+            CancellationToken.None);
+
+        Assert.IsFalse(string.IsNullOrWhiteSpace(response.Text));
+        TestContext.WriteLine($"selected_model={model},available_models={string.Join(",", models)}");
+    }
+}

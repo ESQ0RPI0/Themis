@@ -183,7 +183,8 @@ public sealed class InferenceArtifactBundleLoader
             throw new InvalidDataException($"ONNX artifact '{relativePath}' has length {info.Length}; expected {byteLength}.");
         if (!string.IsNullOrWhiteSpace(expected?.Sha256))
         {
-            var actualHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullPath)));
+            using var stream = File.OpenRead(fullPath);
+            var actualHash = Convert.ToHexString(SHA256.HashData(stream));
             if (!actualHash.Equals(expected.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"ONNX artifact '{relativePath}' has SHA-256 '{actualHash}'; expected '{expected.Sha256}'.");
         }

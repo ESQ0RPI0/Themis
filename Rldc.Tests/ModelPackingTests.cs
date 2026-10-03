@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core.Packing;
 using Rldc.Inference.Extensions;
+using Rldc.Inference.Onnx;
 
 namespace Rldc.Tests;
 
@@ -71,6 +72,85 @@ public sealed class ModelPackingTests
             Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
 
         Assert.IsInstanceOfType<TestLayaModelPacker>(packer);
+    }
+
+    [TestMethod]
+    public void SelectExternalDataFiles_WhenSelectedModelSidecarExists_ReturnsOnlyMatchingSidecar()
+    {
+        var request = new ModelPackRequest
+        {
+            Source = "Mattepiu/laya-onnx",
+            OutputDirectory = "bundle",
+            ModelFile = "laya.onnx"
+        };
+        var repositoryFiles = new[]
+        {
+            "laya.onnx.data",
+            "fp16_onlygpu_unverified/laya_fp16.onnx.data"
+        };
+
+        var result = LayaOnnxModelPacker.SelectExternalDataFiles(request, repositoryFiles);
+
+        CollectionAssert.AreEqual(new[] { "laya.onnx.data" }, result.ToArray());
+    }
+
+    [TestMethod]
+    public void SelectExternalDataFiles_WhenModelHasNoSidecar_DoesNotSelectUnrelatedWeights()
+    {
+        var request = new ModelPackRequest
+        {
+            Source = "Mattepiu/laya-onnx",
+            OutputDirectory = "bundle",
+            ModelFile = "int8/laya_int8.onnx"
+        };
+
+        var result = LayaOnnxModelPacker.SelectExternalDataFiles(
+            request,
+            ["laya.onnx.data", "fp16_onlygpu_unverified/laya_fp16.onnx.data"]);
+
+        Assert.IsEmpty(result);
+    }
+
+    [TestMethod]
+    public void SelectExternalDataFiles_WhenRequestSpecifiesExternalFiles_UsesOnlyThoseFiles()
+    {
+        var request = new ModelPackRequest
+        {
+            Source = "Mattepiu/laya-onnx",
+            OutputDirectory = "bundle",
+            ModelFile = "custom/model.onnx",
+            ExternalDataFiles = ["custom/weights.bin", "custom/weights.bin"]
+        };
+
+        var result = LayaOnnxModelPacker.SelectExternalDataFiles(
+            request,
+            ["custom/model.onnx.data", "laya.onnx.data"]);
+
+        CollectionAssert.AreEqual(new[] { "custom/weights.bin" }, result.ToArray());
+    }
+
+    [TestMethod]
+    public void ResolveMaxOptions_WhenGraphHasFixedTwoOptionTensors_CapsTheBundleContract()
+    {
+        var result = LayaOnnxModelPacker.ResolveMaxOptions(
+            32,
+            [-1, 2],
+            [-1, 2],
+            [-1, 2]);
+
+        Assert.AreEqual(2, result);
+    }
+
+    [TestMethod]
+    public void ResolveMaxOptions_WhenGraphOptionWidthsAreDynamic_PreservesTheRequestLimit()
+    {
+        var result = LayaOnnxModelPacker.ResolveMaxOptions(
+            32,
+            [-1, -1],
+            [-1, -1],
+            [-1, -1]);
+
+        Assert.AreEqual(32, result);
     }
 
     private sealed class TestModelPacker : IModelPacker

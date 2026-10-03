@@ -7,14 +7,21 @@ namespace Rldc.Inference.Extensions;
 /// <summary>Provides dependency-injection registration for the Windows ML inference runtime.</summary>
 public static class WinMlServiceCollectionExtensions
 {
-    /// <summary>Activates Windows ML execution-provider discovery and registration for ONNX inference.</summary>
+    /// <summary>Registers Windows ML execution-provider discovery and accelerator selection for ONNX inference.</summary>
     /// <param name="services">Service collection to update.</param>
+    /// <param name="configuration">Optional device-selection and profiling configuration.</param>
     /// <returns>The same service collection.</returns>
-    public static IServiceCollection AddRldcWinML(this IServiceCollection services)
+    public static IServiceCollection AddRldcWinML(
+        this IServiceCollection services,
+        InferenceRuntimeConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.Replace(
-            ServiceDescriptor.Singleton<IInferenceRuntimeInitializer, WinMlInferenceRuntimeInitializer>());
+        var runtimeConfiguration = configuration ?? new InferenceRuntimeConfiguration
+        {
+            ExecutionPreference = InferenceExecutionPreference.RequireAccelerator
+        };
+        services.Replace(ServiceDescriptor.Singleton<IInferenceRuntimeInitializer>(
+            _ => new WinMlInferenceRuntimeInitializer(runtimeConfiguration)));
         return services;
     }
 }

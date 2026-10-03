@@ -1,8 +1,9 @@
 # Rldc composition root
 
 `Rldc` is the dependency-injection composition root for the typed-decision
-SDK. Production inference uses prepared ONNX bundles through
-`Rldc.Inference`; no Python runtime or model exporter is required.
+SDK. Typed decision inference uses prepared ONNX bundles through
+`Rldc.Inference`; conversational inference can also use an Ollama server
+running on the local machine.
 
 Configure a local model name:
 
@@ -42,3 +43,24 @@ rejected explicitly.
 
 For tests or development without a model, register a custom
 `IDecisionInferenceProvider` or `IInferenceProvider`.
+
+## Use local Ollama models
+
+Register Ollama as the conversational provider without changing the existing
+ONNX decision-inference path:
+
+```csharp
+services.AddRldc();
+services.AddRldcOllama(options =>
+{
+    options.DefaultModel = "qwen2.5:latest";
+    options.Endpoint = new Uri("http://localhost:11434/");
+});
+```
+
+`OllamaOptions.DefaultModel` is used when an `InferenceRequest` has no model
+name; a model name on the request takes precedence. Resolve
+`IOllamaModelCatalog` to list models available from the configured Ollama
+server. Ollama must be running and the selected model must already be
+available locally; Rldc does not download Ollama models. Ollama settings are
+typed configuration and do not require environment variables.
