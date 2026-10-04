@@ -10,3 +10,8 @@ to a Copilot user-level `.copilot\skills` directory or a repository-level
 `.github\skills` directory to make it available in that scope. Preserve the
 folder name and `SKILL.md`; the bundled `README.md` explains the skill's
 purpose and transfer steps.
+
+Available skills:
+
+- `implement-model-packer` guides format-specific `IModelPacker` implementation.
+- `onnx-cpu-gpu-inference` guides .NET ONNX provider/session work and CPU/GPU validation.

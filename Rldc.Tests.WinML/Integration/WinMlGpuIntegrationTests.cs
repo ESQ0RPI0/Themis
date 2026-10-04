@@ -18,11 +18,13 @@ namespace Rldc.Tests.WinML.Integration;
 [DoNotParallelize]
 public sealed class WinMlGpuIntegrationTests
 {
-    private const int WarmInferenceCount = 1;
+    private const int WarmInferenceCount = 20;
+    private const double P95Percentile = 0.95;
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
 
     [TestMethod]
     [TestCategory("WinMLIntegration")]
+    [TestCategory("GpuPerformance")]
     public async Task InferAsync_WhenGpuIsRequired_ExecutesModelNodesOnGpuAndReportsTimings()
     {
         await RunGpuIntegrationAsync(requiredProviderName: null);
@@ -30,6 +32,7 @@ public sealed class WinMlGpuIntegrationTests
 
     [TestMethod]
     [TestCategory("DirectMLIntegration")]
+    [TestCategory("GpuPerformance")]
     public async Task InferAsync_WhenDirectMlIsAvailable_ExecutesModelNodesOnDirectMlAndReportsTimings()
     {
         await RunGpuIntegrationAsync(DirectMlExecutionProviderName);
@@ -128,6 +131,7 @@ public sealed class WinMlGpuIntegrationTests
                 + $"required_provider={requiredProviderName ?? "any-gpu"},"
                 + $"model_bundle_prepare_ms={modelPreparationStopwatch.Elapsed.TotalMilliseconds:F3},"
                 + $"gpu_first_wall_ms={gpuTimings.FirstInferenceMilliseconds:F3},"
+                + $"gpu_warm_sample_count={WarmInferenceCount},"
                 + $"gpu_warm_mean_ms={gpuTimings.WarmMeanMilliseconds:F3},"
                 + $"gpu_warm_p95_ms={gpuTimings.WarmP95Milliseconds:F3}");
         }
@@ -171,10 +175,11 @@ public sealed class WinMlGpuIntegrationTests
 
         AssertTypedAnswers(response);
         Array.Sort(warmLatencies);
+        var p95Index = (int)Math.Ceiling(warmLatencies.Length * P95Percentile) - 1;
         return new(
             firstInferenceStopwatch.Elapsed.TotalMilliseconds,
             warmLatencies.Average(),
-            warmLatencies[^1]);
+            warmLatencies[p95Index]);
     }
 
     private static void AssertTypedAnswers(Common.Responses.DecisionResponse response)

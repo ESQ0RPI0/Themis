@@ -32,29 +32,10 @@ internal static class ModelTools
     private static async Task<int> PackAsync(string[] args)
     {
         var options = CommandLine.Parse(args);
-        var format = options.Get(
+        var (format, isGguf) = ResolveFormat(options.Get(
             "format",
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
-        var isGguf = string.Equals(
-            format,
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
-            StringComparison.OrdinalIgnoreCase);
-
-        if (!isGguf &&
-            !string.Equals(
-                format,
-                Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
-                StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"Unsupported bundle format '{format}'.");
-
-        var modelRoot = isGguf
-            ? Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_MODEL_PATH") ??
-              Path.Combine(
-                  Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                  "Rldc",
-                  "models",
-                  "laya-gguf")
-            : Environment.GetEnvironmentVariable("RLDC_MODEL_PATH");
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+        var modelRoot = ResolveModelRoot(isGguf);
         var source = options.Get("source") ??
                      (isGguf
                          ? Rldc.Inference.Gguf.LayaGgufModelPacker.DefaultRepository
@@ -103,30 +84,10 @@ internal static class ModelTools
     private static async Task<int> ValidateAsync(string[] args)
     {
         var options = CommandLine.Parse(args);
-        var format = options.Get(
+        var (format, isGguf) = ResolveFormat(options.Get(
             "format",
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
-
-        var isGguf = string.Equals(
-            format,
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
-            StringComparison.OrdinalIgnoreCase);
-
-        if (!isGguf &&
-            !string.Equals(
-                format,
-                Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
-                StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"Unsupported bundle format '{format}'.");
-
-        var modelRoot = isGguf
-            ? Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_MODEL_PATH") ??
-              Path.Combine(
-                  Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                  "Rldc",
-                  "models",
-                  "laya-gguf")
-            : Environment.GetEnvironmentVariable("RLDC_MODEL_PATH");
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+        var modelRoot = ResolveModelRoot(isGguf);
 
         var bundlePath = ModelArtifactPath.ResolveUnderRoot(
             options.Required("bundle"),
@@ -166,6 +127,34 @@ internal static class ModelTools
         Console.WriteLine($"Validated ONNX bundle '{bundle.Manifest.ModelId}' and ran three typed decisions.");
         return 0;
     }
+
+    private static (string Format, bool IsGguf) ResolveFormat(string format)
+    {
+        var isGguf = string.Equals(
+            format,
+            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
+            StringComparison.OrdinalIgnoreCase);
+        if (!isGguf &&
+            !string.Equals(
+                format,
+                Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"Unsupported bundle format '{format}'.");
+        }
+
+        return (format, isGguf);
+    }
+
+    private static string? ResolveModelRoot(bool isGguf) =>
+        isGguf
+            ? Environment.GetEnvironmentVariable(LayaGgufModelPacker.ModelPathEnvironmentVariable) ??
+              Path.Combine(
+                  Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                  "Rldc",
+                  "models",
+                  "laya-gguf")
+            : Environment.GetEnvironmentVariable("RLDC_MODEL_PATH");
 
     private static int UnknownCommand()
     {

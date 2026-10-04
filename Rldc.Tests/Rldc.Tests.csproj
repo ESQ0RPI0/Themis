@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The legacy CPU benchmark is superseded by the GPU-required WinML integration tests. -->
+    <Compile Remove="PerformanceTests\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
     <ProjectReference Include="..\Rldc.Engine\Rldc.Engine.csproj" />
