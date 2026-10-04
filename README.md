@@ -92,15 +92,17 @@ dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
 The CPU Laya integration test and this Windows ML test use the same pinned
 bundle and typed request. The CPU test reports bundle/fixture setup and
 first/warm inference timings; the GPU test reports provider/model preparation
-and GPU first/warm timings after confirming that model nodes ran on the GPU.
-Compare their outputs without machine-specific timing thresholds. Windows ML
+and GPU first/warm timings after confirming GPU execution and verifying that
+`LayerNormalization` nodes ran on a GPU provider. This prevents CPU fallback
+from masking DirectML failures. Compare their outputs without machine-specific
+timing thresholds. The Laya ONNX packer corrects the pinned export's stale
+dynamic reshape metadata using the bundle's sequence length and a batch size of
+one; cached integration bundles receive the same correction. Windows ML
 may install a provider during initialization; DirectML is preferred when
 exposed by the system, which is the relevant GPU path for Radeon RX 6000-series
 hardware.
 DirectML inference calls are serialized and use synchronous ONNX Runtime runs
 on background workers instead of `RunAsync`, which can hang with this provider.
-The Laya DirectML test currently exposes a DirectML `LayerNormalization`
-invalid-argument failure on affected runtimes.
 
 Run the optional Ollama integration with a local server running and at least
 one model installed. It discovers model names from Ollama and runs inference

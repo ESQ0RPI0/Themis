@@ -40,15 +40,25 @@ public sealed class WinMlGpuIntegrationTests
     private async Task RunGpuIntegrationAsync(string? requiredProviderName)
     {
         var providerSetupStopwatch = Stopwatch.StartNew();
-        await ExecutionProviderCatalog.GetDefault().EnsureAndRegisterCertifiedAsync();
-        providerSetupStopwatch.Stop();
-        var gpuProviderNames = OrtEnv.Instance().GetEpDevices()
-            .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
-            .Select(static device => device.EpName)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(providerName => requiredProviderName is null ||
-                providerName.Equals(requiredProviderName, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
+        string[] gpuProviderNames;
+        try
+        {
+            await ExecutionProviderCatalog.GetDefault().EnsureAndRegisterCertifiedAsync();
+            providerSetupStopwatch.Stop();
+            gpuProviderNames = OrtEnv.Instance().GetEpDevices()
+                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
+                .Select(static device => device.EpName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(providerName => requiredProviderName is null ||
+                    providerName.Equals(requiredProviderName, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"GPU execution-provider setup failed: {exception.Message}");
+            throw;
+        }
         if (gpuProviderNames.Length == 0)
         {
             var requirement = requiredProviderName is null
@@ -96,6 +106,21 @@ public sealed class WinMlGpuIntegrationTests
                 usedGpuProviders.Length,
                 $"No GPU provider executed model nodes. Available GPU providers: {string.Join(", ", gpuProviderNames)}; " +
                 $"profile providers: {string.Join(", ", executedProviders)}.");
+            var layerNormalizationProviders = ReadProfileNodeProviders(profilePath)
+                .Where(static node => node.OperationName.Equals(
+                    "LayerNormalization",
+                    StringComparison.OrdinalIgnoreCase))
+                .Select(static node => node.ProviderName)
+                .ToArray();
+            Assert.IsGreaterThan(
+                0,
+                layerNormalizationProviders.Length,
+                "The ONNX Runtime profile did not include LayerNormalization nodes.");
+            Assert.IsTrue(
+                layerNormalizationProviders.All(provider =>
+                    usedGpuProviders.Contains(provider, StringComparer.OrdinalIgnoreCase)),
+                $"LayerNormalization must execute on a GPU provider; observed providers: " +
+                $"{string.Join(", ", layerNormalizationProviders)}.");
 
             TestContext.WriteLine(
                 $"model={LayaIntegrationModelVariant.Default},gpu_providers={string.Join(",", usedGpuProviders)},"
@@ -170,6 +195,24 @@ public sealed class WinMlGpuIntegrationTests
             .Where(static provider => !string.IsNullOrWhiteSpace(provider))
             .Select(static provider => provider!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static IReadOnlyCollection<(string OperationName, string ProviderName)> ReadProfileNodeProviders(
+        string profilePath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(profilePath));
+        return document.RootElement.EnumerateArray()
+            .Where(static item => item.TryGetProperty("args", out var arguments) &&
+                                  arguments.TryGetProperty("op_name", out _) &&
+                                  arguments.TryGetProperty("provider", out _))
+            .Select(static item =>
+            {
+                var arguments = item.GetProperty("args");
+                return (
+                    arguments.GetProperty("op_name").GetString() ?? string.Empty,
+                    arguments.GetProperty("provider").GetString() ?? string.Empty);
+            })
             .ToArray();
     }
 

@@ -1,7 +1,6 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
-using System.Diagnostics;
 using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
@@ -9,29 +8,27 @@ using Rldc.Core.Interfaces;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Onnx;
 using Rldc.Inference.Tokenizers;
+using System.Diagnostics;
 
 namespace Rldc.Inference.Providers;
 
 /// <summary>Runs typed decisions against a validated ONNX model bundle.</summary>
 /// <remarks>
-/// The provider owns its ONNX session and bundle, then dispatches by the manifest's ONNX contract.
+/// The provider owns its artifact bundle and delegates session lifecycle and execution to a session executor.
 /// Transformers sequence-classification is a private contract path that shares the ONNX runtime and BPE components.
 /// </remarks>
 public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
+    private static readonly ActivitySource DiagnosticActivities = new("Rldc.Inference.Onnx");
     private readonly InferenceArtifactBundle _bundle;
-    private readonly string _modelPath;
-    private readonly IInferenceRuntimeInitializer _runtimeInitializer;
-    private readonly InferenceRuntimeConfiguration _runtimeConfiguration;
-    private readonly SemaphoreSlim _initializationGate = new(1, 1);
-    private readonly SemaphoreSlim _directMlRunGate = new(1, 1);
+    private readonly OnnxInferenceSessionExecutor _sessionExecutor;
+    private readonly object _lifecycleLock = new();
     private readonly BpeTokenizer? _tokenizer;
     private readonly LayaTokenizer? _layaTokenizer;
 
-    private readonly RunOptions _runOptions;
-    private InferenceSession? _session;
-    private bool _usesDirectMl;
+    private int _activeInferenceCount;
+    private bool _disposeStarted;
     private bool _disposed;
 
     /// <summary>Initializes an ONNX provider using the default ONNX Runtime setup.</summary>
@@ -54,17 +51,23 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
         if (!_bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("OnnxDecisionInferenceProvider requires an onnx manifest runtime.");
-        _runOptions = runOptions ?? throw new ArgumentNullException(nameof(runOptions));
-        _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
-        _runtimeConfiguration = _runtimeInitializer.Configuration
+        ArgumentNullException.ThrowIfNull(runOptions);
+        ArgumentNullException.ThrowIfNull(runtimeInitializer);
+        var runtimeConfiguration = runtimeInitializer.Configuration
             ?? throw new InvalidOperationException("The inference runtime returned a null configuration.");
-        if (_runtimeConfiguration.ProfileFilePrefix is { } profileFilePrefix)
+        if (runtimeConfiguration.ProfileFilePrefix is { } profileFilePrefix)
             ArgumentException.ThrowIfNullOrWhiteSpace(profileFilePrefix, nameof(profileFilePrefix));
 
         try
         {
             var tokenizerPath = _bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile);
-            _modelPath = _bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!);
+            var modelPath = _bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!);
+            var freeDimensionOverrides = _bundle.Manifest.LayaModelContract is not null
+                ? new Dictionary<string, long>(StringComparer.Ordinal)
+                {
+                    ["batch_size"] = 1
+                }
+                : null;
             if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
             {
                 _tokenizer = null;
@@ -75,10 +78,17 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                 _tokenizer = BpeTokenizerLoader.Load(tokenizerPath);
                 _layaTokenizer = null;
             }
+
+            _sessionExecutor = new OnnxInferenceSessionExecutor(
+                modelPath,
+                runOptions,
+                runtimeInitializer,
+                runtimeConfiguration,
+                freeDimensionOverrides);
         }
         catch (Exception exception)
         {
-            _runOptions.Dispose();
+            runOptions.Dispose();
             _bundle.Dispose();
 
             if (exception is InvalidDataException or NotSupportedException)
@@ -99,15 +109,33 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         string model,
         CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        BeginInference();
+        try
+        {
+            return await InferCoreAsync(request, model, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            EndInference();
+        }
+    }
+
+    private async Task<DecisionResponse> InferCoreAsync(
+        DecisionRequest request,
+        string model,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        using var activity = DiagnosticActivities.StartActivity("Inference");
+        activity?.SetTag("model", model);
+        activity?.SetTag("question_count", request.Questions.Count);
 
         cancellationToken.ThrowIfCancellationRequested();
         if (!model.Equals(_bundle.Manifest.ModelId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Model '{model}' does not match bundle modelId '{_bundle.Manifest.ModelId}'.");
 
-        var session = await EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
+        var session = await _sessionExecutor.EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
         var stopwatch = Stopwatch.StartNew();
         if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
             return WithLatency(await InferLayaAsync(request, session, cancellationToken), stopwatch);
@@ -144,11 +172,18 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                     inputShape)));
         }
 
-        using var results = await RunAsync(session, inputs, cancellationToken).ConfigureAwait(false);
-        var choice = OnnxTensorOutputReader.ReadOutput(results, contract.ChoiceLogitsOutput);
-        var score = OnnxTensorOutputReader.ReadOutput(results, contract.ScoreLogitsOutput);
-        var noul = OnnxTensorOutputReader.ReadOutput(results, contract.NoulLogitsOutput);
-        var answers = OnnxDecisionAnswerMapper.MapTypedHeads(request, choice, score, noul);
+        var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
+        using (var results = await _sessionExecutor.RunAndCollectAsync(
+                   session,
+                   inputs,
+                   cancellationToken).ConfigureAwait(false))
+        {
+            var choice = OnnxTensorOutputReader.ReadOutput(results, contract.ChoiceLogitsOutput);
+            var score = OnnxTensorOutputReader.ReadOutput(results, contract.ScoreLogitsOutput);
+            var noul = OnnxTensorOutputReader.ReadOutput(results, contract.NoulLogitsOutput);
+
+            answers = OnnxDecisionAnswerMapper.MapTypedHeads(request, choice, score, noul);
+        }
 
         return WithLatency(new DecisionResponse(
             answers,
@@ -218,7 +253,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             outputMetadata.ElementDataType,
             outputShape);
 
-        await RunAsync(
+        await _sessionExecutor.RunIntoOutputValuesAsync(
             session,
             inputNames,
             inputValues,
@@ -247,10 +282,10 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         InferenceSession session,
         CancellationToken cancellationToken)
     {
-        if (request.Questions.Count == 1 || _usesDirectMl)
+        if (request.Questions.Count == 1)
             return await InferLayaBatchAsync(request, session, cancellationToken).ConfigureAwait(false);
 
-        // The CPU graph's optimized Gemm reshape assumes a single question despite the dynamic batch input.
+        // The exported graph's internal shapes assume a single question despite its dynamic batch input.
         var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
         var inputTokens = 0;
         foreach (var (questionId, question) in request.Questions)
@@ -322,7 +357,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             outputMetadata.ElementDataType,
             outputShape);
 
-        await RunAsync(
+        await _sessionExecutor.RunIntoOutputValuesAsync(
             session,
             inputNames,
             inputValues,
@@ -345,171 +380,68 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             new(batch.InputTokens, request.Questions.Count));
     }
 
-    private async Task<InferenceSession> EnsureSessionAsync(CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var session = Volatile.Read(ref _session);
-        if (session is not null)
-            return session;
-
-        await _initializationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            session = Volatile.Read(ref _session);
-            if (session is not null)
-                return session;
-
-            await _runtimeInitializer.InitializeAsync(cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            session = CreateSession();
-            Volatile.Write(ref _session, session);
-            return session;
-        }
-        finally
-        {
-            _initializationGate.Release();
-        }
-    }
-
-    private InferenceSession CreateSession()
-    {
-        using var sessionOptions = new SessionOptions();
-        if (_runtimeConfiguration.ProfileFilePrefix is not null)
-        {
-            sessionOptions.ProfileOutputPathPrefix = _runtimeConfiguration.ProfileFilePrefix;
-            sessionOptions.EnableProfiling = true;
-        }
-
-        if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.RuntimeDefault)
-            return new InferenceSession(_modelPath, sessionOptions);
-
-        var ortEnvironment = OrtEnv.Instance();
-        var selectedDevice = ortEnvironment.GetEpDevices()
-            .Where(device => IsEligibleDevice(device, _runtimeConfiguration.ExecutionPreference))
-            .OrderByDescending(static device =>
-                device.EpName.Equals(DirectMlExecutionProviderName, StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
-            .FirstOrDefault();
-
-        if (selectedDevice is null)
-        {
-            if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.PreferAccelerator)
-                return new InferenceSession(_modelPath, sessionOptions);
-
-            throw new InvalidOperationException(
-                $"The inference runtime requires an accelerator, but no execution provider is available for " +
-                $"'{_runtimeConfiguration.ExecutionPreference}'.");
-        }
-
-        var usesDirectMl = selectedDevice.EpName.Equals(
-            DirectMlExecutionProviderName,
-            StringComparison.OrdinalIgnoreCase);
-        if (usesDirectMl)
-        {
-            // DirectML requires sequential execution and disabled memory patterns.
-            sessionOptions.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
-            sessionOptions.EnableMemoryPattern = false;
-        }
-
-        sessionOptions.AppendExecutionProvider(
-            ortEnvironment,
-            [selectedDevice],
-            new Dictionary<string, string>());
-        var session = new InferenceSession(_modelPath, sessionOptions);
-        _usesDirectMl = usesDirectMl;
-        return session;
-    }
-
-    private async Task<IDisposableReadOnlyCollection<DisposableNamedOnnxValue>> RunAsync(
-        InferenceSession session,
-        IReadOnlyCollection<NamedOnnxValue> inputs,
-        CancellationToken cancellationToken)
-    {
-        if (!_usesDirectMl)
-            return session.Run(inputs);
-
-        return await RunDirectMlSyncAsync(
-            () => session.Run(inputs),
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task RunAsync(
-        InferenceSession session,
-        IReadOnlyCollection<string> inputNames,
-        IReadOnlyCollection<OrtValue> inputValues,
-        IReadOnlyCollection<string> outputNames,
-        IReadOnlyCollection<OrtValue> outputValues,
-        CancellationToken cancellationToken)
-    {
-        if (!_usesDirectMl)
-        {
-            await session.RunAsync(
-                _runOptions,
-                inputNames,
-                inputValues,
-                outputNames,
-                outputValues).ConfigureAwait(false);
-            return;
-        }
-
-        await RunDirectMlSyncAsync(
-            () =>
-            {
-                session.Run(_runOptions, inputNames, inputValues, outputNames, outputValues);
-                return true;
-            },
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<T> RunDirectMlSyncAsync<T>(Func<T> run, CancellationToken cancellationToken)
-    {
-        await _directMlRunGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await Task.Run(run, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _directMlRunGate.Release();
-        }
-    }
-
-    private static bool IsEligibleDevice(
-        OrtEpDevice device,
-        InferenceExecutionPreference executionPreference) =>
-        executionPreference switch
-        {
-            InferenceExecutionPreference.PreferAccelerator or
-                InferenceExecutionPreference.RequireAccelerator =>
-                device.HardwareDevice.Type is OrtHardwareDeviceType.GPU or OrtHardwareDeviceType.NPU,
-            InferenceExecutionPreference.RequireGpu =>
-                device.HardwareDevice.Type is OrtHardwareDeviceType.GPU,
-            _ => false
-        };
-
     /// <summary>Releases the ONNX session, run options, tokenizer, and bundle.</summary>
     public void Dispose()
     {
-        if (_disposed)
-            return;
-        try
+        using var activity = DiagnosticActivities.StartActivity("Session.Dispose");
+        lock (_lifecycleLock)
         {
-            _session?.Dispose();
+            if (_disposed)
+                return;
+            if (_disposeStarted)
+            {
+                while (!_disposed)
+                    Monitor.Wait(_lifecycleLock);
+                return;
+            }
+
+            _disposeStarted = true;
+            activity?.SetTag("active_inferences", _activeInferenceCount);
+            while (_activeInferenceCount > 0)
+                Monitor.Wait(_lifecycleLock);
         }
-        finally
+
+        activity?.SetTag("session_created", _sessionExecutor.HasSession);
+        activity?.SetTag(
+            "execution_provider",
+            _sessionExecutor.UsesDirectMl ? DirectMlExecutionProviderName : "CPU");
+        try
         {
             try
             {
-                _runOptions.Dispose();
+                _sessionExecutor.Dispose();
             }
             finally
             {
                 _bundle.Dispose();
-                _initializationGate.Dispose();
-                _directMlRunGate.Dispose();
-                _disposed = true;
             }
+        }
+        finally
+        {
+            lock (_lifecycleLock)
+            {
+                _disposed = true;
+                Monitor.PulseAll(_lifecycleLock);
+            }
+        }
+    }
+
+    private void BeginInference()
+    {
+        lock (_lifecycleLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposeStarted || _disposed, this);
+            _activeInferenceCount++;
+        }
+    }
+
+    private void EndInference()
+    {
+        lock (_lifecycleLock)
+        {
+            _activeInferenceCount--;
+            if (_activeInferenceCount == 0)
+                Monitor.PulseAll(_lifecycleLock);
         }
     }
 }

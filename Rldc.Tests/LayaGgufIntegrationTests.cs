@@ -38,6 +38,12 @@ public sealed class LayaGgufIntegrationTests
         {
             Assert.Inconclusive($"No llama.cpp server is reachable at '{endpoint}': {exception.Message}");
         }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Laya GGUF model endpoint check failed: {exception.Message}");
+            throw;
+        }
 
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new

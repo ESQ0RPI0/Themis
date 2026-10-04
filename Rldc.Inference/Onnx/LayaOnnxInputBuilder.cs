@@ -9,6 +9,31 @@ namespace Rldc.Inference.Onnx;
 /// <summary>Tokenizes Laya decision requests and prepares the model's batched tensor inputs.</summary>
 internal static class LayaOnnxInputBuilder
 {
+    /// <summary>Token budget shared by the question prompt and rendered options.</summary>
+    private const int PromptAndOptionsTokenBudget = 192;
+    /// <summary>Minimum tokens reserved for the question prompt after option truncation.</summary>
+    private const int MinimumPromptTokenBudget = 16;
+    /// <summary>Minimum text tokens retained for each option when the combined budget is exceeded.</summary>
+    private const int MinimumTokensPerOption = 4;
+    /// <summary>Maximum text tokens retained from one rendered option before prompt budgeting.</summary>
+    private const int MaximumTokensPerOption = 48;
+    /// <summary>Minimum prompt tokens retained when the initial prompt budget is small.</summary>
+    private const int MinimumPromptTokenCount = 8;
+    /// <summary>Number of separator tokens reserved after the appended state tokens.</summary>
+    private const int ReservedStateSeparatorCount = 1;
+    /// <summary>Smallest option count used as the token-budget divisor.</summary>
+    private const int MinimumOptionCountForBudget = 1;
+    /// <summary>Smallest number of remaining tokens allowed for state text.</summary>
+    private const int MinimumRemainingStateTokenCount = 0;
+    /// <summary>Attention-mask value marking a token as present rather than padding.</summary>
+    private const long AttendedTokenMaskValue = 1;
+    /// <summary>Model-encoded question type value for choice questions.</summary>
+    private const long ChoiceQuestionTypeId = 0;
+    /// <summary>Model-encoded question type value for score questions.</summary>
+    private const long ScoreQuestionTypeId = 1;
+    /// <summary>Model-encoded question type value for noul questions.</summary>
+    private const long NoulQuestionTypeId = 2;
+
     /// <summary>Builds padded input tensors and option-marker metadata for a Laya request.</summary>
     /// <param name="request">Decision request to encode.</param>
     /// <param name="contract">Laya model input contract.</param>
@@ -80,19 +105,22 @@ internal static class LayaOnnxInputBuilder
             $"{centralQuestion}\n{question.Type.ToString().ToLowerInvariant()} question: {question.Instructions.Replace("[MASK]", " ")}");
         var optionTokens = options
             .Select(option => new[] { tokenizer.MaskTokenId }
-                .Concat(tokenizer.EncodeToIds($" {option.Replace("[MASK]", " ")}").Take(48))
+                .Concat(tokenizer.EncodeToIds($" {option.Replace("[MASK]", " ")}").Take(MaximumTokensPerOption))
                 .ToArray())
             .ToArray();
-        var budget = 192 - optionTokens.Sum(option => option.Length);
-        if (budget < 16)
+        var budget = PromptAndOptionsTokenBudget - optionTokens.Sum(option => option.Length);
+        if (budget < MinimumPromptTokenBudget)
         {
-            var per = Math.Max(4, (192 - 16) / Math.Max(1, optionTokens.Length));
-            optionTokens = optionTokens.Select(option => option.Take(per).ToArray()).ToArray();
-            budget = 192 - optionTokens.Sum(option => option.Length);
+            var tokensPerOption = Math.Max(
+                MinimumTokensPerOption,
+                (PromptAndOptionsTokenBudget - MinimumPromptTokenBudget) /
+                Math.Max(MinimumOptionCountForBudget, optionTokens.Length));
+            optionTokens = optionTokens.Select(option => option.Take(tokensPerOption).ToArray()).ToArray();
+            budget = PromptAndOptionsTokenBudget - optionTokens.Sum(option => option.Length);
         }
 
         var ids = new List<int> { tokenizer.ClsTokenId };
-        ids.AddRange(head.Take(Math.Max(8, budget)));
+        ids.AddRange(head.Take(Math.Max(MinimumPromptTokenCount, budget)));
         ids.Add(tokenizer.SepTokenId);
         var markers = new List<int>(optionTokens.Length);
         foreach (var option in optionTokens)
@@ -104,7 +132,9 @@ internal static class LayaOnnxInputBuilder
         var stateTokens = tokenizer.EncodeToIds(state.ValueKind == JsonValueKind.String
             ? state.GetString() ?? string.Empty
             : state.GetRawText());
-        var room = Math.Max(0, contract.SequenceLength - ids.Count - 1);
+        var room = Math.Max(
+            MinimumRemainingStateTokenCount,
+            contract.SequenceLength - ids.Count - ReservedStateSeparatorCount);
         ids.AddRange(stateTokens.Take(room));
         ids.Add(tokenizer.SepTokenId);
         ids = ids.Take(contract.SequenceLength).ToList();
@@ -113,7 +143,7 @@ internal static class LayaOnnxInputBuilder
         for (var index = 0; index < ids.Count; index++)
         {
             padded[index] = ids[index];
-            attention[index] = 1;
+            attention[index] = AttendedTokenMaskValue;
         }
         return new LayaRow(
             padded.Select(value => (long)value).ToArray(),
@@ -121,9 +151,9 @@ internal static class LayaOnnxInputBuilder
             markers.Where(marker => marker < contract.SequenceLength).ToArray(),
             question.Type switch
             {
-                QuestionType.Choice => 0,
-                QuestionType.Score => 1,
-                QuestionType.Noul => 2,
+                QuestionType.Choice => ChoiceQuestionTypeId,
+                QuestionType.Score => ScoreQuestionTypeId,
+                QuestionType.Noul => NoulQuestionTypeId,
                 _ => throw new InvalidDataException($"Unsupported Laya question type '{question.Type}'.")
             });
     }

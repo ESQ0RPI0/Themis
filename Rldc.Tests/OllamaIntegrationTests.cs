@@ -30,6 +30,12 @@ public sealed class OllamaIntegrationTests
             Assert.Inconclusive("Ollama is not reachable at its configured local endpoint.");
             return;
         }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Ollama model discovery failed: {exception.Message}");
+            throw;
+        }
 
         if (models.Count == 0)
         {

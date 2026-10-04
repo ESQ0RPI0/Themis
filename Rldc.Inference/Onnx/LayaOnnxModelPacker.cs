@@ -55,7 +55,9 @@ internal sealed class LayaOnnxModelPacker(IServiceProvider services) : IModelPac
                 output,
                 cancellationToken).ConfigureAwait(false));
 
-        using var session = new InferenceSession(Path.Combine(output, modelTarget));
+        var modelPath = Path.Combine(output, modelTarget);
+        LayaDirectMlModelCompatibilityPatcher.EnsurePatched(modelPath, request.SequenceLength);
+        using var session = new InferenceSession(modelPath);
         var requiredInputs = new[] { "input_ids", "attention_mask", "marker_pos", "marker_mask", "qtype" };
         var missingInputs = requiredInputs.Where(input => !session.InputMetadata.ContainsKey(input)).ToArray();
         if (missingInputs.Length > 0)

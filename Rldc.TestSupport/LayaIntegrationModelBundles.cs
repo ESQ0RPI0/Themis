@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Core.Packing;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Extensions;
+using Rldc.Inference.Onnx;
 
 namespace Rldc.TestSupport;
 
@@ -91,6 +93,45 @@ public static class LayaIntegrationModelBundles
             return false;
         }
 
+        var files = manifest.Files.ToArray();
+        var modelMetadataChanged = false;
+        if (string.Equals(modelFile, DefaultModelFile, StringComparison.Ordinal))
+        {
+            var modelFileIndex = Array.FindIndex(files, file =>
+                string.Equals(file.Path, modelFile, StringComparison.Ordinal));
+            if (modelFileIndex < 0)
+                return false;
+
+            var bundleDirectory = Path.GetDirectoryName(manifestPath)
+                ?? throw new InvalidDataException("The cached model manifest has no bundle directory.");
+            var modelPath = Path.Combine(bundleDirectory, modelFile);
+            if (!File.Exists(modelPath))
+                return false;
+
+            if (!LayaDirectMlModelCompatibilityPatcher.EnsurePatched(
+                    modelPath,
+                    layaContract.SequenceLength))
+            {
+                return false;
+            }
+
+            await using var modelStream = File.OpenRead(modelPath);
+            var modelHash = Convert.ToHexString(await SHA256.HashDataAsync(
+                    modelStream,
+                    cancellationToken).ConfigureAwait(false))
+                .ToLowerInvariant();
+            modelMetadataChanged = files[modelFileIndex].ByteLength != modelStream.Length ||
+                                  !string.Equals(
+                                      files[modelFileIndex].Sha256,
+                                      modelHash,
+                                      StringComparison.OrdinalIgnoreCase);
+            files[modelFileIndex] = files[modelFileIndex] with
+            {
+                Sha256 = modelHash,
+                ByteLength = modelStream.Length
+            };
+        }
+
         var outputShapes = manifest.OutputShapes.ToDictionary(
             static shape => shape.Key,
             static shape => shape.Value,
@@ -100,9 +141,11 @@ public static class LayaIntegrationModelBundles
         var updatedManifest = manifest with
         {
             LayaModelContract = layaContract with { MaxOptions = PublishedOptionWidth },
-            OutputShapes = outputShapes
+            OutputShapes = outputShapes,
+            Files = files
         };
-        if (layaContract.MaxOptions == PublishedOptionWidth &&
+        if (!modelMetadataChanged &&
+            layaContract.MaxOptions == PublishedOptionWidth &&
             manifest.OutputShapes.TryGetValue("decision", out var decisionShape) &&
             decisionShape.SequenceEqual([1L, (long)PublishedOptionWidth]))
         {

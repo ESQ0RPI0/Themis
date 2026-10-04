@@ -8,6 +8,27 @@ namespace Rldc.Inference.Onnx;
 /// <summary>Maps ONNX logits into the typed decision answers declared by each model contract.</summary>
 internal static class OnnxDecisionAnswerMapper
 {
+    /// <summary>Fallback calibration temperature when a bundle does not provide one.</summary>
+    private const double DefaultTemperature = 1d;
+    /// <summary>Upper option count for the two-option calibration bucket.</summary>
+    private const int TwoOptionBucketMaximum = 2;
+    /// <summary>Upper option count for the three-to-five-option calibration bucket.</summary>
+    private const int ThreeToFiveOptionBucketMaximum = 5;
+    /// <summary>Upper option count for the six-to-ten-option calibration bucket.</summary>
+    private const int SixToTenOptionBucketMaximum = 10;
+    /// <summary>Number of logits in the Laya binary noul output: false and true.</summary>
+    private const int LayaNoulLogitCount = 2;
+    /// <summary>Number of logits in the scalar sigmoid noul output.</summary>
+    private const int ScalarNoulLogitCount = 1;
+    /// <summary>Index of the single scalar noul logit.</summary>
+    private const int ScalarNoulLogitIndex = 0;
+    /// <summary>Index of the negative class in the Laya false/true noul logits.</summary>
+    private const int LayaNoulNegativeClassIndex = 0;
+    /// <summary>Index of the positive class in the Laya false/true noul logits.</summary>
+    private const int LayaNoulPositiveClassIndex = 1;
+    /// <summary>Unit numerator in the logistic sigmoid probability formula.</summary>
+    private const double ProbabilityNumerator = 1d;
+
     /// <summary>Maps logits from typed-head outputs to decision answers.</summary>
     /// <param name="request">Decision request associated with the logits.</param>
     /// <param name="choice">Choice logits grouped by question.</param>
@@ -84,7 +105,12 @@ internal static class OnnxDecisionAnswerMapper
         return MapLaya(request, logits, contract.Temperature, contract.TemperatureByOptions);
     }
 
-    /// <summary>Calibrates Laya logits using the supplied bundle calibration and maps typed answers.</summary>
+    /// <summary>Calibrates Laya logits using optional bundle values and maps typed answers.</summary>
+    /// <param name="request">Decision request associated with the logits.</param>
+    /// <param name="logits">Laya logits grouped by question.</param>
+    /// <param name="temperature">Optional calibration temperature per question type.</param>
+    /// <param name="temperatureByOptions">Optional calibration temperatures grouped by type and option count.</param>
+    /// <returns>Answers keyed by question identifier.</returns>
     public static Dictionary<string, DecisionAnswer> MapLaya(
         DecisionRequest request,
         float[][] logits,
@@ -100,13 +126,14 @@ internal static class OnnxDecisionAnswerMapper
         {
             var question = request.Questions[questionIds[index]];
             var optionCount = question.Type == QuestionType.Noul
-                ? 2
+                ? LayaNoulLogitCount
                 : ExtractLayaLabels(question.Criteria).Count;
             var calibrationTemperature = GetLayaTemperature(
                 question.Type,
                 optionCount,
                 temperature,
                 temperatureByOptions);
+            // Temperature scaling divides logits before softmax; larger temperatures flatten the distribution.
             var calibratedLogits = logits[index]
                 .Select(value => (float)(value / calibrationTemperature))
                 .ToArray();
@@ -120,7 +147,7 @@ internal static class OnnxDecisionAnswerMapper
                     ExtractLayaLabels(question.Criteria),
                     calibratedLogits,
                     true),
-                QuestionType.Noul => CreateLayaNoul(calibratedLogits.Take(2).ToArray()),
+                QuestionType.Noul => CreateLayaNoul(calibratedLogits.Take(LayaNoulLogitCount).ToArray()),
                 _ => throw new InvalidDataException(
                     $"Question '{questionIds[index]}' has unsupported type '{question.Type}'.")
             };
@@ -142,14 +169,20 @@ internal static class OnnxDecisionAnswerMapper
             QuestionType.Noul => "noul",
             _ => throw new InvalidDataException($"Unsupported Laya question type '{questionType}'.")
         };
-        var key = $"{typeName}:{(optionCount <= 2 ? "2" : optionCount <= 5 ? "3-5" : optionCount <= 10 ? "6-10" : "11+")}";
+        var key = $"{typeName}:{(optionCount <= TwoOptionBucketMaximum
+            ? "2"
+            : optionCount <= ThreeToFiveOptionBucketMaximum
+                ? "3-5"
+                : optionCount <= SixToTenOptionBucketMaximum
+                    ? "6-10"
+                    : "11+")}";
         if (temperatureByOptions?.TryGetValue(key, out var byOptions) == true && byOptions > 0)
             return byOptions;
         var index = (int)questionType;
         if (temperature is not null && index >= 0 && index < temperature.Count &&
             temperature[index] > 0)
             return temperature[index];
-        return 1d;
+        return DefaultTemperature;
     }
 
     private static ChoiceAnswer CreateChoice(
@@ -184,24 +217,35 @@ internal static class OnnxDecisionAnswerMapper
             .ToDictionary(item => item.Item1, item => item.value, StringComparer.Ordinal);
         var selected = probabilities.MaxBy(item => item.Value).Key;
         var score = Array.IndexOf(labels.ToArray(), selected);
+        // The expected score is the probability-weighted ordinal position of every declared label.
         var expected = probabilities.Sum(item => item.Value * Array.IndexOf(labels.ToArray(), item.Key));
         return new ScoreAnswer(score, expected, probabilities, labels, probabilities[selected]);
     }
 
     private static NoulAnswer CreateNoul(float[][] values, int row)
     {
-        if (values[row].Length != 1)
+        if (values[row].Length != ScalarNoulLogitCount)
             throw new InvalidDataException("Noul logits must contain one value per row.");
-        var probability = 1d / (1d + Math.Exp(-values[row][0]));
-        return new NoulAnswer(probability, probability, Math.Max(probability, 1d - probability));
+        // Convert the scalar binary logit to a positive-class probability with the logistic sigmoid.
+        var probability = ProbabilityNumerator /
+            (ProbabilityNumerator + Math.Exp(-values[row][ScalarNoulLogitIndex]));
+        return new NoulAnswer(
+            probability,
+            probability,
+            Math.Max(probability, ProbabilityNumerator - probability));
     }
 
     private static NoulAnswer CreateLayaNoul(IReadOnlyList<float> values)
     {
-        if (values.Count != 2)
+        if (values.Count != LayaNoulLogitCount)
             throw new InvalidDataException("Laya noul logits must contain false and true values.");
         var probabilities = Softmax(values);
-        return new NoulAnswer(probabilities[1], probabilities[1], Math.Max(probabilities[0], probabilities[1]));
+        return new NoulAnswer(
+            probabilities[LayaNoulPositiveClassIndex],
+            probabilities[LayaNoulPositiveClassIndex],
+            Math.Max(
+                probabilities[LayaNoulNegativeClassIndex],
+                probabilities[LayaNoulPositiveClassIndex]));
     }
 
     private static IReadOnlyList<string> ExtractLabels(JsonElement criteria)
@@ -225,6 +269,7 @@ internal static class OnnxDecisionAnswerMapper
 
     private static double[] Softmax(IReadOnlyList<float> values)
     {
+        // Subtract the maximum logit first; this preserves softmax probabilities while avoiding overflow.
         var maximum = values.Max();
         var exponentials = values.Select(value => Math.Exp(value - maximum)).ToArray();
         var total = exponentials.Sum();

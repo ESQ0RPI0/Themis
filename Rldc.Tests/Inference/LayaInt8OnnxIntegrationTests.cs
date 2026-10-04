@@ -1,5 +1,6 @@
 using Rldc.Common;
 using Rldc.Common.Answers;
+using Rldc.Common.Responses;
 using Rldc.Tests.Fixtures;
 using Rldc.TestSupport;
 using System.Diagnostics;
