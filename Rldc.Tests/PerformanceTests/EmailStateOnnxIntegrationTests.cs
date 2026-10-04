@@ -25,7 +25,48 @@ public sealed class EmailStateOnnxIntegrationTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestInitialize]
-    public async Task SetUp() => _fixture = await OnnxIntegrationTestFixture.SetUpAsync();
+    public async Task SetUp()
+    {
+        try
+        {
+            _fixture = await OnnxIntegrationTestFixture.SetUpAsync();
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Email-state ONNX integration setup failed: {exception.Message}");
+            throw;
+        }
+    }
+
+    [TestCleanup]
+    public void TearDown()
+    {
+        try
+        {
+            _fixture?.Dispose();
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Email-state ONNX integration cleanup failed: {exception.Message}");
+            throw;
+        }
+    }
+
+    private async Task<DecisionResponse> InferAsync(DecisionRequest request)
+    {
+        try
+        {
+            return await _fixture.InferAsync(request);
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Email-state ONNX model inference failed: {exception.Message}");
+            throw;
+        }
+    }
 
     [TestMethod]
     public async Task InferAsync_WithEmailStateAndChoiceQuestion_ReturnsChoiceAnswerAndUsageMetrics()
@@ -45,7 +86,7 @@ public sealed class EmailStateOnnxIntegrationTests
                 "Is this message phishing or legitimate?",
                 JsonSerializer.SerializeToElement(new { phishing = "phishing", legitimate = "legitimate" })));
 
-        var response = await _fixture.InferAsync(request);
+        var response = await InferAsync(request);
 
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["risk"]);
         var answer = (ChoiceAnswer)response.Answers["risk"];
@@ -76,7 +117,7 @@ public sealed class EmailStateOnnxIntegrationTests
         var beforeModelLoad = _fixture.BeforeModelLoad;
         var modelId = _fixture.ModelId;
         var afterProviderLoad = _fixture.AfterProviderLoad;
-        await _fixture.InferAsync(CreateChoiceRequest(state, options));
+        await InferAsync(CreateChoiceRequest(state, options));
         var baseline = OnnxIntegrationMemorySnapshot.Capture(process);
 
         TestContext.WriteLine(FormattableString.Invariant(
@@ -113,7 +154,7 @@ public sealed class EmailStateOnnxIntegrationTests
             var orderedOptions = options.ToArray();
             Shuffle(orderedOptions, random);
             var stopwatch = Stopwatch.StartNew();
-            var response = await _fixture.InferAsync(CreateChoiceRequest(state, orderedOptions));
+            var response = await InferAsync(CreateChoiceRequest(state, orderedOptions));
             stopwatch.Stop();
 
             var answer = (ChoiceAnswer)response.Answers["risk"];
@@ -280,7 +321,7 @@ public sealed class EmailStateOnnxIntegrationTests
                 "How urgent is the requested action?",
                 JsonSerializer.SerializeToElement(scoreOptions)));
 
-        var response = await _fixture.InferAsync(request);
+        var response = await InferAsync(request);
 
         Assert.IsInstanceOfType<ScoreAnswer>(response.Answers["urgency"]);
         var answer = (ScoreAnswer)response.Answers["urgency"];
@@ -310,7 +351,7 @@ public sealed class EmailStateOnnxIntegrationTests
             "credentials",
             new(QuestionType.Noul, "Does the message ask for credentials?"));
 
-        var response = await _fixture.InferAsync(request);
+        var response = await InferAsync(request);
 
         Assert.IsInstanceOfType<NoulAnswer>(response.Answers["credentials"]);
         var answer = (NoulAnswer)response.Answers["credentials"];

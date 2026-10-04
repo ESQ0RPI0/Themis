@@ -2,6 +2,7 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
 using System.Diagnostics;
+using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
 using Rldc.Core.Interfaces;
@@ -24,11 +25,13 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     private readonly IInferenceRuntimeInitializer _runtimeInitializer;
     private readonly InferenceRuntimeConfiguration _runtimeConfiguration;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
+    private readonly SemaphoreSlim _directMlRunGate = new(1, 1);
     private readonly BpeTokenizer? _tokenizer;
     private readonly LayaTokenizer? _layaTokenizer;
 
     private readonly RunOptions _runOptions;
     private InferenceSession? _session;
+    private bool _usesDirectMl;
     private bool _disposed;
 
     /// <summary>Initializes an ONNX provider using the default ONNX Runtime setup.</summary>
@@ -141,7 +144,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                     inputShape)));
         }
 
-        using var results = session.Run(inputs);
+        using var results = await RunAsync(session, inputs, cancellationToken).ConfigureAwait(false);
         var choice = OnnxTensorOutputReader.ReadOutput(results, contract.ChoiceLogitsOutput);
         var score = OnnxTensorOutputReader.ReadOutput(results, contract.ScoreLogitsOutput);
         var noul = OnnxTensorOutputReader.ReadOutput(results, contract.NoulLogitsOutput);
@@ -215,12 +218,13 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             outputMetadata.ElementDataType,
             outputShape);
 
-        await session.RunAsync(
-            _runOptions,
+        await RunAsync(
+            session,
             inputNames,
             inputValues,
             [contract.LogitsOutput],
-            [output]);
+            [output],
+            cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
         var logits = OnnxTensorOutputReader.ReadOrtOutput(
@@ -237,8 +241,43 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     }
 
     /// <summary>Runs inference for the Laya typed-decision contract.</summary>
-    /// <remarks>The ONNX session runs asynchronously with preallocated OrtValue inputs and output.</remarks>
+    /// <remarks>The ONNX session uses preallocated OrtValue inputs and output. DirectML runs use a serialized synchronous invocation.</remarks>
     private async ValueTask<DecisionResponse> InferLayaAsync(
+        DecisionRequest request,
+        InferenceSession session,
+        CancellationToken cancellationToken)
+    {
+        if (request.Questions.Count == 1 || _usesDirectMl)
+            return await InferLayaBatchAsync(request, session, cancellationToken).ConfigureAwait(false);
+
+        // The CPU graph's optimized Gemm reshape assumes a single question despite the dynamic batch input.
+        var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
+        var inputTokens = 0;
+        foreach (var (questionId, question) in request.Questions)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var singleQuestionRequest = request with
+            {
+                Questions = new Dictionary<string, QuestionDefinition>(StringComparer.Ordinal)
+                {
+                    [questionId] = question
+                }
+            };
+            var response = await InferLayaBatchAsync(
+                singleQuestionRequest,
+                session,
+                cancellationToken).ConfigureAwait(false);
+            answers.Add(questionId, response.Answers[questionId]);
+            inputTokens += response.Usage.InputTokens;
+        }
+
+        return new DecisionResponse(
+            answers,
+            _bundle.Manifest.ModelId,
+            new(inputTokens, request.Questions.Count));
+    }
+
+    private async ValueTask<DecisionResponse> InferLayaBatchAsync(
         DecisionRequest request,
         InferenceSession session,
         CancellationToken cancellationToken)
@@ -283,12 +322,13 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             outputMetadata.ElementDataType,
             outputShape);
 
-        await session.RunAsync(
-            _runOptions,
+        await RunAsync(
+            session,
             inputNames,
             inputValues,
             [contract.DecisionLogitsOutput],
-            [output]);
+            [output],
+            cancellationToken).ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -362,7 +402,10 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
                 $"'{_runtimeConfiguration.ExecutionPreference}'.");
         }
 
-        if (selectedDevice.EpName.Equals(DirectMlExecutionProviderName, StringComparison.OrdinalIgnoreCase))
+        var usesDirectMl = selectedDevice.EpName.Equals(
+            DirectMlExecutionProviderName,
+            StringComparison.OrdinalIgnoreCase);
+        if (usesDirectMl)
         {
             // DirectML requires sequential execution and disabled memory patterns.
             sessionOptions.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
@@ -373,7 +416,63 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             ortEnvironment,
             [selectedDevice],
             new Dictionary<string, string>());
-        return new InferenceSession(_modelPath, sessionOptions);
+        var session = new InferenceSession(_modelPath, sessionOptions);
+        _usesDirectMl = usesDirectMl;
+        return session;
+    }
+
+    private async Task<IDisposableReadOnlyCollection<DisposableNamedOnnxValue>> RunAsync(
+        InferenceSession session,
+        IReadOnlyCollection<NamedOnnxValue> inputs,
+        CancellationToken cancellationToken)
+    {
+        if (!_usesDirectMl)
+            return session.Run(inputs);
+
+        return await RunDirectMlSyncAsync(
+            () => session.Run(inputs),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RunAsync(
+        InferenceSession session,
+        IReadOnlyCollection<string> inputNames,
+        IReadOnlyCollection<OrtValue> inputValues,
+        IReadOnlyCollection<string> outputNames,
+        IReadOnlyCollection<OrtValue> outputValues,
+        CancellationToken cancellationToken)
+    {
+        if (!_usesDirectMl)
+        {
+            await session.RunAsync(
+                _runOptions,
+                inputNames,
+                inputValues,
+                outputNames,
+                outputValues).ConfigureAwait(false);
+            return;
+        }
+
+        await RunDirectMlSyncAsync(
+            () =>
+            {
+                session.Run(_runOptions, inputNames, inputValues, outputNames, outputValues);
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<T> RunDirectMlSyncAsync<T>(Func<T> run, CancellationToken cancellationToken)
+    {
+        await _directMlRunGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(run, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _directMlRunGate.Release();
+        }
     }
 
     private static bool IsEligibleDevice(
@@ -408,6 +507,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             {
                 _bundle.Dispose();
                 _initializationGate.Dispose();
+                _directMlRunGate.Dispose();
                 _disposed = true;
             }
         }

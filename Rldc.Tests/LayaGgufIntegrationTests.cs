@@ -9,6 +9,8 @@ namespace Rldc.Tests;
 [TestClass]
 public sealed class LayaGgufIntegrationTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     [TestCategory("LayaGgufIntegration")]
     public async Task InferAsync_WhenBundleAndLlamaCppEndpointAreAvailable_ReturnsTypedAnswers()
@@ -37,13 +39,6 @@ public sealed class LayaGgufIntegrationTests
             Assert.Inconclusive($"No llama.cpp server is reachable at '{endpoint}': {exception.Message}");
         }
 
-        using var provider = new LayaGgufDecisionInferenceProvider(
-            httpClient,
-            Options.Create(new LayaGgufOptions
-            {
-                BundleDirectory = bundleDirectory,
-                EmbeddingsEndpoint = new Uri(endpoint)
-            }));
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new
             {
@@ -64,10 +59,26 @@ public sealed class LayaGgufIntegrationTests
                     }))
             });
 
-        var response = await provider.InferAsync(request, "rl-agent").ConfigureAwait(false);
+        try
+        {
+            using var provider = new LayaGgufDecisionInferenceProvider(
+                httpClient,
+                Options.Create(new LayaGgufOptions
+                {
+                    BundleDirectory = bundleDirectory,
+                    EmbeddingsEndpoint = new Uri(endpoint)
+                }));
+            var response = await provider.InferAsync(request, "rl-agent").ConfigureAwait(false);
 
-        Assert.HasCount(1, response.Answers);
-        Assert.IsTrue(response.Answers["department"] is Rldc.Common.Answers.ChoiceAnswer);
-        Assert.IsGreaterThan(0, response.Usage.InputTokens);
+            Assert.HasCount(1, response.Answers);
+            Assert.IsTrue(response.Answers["department"] is Rldc.Common.Answers.ChoiceAnswer);
+            Assert.IsGreaterThan(0, response.Usage.InputTokens);
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Laya GGUF model integration failed: {exception.Message}");
+            throw;
+        }
     }
 }

@@ -39,14 +39,23 @@ public sealed class OllamaIntegrationTests
 
         var model = models[0];
         var inferenceProvider = serviceProvider.GetRequiredService<IInferenceProvider>();
-        var response = await inferenceProvider.CompleteAsync(
-            new InferenceRequest(
-                model,
-                [new ChatMessage("user", "Reply with the word ready.")],
-                new(MaxTokens: 8)),
-            CancellationToken.None);
+        try
+        {
+            var response = await inferenceProvider.CompleteAsync(
+                new InferenceRequest(
+                    model,
+                    [new ChatMessage("user", "Reply with the word ready.")],
+                    new(MaxTokens: 8)),
+                CancellationToken.None);
 
-        Assert.IsFalse(string.IsNullOrWhiteSpace(response.Text));
-        TestContext.WriteLine($"selected_model={model},available_models={string.Join(",", models)}");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(response.Text));
+            TestContext.WriteLine($"selected_model={model},available_models={string.Join(",", models)}");
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"Ollama model integration failed for '{model}': {exception.Message}");
+            throw;
+        }
     }
 }

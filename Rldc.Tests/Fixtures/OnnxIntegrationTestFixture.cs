@@ -4,19 +4,14 @@ using Rldc.Inference.Artifacts;
 using Rldc.Inference.Providers;
 using Rldc.TestSupport;
 using System.Diagnostics;
-using System.Collections.Concurrent;
 
 namespace Rldc.Tests.Fixtures;
 
-internal sealed class OnnxIntegrationTestFixture
+internal sealed class OnnxIntegrationTestFixture : IDisposable
 {
-    private static readonly ConcurrentDictionary<
-        LayaIntegrationModelVariant,
-        Lazy<Task<OnnxIntegrationTestFixture>>> Shared =
-            new();
-
     private readonly SemaphoreSlim _inferenceGate = new(1, 1);
     private readonly OnnxDecisionInferenceProvider _provider;
+    private bool _disposed;
 
     private OnnxIntegrationTestFixture(
         OnnxDecisionInferenceProvider provider,
@@ -32,33 +27,29 @@ internal sealed class OnnxIntegrationTestFixture
         AfterProviderLoad = afterProviderLoad;
     }
 
-    /// <summary>Gets the model identifier loaded by the shared provider.</summary>
+    /// <summary>Gets the model identifier loaded by this fixture's provider.</summary>
     public string ModelId { get; }
 
-    /// <summary>Gets the precision variant loaded by the shared provider.</summary>
+    /// <summary>Gets the precision variant loaded by this fixture's provider.</summary>
     public LayaIntegrationModelVariant ModelVariant { get; }
 
-    /// <summary>Gets the memory snapshot captured immediately before loading the shared model.</summary>
+    /// <summary>Gets the memory snapshot captured immediately before loading the model.</summary>
     public OnnxIntegrationMemorySnapshot BeforeModelLoad { get; }
 
-    /// <summary>Gets the memory snapshot captured immediately after creating the shared provider.</summary>
+    /// <summary>Gets the memory snapshot captured immediately after creating this fixture's provider.</summary>
     public OnnxIntegrationMemorySnapshot AfterProviderLoad { get; }
 
-    /// <summary>Downloads and loads a shared model fixture on first use.</summary>
+    /// <summary>Downloads and loads a model fixture for the current test.</summary>
     /// <param name="modelVariant">Model precision variant to load.</param>
-    /// <returns>The process-wide integration fixture.</returns>
+    /// <returns>A disposable integration fixture.</returns>
     public static Task<OnnxIntegrationTestFixture> SetUpAsync(
         LayaIntegrationModelVariant modelVariant = LayaIntegrationModelVariant.Default) =>
-        Shared.GetOrAdd(
-            modelVariant,
-            static variant => new Lazy<Task<OnnxIntegrationTestFixture>>(
-                () => CreateAsync(variant),
-                LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+        CreateAsync(modelVariant);
 
-    /// <summary>Runs inference through the shared provider without overlapping another integration request.</summary>
+    /// <summary>Runs inference through this fixture's provider without overlapping another request.</summary>
     /// <param name="request">Decision request to evaluate.</param>
     /// <param name="cancellationToken">Token used to cancel the request.</param>
-    /// <returns>The typed decision response produced by the shared provider.</returns>
+    /// <returns>The typed decision response produced by this fixture's provider.</returns>
     public async Task<DecisionResponse> InferAsync(
         DecisionRequest request,
         CancellationToken cancellationToken = default)
@@ -74,17 +65,6 @@ internal sealed class OnnxIntegrationTestFixture
         {
             _inferenceGate.Release();
         }
-    }
-
-    /// <summary>Disposes the shared provider after all tests in the assembly have completed.</summary>
-    public static async Task TearDownAsync()
-    {
-        var createdFixtures = Shared.Values
-            .Where(static fixture => fixture.IsValueCreated)
-            .Select(static fixture => fixture.Value)
-            .ToArray();
-        foreach (var fixture in await Task.WhenAll(createdFixtures).ConfigureAwait(false))
-            fixture.Dispose();
     }
 
     private static async Task<OnnxIntegrationTestFixture> CreateAsync(
@@ -107,8 +87,12 @@ internal sealed class OnnxIntegrationTestFixture
             afterProviderLoad);
     }
 
-    private void Dispose()
+    /// <summary>Releases the provider and inference gate owned by this test fixture.</summary>
+    public void Dispose()
     {
+        if (_disposed)
+            return;
+
         try
         {
             _provider.Dispose();
@@ -116,6 +100,7 @@ internal sealed class OnnxIntegrationTestFixture
         finally
         {
             _inferenceGate.Dispose();
+            _disposed = true;
         }
     }
 }

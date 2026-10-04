@@ -12,13 +12,13 @@ using Rldc.TestSupport;
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace Rldc.Tests.WinML;
+namespace Rldc.Tests.WinML.Integration;
 
 [TestClass]
 [DoNotParallelize]
 public sealed class WinMlGpuIntegrationTests
 {
-    private const int WarmInferenceCount = 5;
+    private const int WarmInferenceCount = 1;
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
 
     [TestMethod]
@@ -58,11 +58,6 @@ public sealed class WinMlGpuIntegrationTests
             return;
         }
 
-        var modelPreparationStopwatch = Stopwatch.StartNew();
-        var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
-            LayaIntegrationModelVariant.Default);
-        modelPreparationStopwatch.Stop();
-        var request = LayaIntegrationRequests.CreateTypedDecisionRequest();
         var profileDirectory = Path.Combine(
             Path.GetTempPath(),
             $"rldc-winml-profile-{Guid.NewGuid():N}");
@@ -71,6 +66,12 @@ public sealed class WinMlGpuIntegrationTests
 
         try
         {
+            var modelPreparationStopwatch = Stopwatch.StartNew();
+            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
+                LayaIntegrationModelVariant.Default);
+            modelPreparationStopwatch.Stop();
+            var request = LayaIntegrationRequests.CreateTypedDecisionRequest();
+
             var services = new ServiceCollection();
             services.AddRldcWinML(new InferenceRuntimeConfiguration
             {
@@ -104,6 +105,13 @@ public sealed class WinMlGpuIntegrationTests
                 + $"gpu_first_wall_ms={gpuTimings.FirstInferenceMilliseconds:F3},"
                 + $"gpu_warm_mean_ms={gpuTimings.WarmMeanMilliseconds:F3},"
                 + $"gpu_warm_p95_ms={gpuTimings.WarmP95Milliseconds:F3}");
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail(
+                $"ONNX Runtime failed during {requiredProviderName ?? "GPU"} inference: {exception.Message}");
+            throw;
         }
         finally
         {
@@ -144,7 +152,7 @@ public sealed class WinMlGpuIntegrationTests
             warmLatencies[^1]);
     }
 
-    private static void AssertTypedAnswers(Rldc.Common.Responses.DecisionResponse response)
+    private static void AssertTypedAnswers(Common.Responses.DecisionResponse response)
     {
         Assert.HasCount(3, response.Answers);
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["choice"]);

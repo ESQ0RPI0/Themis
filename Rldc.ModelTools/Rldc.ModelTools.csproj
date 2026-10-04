@@ -13,7 +13,7 @@
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
     <ProjectReference Include="..\Rldc.Inference\Rldc.Inference.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.27.1" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
   </ItemGroup>
 
 </Project>

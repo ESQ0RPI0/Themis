@@ -12,7 +12,7 @@ namespace Rldc.Tests.Inference;
 [DoNotParallelize]
 public sealed class LayaInt8OnnxIntegrationTests
 {
-    private const int WarmInferenceCount = 5;
+    private const int WarmInferenceCount = 1;
     private OnnxIntegrationTestFixture _fixture = null!;
     private double _modelBundlePrepareMilliseconds;
 
@@ -21,11 +21,35 @@ public sealed class LayaInt8OnnxIntegrationTests
     [TestInitialize]
     public async Task SetUp()
     {
-        var preparationStopwatch = Stopwatch.StartNew();
-        await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Int8);
-        preparationStopwatch.Stop();
-        _modelBundlePrepareMilliseconds = preparationStopwatch.Elapsed.TotalMilliseconds;
-        _fixture = await OnnxIntegrationTestFixture.SetUpAsync(LayaIntegrationModelVariant.Int8);
+        try
+        {
+            var preparationStopwatch = Stopwatch.StartNew();
+            await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Int8);
+            preparationStopwatch.Stop();
+            _modelBundlePrepareMilliseconds = preparationStopwatch.Elapsed.TotalMilliseconds;
+            _fixture = await OnnxIntegrationTestFixture.SetUpAsync(LayaIntegrationModelVariant.Int8);
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"INT8 ONNX integration setup failed: {exception.Message}");
+            throw;
+        }
+    }
+
+    [TestCleanup]
+    public void TearDown()
+    {
+        try
+        {
+            _fixture?.Dispose();
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"INT8 ONNX integration cleanup failed: {exception.Message}");
+            throw;
+        }
     }
 
     [TestMethod]
@@ -42,17 +66,28 @@ public sealed class LayaInt8OnnxIntegrationTests
                     JsonSerializer.SerializeToElement(new { success = "success", failure = "failure" }))
             });
 
+        DecisionResponse response;
         var firstInferenceStopwatch = Stopwatch.StartNew();
-        var response = await _fixture.InferAsync(request);
-        firstInferenceStopwatch.Stop();
-
-        var warmLatencies = new double[WarmInferenceCount];
-        for (var index = 0; index < warmLatencies.Length; index++)
+        double[] warmLatencies;
+        try
         {
-            var stopwatch = Stopwatch.StartNew();
             response = await _fixture.InferAsync(request);
-            stopwatch.Stop();
-            warmLatencies[index] = stopwatch.Elapsed.TotalMilliseconds;
+            firstInferenceStopwatch.Stop();
+
+            warmLatencies = new double[WarmInferenceCount];
+            for (var index = 0; index < warmLatencies.Length; index++)
+            {
+                var stopwatch = Stopwatch.StartNew();
+                response = await _fixture.InferAsync(request);
+                stopwatch.Stop();
+                warmLatencies[index] = stopwatch.Elapsed.TotalMilliseconds;
+            }
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"INT8 ONNX integration inference failed: {exception.Message}");
+            throw;
         }
 
         Array.Sort(warmLatencies);

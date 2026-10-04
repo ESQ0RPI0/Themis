@@ -97,6 +97,10 @@ Compare their outputs without machine-specific timing thresholds. Windows ML
 may install a provider during initialization; DirectML is preferred when
 exposed by the system, which is the relevant GPU path for Radeon RX 6000-series
 hardware.
+DirectML inference calls are serialized and use synchronous ONNX Runtime runs
+on background workers instead of `RunAsync`, which can hang with this provider.
+The Laya DirectML test currently exposes a DirectML `LayerNormalization`
+invalid-argument failure on affected runtimes.
 
 Run the optional Ollama integration with a local server running and at least
 one model installed. It discovers model names from Ollama and runs inference
