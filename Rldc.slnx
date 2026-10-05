@@ -1,22 +1,24 @@
 <Solution>
-  <Folder Name="/config_tools/">
-    <Project Path="Rldc.ModelTools/Rldc.ModelTools.csproj" />
+  <Folder Name="/examples/">
+    <Project Path="examples/Rldc.ModelTools/Rldc.ModelTools.csproj" />
   </Folder>
   <Folder Name="/modules/">
-    <Project Path="Rldc.Maf/Rldc.Maf.csproj" Id="0a1c56ff-a69f-4791-aee1-e8f3b36e4fc5" />
+    <Project Path="modules/Rldc.Engine/Rldc.Engine.csproj" />
+    <Project Path="modules/Rldc.Maf/Rldc.Maf.csproj" Id="0a1c56ff-a69f-4791-aee1-e8f3b36e4fc5" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Rldc.Common/Rldc.Common.csproj" />
+    <Project Path="src/Rldc.Core/Rldc.Core.csproj" />
+    <Project Path="src/Rldc.Inference.WinML/Rldc.Inference.WinML.csproj" />
+    <Project Path="src/Rldc.Inference/Rldc.Inference.csproj" />
+    <Project Path="src/Rldc/Rldc.csproj" />
   </Folder>
   <Folder Name="/support/">
     <File Path="README_AI.md" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="Rldc.Tests/Rldc.Tests.csproj" />
-    <Project Path="Rldc.Tests.WinML/Rldc.Tests.WinML.csproj" />
-    <Project Path="Rldc.TestSupport/Rldc.TestSupport.csproj" />
+    <Project Path="tests/Rldc.Tests.WinML/Rldc.Tests.WinML.csproj" />
+    <Project Path="tests/Rldc.Tests/Rldc.Tests.csproj" />
+    <Project Path="tests/Rldc.TestSupport/Rldc.TestSupport.csproj" />
   </Folder>
-  <Project Path="Rldc.Common/Rldc.Common.csproj" />
-  <Project Path="Rldc.Core/Rldc.Core.csproj" />
-  <Project Path="Rldc.Engine/Rldc.Engine.csproj" Id="bbaa6a75-e33f-439a-b359-cfe9031d8fab" />
-  <Project Path="Rldc.Inference/Rldc.Inference.csproj" />
-  <Project Path="Rldc.Inference.WinML/Rldc.Inference.WinML.csproj" />
-  <Project Path="Rldc/Rldc.csproj" />
 </Solution>
