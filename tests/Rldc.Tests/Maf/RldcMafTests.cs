@@ -14,6 +14,19 @@ namespace Rldc.Tests;
 public sealed class RldcMafTests
 {
     [TestMethod]
+    public void Create_WhenConfigurationIsNull_ThrowsArgumentNullException()
+    {
+        var services = new ServiceCollection();
+        services.AddRldcMaf(options => options.Model = "test");
+        services.AddSingleton<IInferenceProvider, TestDeterministicProvider>();
+        using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<RldcMafAgentFactory>();
+
+        // Intentional null-forgiving value to verify the public argument guard.
+        Assert.ThrowsExactly<ArgumentNullException>(() => factory.Create(null!));
+    }
+
+    [TestMethod]
     public async Task AddRldcMaf_WhenTestProviderIsInjected_ResolvesChatClient()
     {
         var services = new ServiceCollection();

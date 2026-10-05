@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.18362.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Rldc.ModelTools\Program.cs" Link="Program.cs" />
+    <Compile Include="..\Rldc.ModelTools\QuickTestRunner.cs" Link="QuickTestRunner.cs" />
+    <Compile Include="..\Rldc.ModelTools\JsonElementFactory.cs" Link="JsonElementFactory.cs" />
+    <ProjectReference Include="..\..\src\Rldc.Common\Rldc.Common.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Core\Rldc.Core.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Inference\Rldc.Inference.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Inference.WinML\Rldc.Inference.WinML.csproj" />
+    <ProjectReference Include="..\..\modules\Rldc.Engine\Rldc.Engine.csproj" />
+    <ProjectReference Include="..\..\modules\Rldc.Maf\Rldc.Maf.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
+  </ItemGroup>
+
+</Project>

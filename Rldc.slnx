@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/examples/">
     <Project Path="examples/Rldc.ModelTools/Rldc.ModelTools.csproj" />
+    <Project Path="examples/Rldc.ModelTools.WinML/Rldc.ModelTools.WinML.csproj" />
   </Folder>
   <Folder Name="/modules/">
     <Project Path="modules/Rldc.Engine/Rldc.Engine.csproj" />

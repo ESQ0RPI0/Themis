@@ -8,9 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
-    <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
-    <ProjectReference Include="..\Rldc.Inference\Rldc.Inference.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Common\Rldc.Common.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Core\Rldc.Core.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Inference\Rldc.Inference.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

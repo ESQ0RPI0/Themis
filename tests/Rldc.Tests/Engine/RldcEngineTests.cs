@@ -108,6 +108,43 @@ public sealed class RldcEngineTests
     }
 
     [TestMethod]
+    public async Task HandleOneDetailedAsync_WhenMappingKeyIsMissing_ThrowsInvalidOperationException()
+    {
+        var inference = new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
+        using var provider = CreateServiceProvider(inference);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => InHandlerScopeAsync(
+                provider,
+                handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car"))));
+    }
+
+    [TestMethod]
+    public async Task HandleOneDetailedAsync_WhenMultipleMappingsExistWithoutKey_ThrowsInvalidOperationException()
+    {
+        var inference = new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
+        using var provider = CreateServiceProvider(inference);
+        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        foreach (var key in new[] { "first", "second" })
+        {
+            mapper.CreateMap(key)
+                .ForMember(input => input.Name)
+                .Map((_, value, _) => CreateContract<VehicleInput>(
+                    value,
+                    QuestionType.Choice,
+                    JsonSerializer.SerializeToElement(new[] { value })))
+                .Complete();
+        }
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => InHandlerScopeAsync(
+                provider,
+                handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car"))));
+    }
+
+    [TestMethod]
     public void Complete_WhenMemberWasAlreadyCompletedForKey_ThrowsInvalidOperationException()
     {
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>

@@ -2,7 +2,7 @@ namespace Rldc.Engine.Interfaces;
 
 /// <summary>Queues ordered input sequences for an Engine processor.</summary>
 /// <typeparam name="TInput">Input object type.</typeparam>
-public interface IRldcCommandQueue<TInput>
+internal interface IRldcCommandQueue<TInput>
 {
     /// <summary>Queues one input object using the default mapping.</summary>
     /// <param name="command">Input object to process.</param>

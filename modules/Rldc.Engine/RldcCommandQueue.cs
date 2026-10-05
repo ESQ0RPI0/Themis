@@ -4,7 +4,7 @@ using Rldc.Engine.Interfaces;
 namespace Rldc.Engine;
 
 /// <summary>Stores commands in FIFO order for an Engine processor.</summary>
-public sealed class RldcCommandQueue<TInput> : IRldcCommandQueue<TInput>
+internal sealed class RldcCommandQueue<TInput> : IRldcCommandQueue<TInput>
 {
     private readonly ConcurrentQueue<IRldcExecutionCommand<TInput>> _commands = new();
 

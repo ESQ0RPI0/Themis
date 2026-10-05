@@ -13,6 +13,7 @@ public sealed class RldcMafAgentFactory(IChatClient chatClient)
     /// <returns>A Microsoft Agent Framework agent.</returns>
     public AIAgent Create(Action<ChatClientAgent> configure)
     {
+        ArgumentNullException.ThrowIfNull(configure);
         var agent = new ChatClientAgent(_chatClient);
         configure(agent);
         return agent;

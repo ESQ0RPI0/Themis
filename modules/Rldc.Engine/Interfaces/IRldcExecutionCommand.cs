@@ -2,7 +2,7 @@ namespace Rldc.Engine.Interfaces;
 
 /// <summary>Provides the input sequence and mapping context consumed by a processor.</summary>
 /// <typeparam name="TInput">Input object type.</typeparam>
-public interface IRldcExecutionCommand<TInput>
+internal interface IRldcExecutionCommand<TInput>
 {
     /// <summary>Gets the input sequence consumed by the processor.</summary>
     IEnumerable<TInput> Inputs { get; }

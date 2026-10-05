@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Rldc.Engine.Mapping;
 
 /// <summary>Stores completed member mappings keyed by input type and scenario.</summary>
-public sealed class RldcMappingRegistry
+internal sealed class RldcMappingRegistry
 {
     private readonly ConcurrentDictionary<(Type InputType, string Key), IRldcMappingProfile> _profiles = new();
 

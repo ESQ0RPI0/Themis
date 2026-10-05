@@ -1,37 +1,97 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.ML.OnnxRuntime;
 using Rldc.Common;
+using Rldc.Common.Interfaces;
 using Rldc.Common.Requests;
 using Rldc.Core.Packing;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Extensions;
 using Rldc.Inference.Gguf;
 using Rldc.Inference.Providers;
-using System.Text.Json;
 
-return await ModelTools.RunAsync(args);
+using var cancellationSource = new CancellationTokenSource();
+ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellationSource.Cancel();
+};
+Console.CancelKeyPress += cancelHandler;
+try
+{
+    return await ModelTools.RunAsync(args, cancellationSource.Token).ConfigureAwait(false);
+}
+finally
+{
+    Console.CancelKeyPress -= cancelHandler;
+}
 
+/// <summary>Dispatches user-facing model preparation, validation, and smoke-test commands.</summary>
 internal static class ModelTools
 {
-    public static async Task<int> RunAsync(string[] args)
+    /// <summary>Runs one ModelTools command and returns its process exit code.</summary>
+    /// <param name="args">Command and options passed to the application.</param>
+    /// <param name="cancellationToken">Token used to cancel the operation.</param>
+    /// <returns>Zero for success, one for failure, or a nonzero status for skipped/cancelled work.</returns>
+    internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default)
     {
-        if (args.Length == 0)
+        ArgumentNullException.ThrowIfNull(args);
+        try
         {
-            PrintUsage();
-            return 2;
-        }
+            if (args.Length == 0)
+                return await QuickTestRunner.RunInteractiveAsync(cancellationToken).ConfigureAwait(false);
 
-        return args[0].ToLowerInvariant() switch
+            if (args[0] is "--help" or "-h" or "help")
+            {
+                PrintUsage();
+                return 0;
+            }
+
+            return args[0].ToLowerInvariant() switch
+            {
+                "pack" => await PackAsync(args[1..], cancellationToken).ConfigureAwait(false),
+                "validate" => await ValidateAsync(args[1..], cancellationToken).ConfigureAwait(false),
+                "quick-test" or "smoke" => args.Length == 1
+                    ? await QuickTestRunner.RunInteractiveAsync(cancellationToken).ConfigureAwait(false)
+                    : await QuickTestRunner.RunAsync(args[1..], cancellationToken).ConfigureAwait(false),
+                _ => UnknownCommand()
+            };
+        }
+        catch (OperationCanceledException)
         {
-            "pack" => await PackAsync(args[1..]).ConfigureAwait(false),
-            "validate" => await ValidateAsync(args[1..]).ConfigureAwait(false),
-            _ => UnknownCommand()
-        };
+            Console.Error.WriteLine("Operation cancelled.");
+            return 130;
+        }
+        catch (Exception exception) when (exception is
+            ArgumentException or
+            FormatException or
+            InvalidDataException or
+            InvalidOperationException or
+            IOException or
+            HttpRequestException or
+            NotSupportedException or
+            Microsoft.ML.OnnxRuntime.OnnxRuntimeException)
+        {
+            Console.Error.WriteLine($"Error: {exception.Message}");
+            return 1;
+        }
     }
 
-    private static async Task<int> PackAsync(string[] args)
+    private static async Task<int> PackAsync(string[] args, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var options = CommandLine.Parse(args);
+        options.ValidateAllowedOptions(
+            "source",
+            "output",
+            "format",
+            "model-file",
+            "tokenizer-file",
+            "config-file",
+            "external-data-file",
+            "revision",
+            "sequence-length",
+            "max-options",
+            "allow-download");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
             Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
@@ -76,14 +136,17 @@ internal static class ModelTools
         using var services = registrations.BuildServiceProvider();
         await services.GetRequiredService<IModelPackerRegistry>()
             .Get(format)
-            .PackAsync(request)
+            .PackAsync(request, cancellationToken)
             .ConfigureAwait(false);
+        Console.WriteLine($"Packed {format} bundle '{request.OutputDirectory}'.");
         return 0;
     }
 
-    private static async Task<int> ValidateAsync(string[] args)
+    private static async Task<int> ValidateAsync(string[] args, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var options = CommandLine.Parse(args);
+        options.ValidateAllowedOptions("format", "bundle");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
             Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
@@ -102,26 +165,28 @@ internal static class ModelTools
             return 0;
         }
 
-        using var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+        var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
 
+        var jsonWrapper = new JsonWrapper();
         var request = new DecisionRequest(
-            JsonSerializer.SerializeToElement(new { text = "Rldc ONNX validation fixture" }),
+            JsonElementFactory.Create(jsonWrapper, new { text = "Rldc ONNX validation fixture" }),
             "What typed decision does this state represent?",
             new Dictionary<string, QuestionDefinition>
             {
                 ["choice"] = new(
                     QuestionType.Choice,
                     "Which option is correct?",
-                    JsonSerializer.SerializeToElement(new { first = "first", second = "second" })),
+                    JsonElementFactory.Create(jsonWrapper, new { first = "first", second = "second" })),
                 ["score"] = new(
                     QuestionType.Score,
                     "How strong is the evidence?",
-                    JsonSerializer.SerializeToElement(new[] { "weak", "strong" })),
+                    JsonElementFactory.Create(jsonWrapper, new[] { "weak", "strong" })),
                 ["noul"] = new(QuestionType.Noul, "Does the statement hold?", default)
             });
 
-        var response = await provider.InferAsync(request, bundle.Manifest.ModelId).ConfigureAwait(false);
+        var response = await provider.InferAsync(request, bundle.Manifest.ModelId, cancellationToken)
+            .ConfigureAwait(false);
         if (response.Answers.Count != 3)
             throw new InvalidDataException("Validation fixture did not produce all three typed answers.");
         Console.WriteLine($"Validated ONNX bundle '{bundle.Manifest.ModelId}' and ran three typed decisions.");
@@ -164,49 +229,97 @@ internal static class ModelTools
 
     private static void PrintUsage() =>
         Console.WriteLine("""
-        Usage:
-          rldc-model-tools pack --output <directory>
-            [--source <HF URL, owner/name, or local directory>]
-            [--format laya-onnx|laya-gguf]
-            [--allow-download true]
-            [--model-file laya.onnx|laya-Q8_0.gguf] [--tokenizer-file tokenizer.json]
-            [--external-data-file file] [--sequence-length 512] [--max-options 32]
-          rldc-model-tools validate --bundle <directory> [--format laya-onnx|laya-gguf]
+        Rldc ModelTools
+          Run without arguments for a guided quick test.
+
+        Commands:
+          quick-test [--bundle <directory>] [--scenario decision,engine,maf|all]
+                     [--device cpu|gpu|both] [--chat-model <name>]
+                     [--ollama-endpoint <URL>]
+          pack --output <directory> [--source <URL, owner/name, or local directory>]
+               [--format laya-onnx|laya-gguf] [--allow-download true]
+               [--model-file <file>] [--tokenizer-file <file>] [--config-file <file>]
+               [--revision <revision>]
+               [--external-data-file <file>] [--sequence-length 512] [--max-options 32]
+          validate --bundle <directory> [--format laya-onnx|laya-gguf]
+
+        Set RLDC_MODEL_PATH to an absolute model-data directory before packing,
+        validating, or running ONNX quick tests. GPU quick tests require the
+        Windows-targeted ModelTools framework and a registered Windows ML GPU.
         """);
 
 }
 
+/// <summary>Parses and validates name/value command-line options.</summary>
 internal sealed class CommandLine
 {
     private readonly Dictionary<string, List<string>> _values = new(StringComparer.OrdinalIgnoreCase);
 
-    public static CommandLine Parse(string[] args)
+    /// <summary>Parses alternating option names and values.</summary>
+    /// <param name="args">Option arguments without the command name.</param>
+    /// <returns>The parsed option collection.</returns>
+    internal static CommandLine Parse(string[] args)
     {
+        ArgumentNullException.ThrowIfNull(args);
         var command = new CommandLine();
         for (var index = 0; index < args.Length; index++)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(args[index]);
             if (!args[index].StartsWith("--", StringComparison.Ordinal) || index + 1 >= args.Length)
                 throw new ArgumentException($"Expected an option followed by a value near '{args[index]}'.");
             var key = args[index][2..];
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
+            ArgumentException.ThrowIfNullOrWhiteSpace(args[index + 1]);
             command._values.TryAdd(key, []);
             command._values[key].Add(args[++index]);
         }
         return command;
     }
 
-    public string Required(string name) =>
+    /// <summary>Gets a required option value.</summary>
+    /// <param name="name">Option name without the leading dashes.</param>
+    /// <returns>The supplied option value.</returns>
+    internal string Required(string name) =>
         Get(name) ?? throw new ArgumentException($"Missing required option '--{name}'.");
 
-    public string? Get(string name) =>
-        _values.TryGetValue(name, out var values) && values.Count > 0 ? values[^1] : null;
+    /// <summary>Gets an optional option value.</summary>
+    /// <param name="name">Option name without the leading dashes.</param>
+    /// <returns>The last supplied value, or <see langword="null"/> when absent.</returns>
+    internal string? Get(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return _values.TryGetValue(name, out var values) && values.Count > 0 ? values[^1] : null;
+    }
 
-    public string Get(string name, string fallback) =>
-        _values.TryGetValue(name, out var values) && values.Count > 0 ? values[^1] : fallback;
+    /// <summary>Gets an optional option value or its default.</summary>
+    /// <param name="name">Option name without the leading dashes.</param>
+    /// <param name="fallback">Value returned when the option is absent.</param>
+    /// <returns>The last supplied value, or <paramref name="fallback"/> when absent.</returns>
+    internal string Get(string name, string fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return Get(name) ?? fallback;
+    }
 
-    public int GetInt(string name, int fallback) =>
-        int.TryParse(Get(name), out var value) ? value : fallback;
+    /// <summary>Gets an optional integer option value.</summary>
+    /// <param name="name">Option name without the leading dashes.</param>
+    /// <param name="fallback">Value returned when the option is absent.</param>
+    /// <returns>The parsed value, or <paramref name="fallback"/> when absent.</returns>
+    internal int GetInt(string name, int fallback)
+    {
+        var rawValue = Get(name);
+        if (rawValue is null)
+            return fallback;
+        return int.TryParse(rawValue, out var value)
+            ? value
+            : throw new ArgumentException($"Option '--{name}' must be an integer.");
+    }
 
-    public bool GetBool(string name, bool fallback)
+    /// <summary>Gets an optional Boolean option value.</summary>
+    /// <param name="name">Option name without the leading dashes.</param>
+    /// <param name="fallback">Value returned when the option is absent.</param>
+    /// <returns>The parsed value, or <paramref name="fallback"/> when absent.</returns>
+    internal bool GetBool(string name, bool fallback)
     {
         var value = Get(name);
         if (value is null)
@@ -216,6 +329,25 @@ internal sealed class CommandLine
             : throw new ArgumentException($"Option '--{name}' must be 'true' or 'false'.");
     }
 
-    public IEnumerable<string> GetMany(string name) =>
-        _values.TryGetValue(name, out var values) ? values : [];
+    /// <summary>Gets every value supplied for a repeatable option.</summary>
+    /// <param name="name">Option name without the leading dashes.</param>
+    /// <returns>All supplied values in their original order.</returns>
+    internal IEnumerable<string> GetMany(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return _values.TryGetValue(name, out var values) ? values : [];
+    }
+
+    /// <summary>Rejects options not listed for the selected command.</summary>
+    /// <param name="names">Allowed option names without leading dashes.</param>
+    internal void ValidateAllowedOptions(params string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        foreach (var name in names)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var allowed = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknown = _values.Keys.FirstOrDefault(key => !allowed.Contains(key));
+        if (unknown is not null)
+            throw new ArgumentException($"Unknown option '--{unknown}'.");
+    }
 }

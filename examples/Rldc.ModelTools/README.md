@@ -1,9 +1,43 @@
 # Rldc.ModelTools
 
-`Rldc.ModelTools` prepares existing ONNX repositories and the Laya GGUF
-distribution for Rldc. It does not export arbitrary SafeTensors or
-Transformers checkpoints. The CLI remains a repository tool and is not a
-NuGet package.
+`Rldc.ModelTools` is the guided, cross-platform CLI for quick CPU checks,
+prepared-model validation, and packing the Laya ONNX/GGUF distributions for
+Rldc. It does not export arbitrary SafeTensors or Transformers checkpoints.
+The CLI remains a repository tool and is not a NuGet package.
+
+Run it without arguments to start the quick-test wizard. For repeatable runs,
+the `quick-test` command accepts a bundle and selected checks:
+
+```powershell
+$env:RLDC_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Rldc.ModelTools -- quick-test `
+  --bundle laya-production --scenario decision,engine --device cpu
+```
+
+The default checks exercise typed decision inference and an Engine mapping
+using the same ONNX bundle. To include MAF, select `--scenario all` and provide
+a local Ollama model. Ollama controls its own CPU/GPU placement; ModelTools
+reports MAF as provider-managed rather than asserting a device:
+
+```powershell
+dotnet run --project .\examples\Rldc.ModelTools -- quick-test `
+  --bundle laya-production --scenario all --device cpu `
+  --chat-model qwen2.5:latest --ollama-endpoint http://localhost:11434/
+```
+
+For CPU and GPU decision/Engine parity, run `--device both` with the Windows
+companion CLI. It requires a registered Windows ML GPU and verifies actual GPU
+node execution; a missing GPU is reported as skipped, not as a CPU fallback:
+
+```powershell
+dotnet run --project .\examples\Rldc.ModelTools.WinML -- quick-test `
+  --bundle laya-production --scenario decision,engine --device both
+```
+
+Use `--scenario decision`, `--scenario engine`, or `--scenario maf` for an
+individual check. Decision and Engine checks require an ONNX bundle; MAF uses
+the configured Ollama endpoint and can run on its own without a decision model.
+The Windows companion project is `examples/Rldc.ModelTools.WinML`.
 
 ## Download permission
 
@@ -20,7 +54,7 @@ rejects output and bundle paths outside this directory.
 
 ```powershell
 $env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
-dotnet run --project .\Rldc.ModelTools -- pack `
+dotnet run --project .\examples\Rldc.ModelTools -- pack `
   --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
   --model-file laya.onnx `
   --tokenizer-file tokenizer.json `
@@ -50,7 +84,7 @@ select another published quantization.
 
 ```powershell
 $env:RLDC_LAYA_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
-dotnet run --project .\Rldc.ModelTools -- pack `
+dotnet run --project .\examples\Rldc.ModelTools -- pack `
   --format laya-gguf `
   --output . `
   --allow-download true
@@ -62,7 +96,7 @@ For offline packing, download/provision the five required source files
 pass that directory as `--source` and omit `--allow-download`:
 
 ```powershell
-dotnet run --project .\Rldc.ModelTools -- pack `
+dotnet run --project .\examples\Rldc.ModelTools -- pack `
   --format laya-gguf `
   --source 'E:\ModelFiles\laya-gguf' `
   --output .
@@ -74,7 +108,7 @@ store. Its path is `RLDC_LAYA_GGUF_MODEL_PATH`, or
 running inference:
 
 ```powershell
-dotnet run --project .\Rldc.ModelTools -- validate `
+dotnet run --project .\examples\Rldc.ModelTools -- validate `
   --format laya-gguf `
   --bundle .
 ```
@@ -119,7 +153,7 @@ var packer = services.BuildServiceProvider()
 ## Validate a bundle
 
 ```powershell
-dotnet run --project .\Rldc.ModelTools -- validate `
+dotnet run --project .\examples\Rldc.ModelTools -- validate `
   --bundle "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx"
 ```
 
@@ -139,10 +173,10 @@ comparison, select the integration category in the separate Windows-targeted
 test project. No environment-variable switch is required:
 
 ```powershell
-dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
   --filter "TestCategory=WinMLIntegration"
 
-dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
   --filter "TestCategory=DirectMLIntegration"
 ```
 

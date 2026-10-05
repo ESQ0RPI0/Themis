@@ -6,7 +6,7 @@ namespace Rldc.Engine.Interfaces;
 
 /// <summary>Applies mapping checks that control whether mapped requests proceed through handling.</summary>
 /// <typeparam name="TInput">Input model type associated with the mapping checks.</typeparam>
-public interface IRldcCommandService<TInput>
+internal interface IRldcCommandService<TInput>
 {
     /// <summary>Gets the repetition count enforced by the mapped member's attributes.</summary>
     /// <param name="decision">Mapped request whose target member controls repetition.</param>

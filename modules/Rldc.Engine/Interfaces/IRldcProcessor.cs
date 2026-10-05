@@ -4,7 +4,7 @@ namespace Rldc.Engine.Interfaces;
 
 /// <summary>Processes queued commands for one input type.</summary>
 /// <typeparam name="TInput">Input object type.</typeparam>
-public interface IRldcProcessor<TInput>
+internal interface IRldcProcessor<TInput>
 {
     /// <summary>Processes all currently queued commands and returns their answers.</summary>
     /// <param name="cancellationToken">Token used to cancel processing.</param>

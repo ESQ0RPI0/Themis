@@ -18,8 +18,10 @@ served by a local Ollama installation.
   Windows-targeted applications; plain ONNX Runtime remains the default.
 - `Rldc.Engine` maps application inputs into decision requests and processes
   queued commands through the RLDC decision router; it is not packaged yet.
-- `Rldc.ModelTools` provides the CLI presentation layer for model packing and
-  bundle validation; it remains a repository tool and is not packaged.
+- `Rldc.ModelTools` provides a guided CLI for quick CPU tests, model packing,
+  and bundle validation; it remains a repository tool and is not packaged.
+- `Rldc.ModelTools.WinML` is the Windows-targeted companion CLI for explicit
+  WinML GPU quick tests; it is also not packaged.
 - `Rldc.TestSupport` downloads and caches pinned public model bundles for
   integration tests.
 - `Rldc.Tests.WinML` contains Windows ML registration tests and GPU
@@ -38,7 +40,7 @@ From the repository root, run the model-independent test suite. This stores
 generated build files under the ignored `artifacts` directory:
 
 ```powershell
-dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
 ```
@@ -48,7 +50,7 @@ space are available. They download pinned full-precision and INT8 bundles on
 first use:
 
 ```powershell
-dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=ModelIntegration"
 ```
@@ -68,7 +70,7 @@ sampled managed/process memory, and latency distribution summaries; memory is
 diagnostic output, not a fixed pass/fail threshold. To run one benchmark row:
 
 ```powershell
-dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "Name~100 iterations"
 ```
@@ -80,11 +82,11 @@ specifically checks DirectML when it is registered. Tests are inconclusive
 when their required provider is unavailable:
 
 ```powershell
-dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=WinMLIntegration"
 
-dotnet test .\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=DirectMLIntegration"
 ```
@@ -110,7 +112,7 @@ with one available model; if the service or models are unavailable, the test
 is inconclusive:
 
 ```powershell
-dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=OllamaIntegration"
 ```
@@ -121,7 +123,7 @@ bundle directory and optionally override the endpoint with
 `RLDC_LAYA_GGUF_ENDPOINT`:
 
 ```powershell
-dotnet test .\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=LayaGgufIntegration"
 ```
@@ -319,6 +321,28 @@ regular `net10.0` target remains a cross-platform CPU ONNX Runtime path.
 If execution-provider initialization fails, the inference call reports the
 failure instead of silently falling back to CPU.
 
+ModelTools provides an interactive quick-test flow with no arguments, or
+accepts explicit `quick-test` options. The cross-platform tool exercises
+typed ONNX decisions and the Engine mapping path on CPU; the neighboring
+Windows-targeted tool adds WinML GPU execution and confirms that a GPU
+provider actually ran model nodes:
+
+```powershell
+$env:RLDC_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Rldc.ModelTools -- quick-test `
+  --bundle laya-production --scenario decision,engine --device cpu
+
+dotnet run --project .\examples\Rldc.ModelTools.WinML -- quick-test `
+  --bundle laya-production --scenario decision,engine --device gpu
+```
+
+Select `--scenario all` to include a conversational MAF check through the
+configured local Ollama provider; pass `--chat-model <name>` and optionally
+`--ollama-endpoint <URL>`. Ollama controls its own CPU/GPU placement, so the
+quick test reports MAF as provider-managed instead of claiming an accelerator.
+Use `--device both` to run the decision and Engine checks on CPU and GPU; a
+missing GPU is reported as skipped, never as a CPU-backed GPU success.
+
 Use the optional service callback to select custom implementations of
 `IDecisionInferenceProvider`, `IModelArtifactSource`, `IInferenceProvider`,
 `IModelRouter`, `IInferenceRuntimeInitializer`, or other Rldc services.
@@ -353,7 +377,7 @@ valid ONNX distributions but are not Rldc bundles because they do not contain
 
 ```powershell
 $env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
-dotnet run --project .\Rldc.ModelTools -- pack `
+dotnet run --project .\examples\Rldc.ModelTools -- pack `
   --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
   --model-file laya.onnx `
   --tokenizer-file tokenizer.json `
@@ -367,7 +391,7 @@ dotnet run --project .\Rldc.ModelTools -- pack `
 Hugging Face downloads are opt-in for both model tools and runtime
 acquisition. The `laya-gguf` packer prepares the pinned
 `fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
-config; see `Rldc.ModelTools/README.md` for offline packing and llama.cpp
+config; see `examples/Rldc.ModelTools/README.md` for offline packing and llama.cpp
 setup. GGUF artifacts use `RLDC_LAYA_GGUF_MODEL_PATH` or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `RLDC_MODEL_PATH` and
 Ollama storage.
@@ -381,7 +405,7 @@ place it below `ModelStorageDirectory`.
 Validate a prepared bundle and run choice, score, and noul fixtures:
 
 ```powershell
-dotnet run --project .\Rldc.ModelTools -- validate `
+dotnet run --project .\examples\Rldc.ModelTools -- validate `
   --bundle "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx"
 ```
 

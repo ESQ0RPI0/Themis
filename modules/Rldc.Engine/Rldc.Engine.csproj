@@ -12,8 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
-    <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Common\Rldc.Common.csproj" />
+    <ProjectReference Include="..\..\src\Rldc.Core\Rldc.Core.csproj" />
   </ItemGroup>
 
 </Project>
