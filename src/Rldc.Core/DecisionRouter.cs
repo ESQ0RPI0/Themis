@@ -50,7 +50,9 @@ public sealed class DecisionRouter
     /// <returns>The loaded decision agent.</returns>
     public DecisionAgent Load(string model)
     {
-        var canonical = CanonicalModel(model);
+        var canonical = _options.RouteUnspecifiedRequestsToDefaultModel
+            ? model.Trim()
+            : CanonicalModel(model);
         _cacheSemaphore.Wait();
         try
         {
@@ -65,11 +67,14 @@ public sealed class DecisionRouter
         }
     }
     /// <summary>Loads a set of models and returns their agents.</summary>
-    /// <param name="models">Models to load, or the standard set when omitted.</param>
+    /// <param name="models">Models to load, or the configured default model for a single-model provider and standard set otherwise.</param>
     /// <returns>The loaded agents in requested order.</returns>
     public IReadOnlyList<DecisionAgent> Preload(IEnumerable<string>? models = null)
     {
-        var selected = models?.ToArray() ?? ["english", "multilingual", "typed-decisions"];
+        var selected = models?.ToArray() ??
+            (_options.RouteUnspecifiedRequestsToDefaultModel
+                ? [_options.DefaultModel]
+                : ["english", "multilingual", "typed-decisions"]);
         _cacheSemaphore.Wait();
         try
         {
@@ -146,7 +151,15 @@ public sealed class DecisionRouter
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!string.IsNullOrWhiteSpace(request.Model))
-            return new(CanonicalModel(request.Model), "explicit model", request.Language);
+        {
+            var model = _options.RouteUnspecifiedRequestsToDefaultModel
+                ? request.Model.Trim()
+                : CanonicalModel(request.Model);
+            return new(model, "explicit model", request.Language);
+        }
+
+        if (_options.RouteUnspecifiedRequestsToDefaultModel)
+            return new(_options.DefaultModel, "single-model provider", request.Language);
 
         if (string.Equals(request.Task, "typed_decisions", StringComparison.OrdinalIgnoreCase) || string.Equals(request.Task, "typed-decisions", StringComparison.OrdinalIgnoreCase)) 
             return new("typed-decisions", "explicit task", request.Language);

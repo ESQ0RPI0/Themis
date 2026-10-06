@@ -3,8 +3,10 @@
 `Rldc.Maf` exposes the existing Rldc conversational provider through
 Microsoft.Extensions.AI and Microsoft Agent Framework.
 
-Set `RLDC_MODEL_PATH` to an absolute model-data directory before resolving the
-default decision provider. Private Hugging Face credentials are read only
+When resolving a typed decision bundle by local name, set `RLDC_MODEL_PATH`
+to an absolute model-data directory. A prepared local ONNX bundle can instead
+be configured directly with `RldcOptions.ModelBundleDirectory`, which does
+not require that variable. Private Hugging Face credentials are read only
 from `HF_TOKEN`.
 
 ```csharp
@@ -29,6 +31,9 @@ options supply default generation settings; per-request `ChatOptions` take
 precedence. `IInferenceProvider` must be registered for conversational
 inference, while Rldc options and other service implementations can be
 configured through the same registration call.
+This adapter targets conversational inference through `IInferenceProvider`;
+typed decision inference is a separate `IDecisionInferenceProvider` contract
+and is not automatically adapted into an MAF chat client.
 
 Use the factory's callback to configure the chat-backed agent:
 

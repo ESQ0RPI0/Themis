@@ -9,5 +9,8 @@ public sealed record DecisionRouterOptions(
     string DefaultModel = "english",
     bool AutoTaskDetection = false,
     int MaxLoaded = 1,
-    string? DefaultLanguage = null
-);
+    string? DefaultLanguage = null)
+{
+    /// <summary>Gets or initializes whether a single-model provider receives every request without an explicit model.</summary>
+    public bool RouteUnspecifiedRequestsToDefaultModel { get; init; }
+}

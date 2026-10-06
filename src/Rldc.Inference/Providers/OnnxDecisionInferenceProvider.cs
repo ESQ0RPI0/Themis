@@ -31,6 +31,9 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     private bool _disposeStarted;
     private bool _disposed;
 
+    /// <summary>Gets the model identifier declared by the loaded bundle.</summary>
+    public string ModelId => _bundle.Manifest.ModelId;
+
     /// <summary>Initializes an ONNX provider using the default ONNX Runtime setup.</summary>
     /// <param name="bundle">Validated artifact bundle.</param>
     /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>

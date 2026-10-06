@@ -53,6 +53,27 @@ public static class RldcServiceCollectionExtensions
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
+            if (!string.IsNullOrWhiteSpace(options.ModelBundleDirectory))
+            {
+                if (!string.IsNullOrWhiteSpace(options.Model))
+                {
+                    throw new InvalidOperationException(
+                        "Configure either RldcOptions.ModelBundleDirectory or RldcOptions.Model, not both.");
+                }
+
+                if (!Path.IsPathRooted(options.ModelBundleDirectory))
+                {
+                    throw new InvalidOperationException(
+                        "RldcOptions.ModelBundleDirectory must be an absolute path to a prepared ONNX bundle.");
+                }
+
+                var bundle = new InferenceArtifactBundleLoader().Load(options.ModelBundleDirectory);
+                return new OnnxDecisionInferenceProvider(
+                    bundle,
+                    new Microsoft.ML.OnnxRuntime.RunOptions(),
+                    x.GetRequiredService<IInferenceRuntimeInitializer>());
+            }
+
             if (!string.IsNullOrWhiteSpace(options.Model))
             {
                 if (Uri.TryCreate(options.Model, UriKind.Absolute, out var modelUri))
@@ -73,14 +94,39 @@ public static class RldcServiceCollectionExtensions
             }
 
             throw new InvalidOperationException(
-                "Rldc requires RldcOptions.Model to contain a local model name or Hugging Face URL. " +
+                "Rldc requires RldcOptions.ModelBundleDirectory to contain a prepared local ONNX bundle, or " +
+                "RldcOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
         services.TryAddSingleton<IModelRouter>(x => new ModelRouter([], x.GetRequiredService<IInferenceProvider>()));
         services.TryAddSingleton<DecisionRouter>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
-            return new DecisionRouter(x.GetRequiredService<IDecisionInferenceProvider>(), new(options.DefaultModel, options.AutoTaskDetection, options.ModelCacheCapacity));
+            var provider = x.GetRequiredService<IDecisionInferenceProvider>();
+            var defaultModel = options.DefaultModel;
+            var routeUnspecifiedRequestsToDefaultModel = options.RouteUnspecifiedRequestsToDefaultModel;
+            if (provider is OnnxDecisionInferenceProvider onnxProvider)
+            {
+                if (!string.IsNullOrWhiteSpace(defaultModel) &&
+                    !defaultModel.Equals(onnxProvider.ModelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"RldcOptions.DefaultModel '{defaultModel}' must match ONNX bundle modelId '{onnxProvider.ModelId}'.");
+                }
+
+                defaultModel = onnxProvider.ModelId;
+                routeUnspecifiedRequestsToDefaultModel = true;
+            }
+
+            return new DecisionRouter(
+                provider,
+                new(
+                    string.IsNullOrWhiteSpace(defaultModel) ? "english" : defaultModel,
+                    options.AutoTaskDetection,
+                    options.ModelCacheCapacity)
+                {
+                    RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
+                });
         });
         services.TryAddScoped<AgentOrchestrator>();
         return services;

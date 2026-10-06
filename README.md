@@ -33,6 +33,11 @@ served by a local Ollama installation.
 The .NET 10 NuGet packages are published separately: `Rldc.Common`,
 `Rldc.Core`, `Rldc`, `Rldc.Inference`, and `Rldc.Maf`.
 `Rldc.Inference.WinML` is an optional package for Windows applications.
+Most applications should reference only `Rldc`; its runtime dependencies are
+resolved transitively. Add `Rldc.Maf` only for the Microsoft Agent Framework
+adapter, or `Rldc.Inference.WinML` only when opting into Windows ML. The
+separately published `Common`, `Core`, and `Inference` packages remain
+available for consumers who need their lower-level contracts directly.
 
 ## Run tests
 
@@ -249,33 +254,38 @@ The MAF options are defaults; values explicitly supplied through
 `Microsoft.Extensions.AI.ChatOptions` take precedence for each request. The
 MAF integration requires an `IInferenceProvider` for conversational inference.
 Applications can also replace `IRldcMafProvider` or `IChatClient` through the
-service callback.
+service callback. This is the conversational chat path; typed decision
+inference uses the separate `IDecisionInferenceProvider` contract and is not
+automatically exposed as an MAF chat backend.
 
 ## Configure a model
 
-Real inference requires `RldcOptions.Model`:
+For an already prepared local ONNX bundle, use its absolute directory. The
+composition root validates the bundle and derives the default route from its
+manifest model ID:
 
 ```csharp
 services.AddRldc(options =>
 {
-    options.Model = "laya-production";
-    options.DefaultModel = "laya-onnx";
+    options.ModelBundleDirectory = @"E:\models\mattepiu-laya-onnx";
 });
 ```
 
-For a local ONNX bundle, `DefaultModel` is the router model ID passed to the
-provider; it must match `modelId` in that bundle's `manifest.json`. It is not
-the bundle directory name. For example, the Laya ONNX packer derives
-`modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. Router aliases such as
-`english`, `multilingual`, and `typed-decisions` are not compatibility checks
-or substitutes for the bundle's model ID. A different model should use its
-own manifest ID and a supported Rldc contract.
+Requests without an explicit model use that single bundle, regardless of
+language or task routing. An optional `DefaultModel` or an explicit request
+model must match the bundle's manifest `modelId`; it is not the bundle
+directory name. For example, the Laya ONNX packer derives
+`modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. This direct-bundle setup does
+not require `RLDC_MODEL_PATH`.
 
-Set `RLDC_MODEL_PATH` in the host environment to the absolute directory
-containing local bundles and downloaded model/cache data. Provider resolution
-fails explicitly when it is missing or relative; there is no machine-local or
-application-base fallback. If `RldcOptions.ModelStorageDirectory` is set, it
-must match this environment value.
+To resolve a local bundle by name or a prepared Hugging Face bundle by URL,
+continue to use `RldcOptions.Model`. Local names require `RLDC_MODEL_PATH` to
+be set to an absolute model-data directory; it is also the root for downloaded
+bundle caches. Provider resolution fails explicitly when it is missing or
+relative; there is no machine-local or application-base fallback. If
+`RldcOptions.ModelStorageDirectory` is set, it must match this environment
+value. Runtime downloads remain opt-in. Direct `ModelBundleDirectory`
+configuration does not need `RLDC_MODEL_PATH`.
 
 ```powershell
 $env:RLDC_MODEL_PATH = 'C:\models'
@@ -306,6 +316,11 @@ provide a valid local bundle. The optional cache path must stay beneath
 `RLDC_MODEL_PATH`. Private Hugging
 Face credentials are read only from `HF_TOKEN`; supply the secret through the
 host environment or a secret manager, not source code.
+
+`AllowModelDownloads` permits fetching missing remote artifacts; it does not
+force a download or refresh. A valid cached bundle remains usable without
+network access, and a direct `ModelBundleDirectory` is local-only. Model
+packing uses its independent `ModelPackRequest.AllowDownload` opt-in.
 
 The repository must contain `manifest.json`, the declared ONNX file, tokenizer,
 and any external ONNX data files. The SDK downloads and validates those files

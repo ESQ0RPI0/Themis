@@ -4,11 +4,13 @@ using Microsoft.Windows.AI.MachineLearning;
 using Rldc.Common;
 using Rldc.Common.Answers;
 using Rldc.Common.Requests;
+using Rldc.Common.Responses;
 using Rldc.Core.Interfaces;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Extensions;
 using Rldc.Inference.Providers;
 using Rldc.TestSupport;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -36,6 +38,123 @@ public sealed class WinMlGpuIntegrationTests
     public async Task InferAsync_WhenDirectMlIsAvailable_ExecutesModelNodesOnDirectMlAndReportsTimings()
     {
         await RunGpuIntegrationAsync(DirectMlExecutionProviderName);
+    }
+
+    [TestMethod]
+    [TestCategory("WinMLIntegration")]
+    [TestCategory("GpuLifecycle")]
+    public async Task InferAsync_WhenGpuIsRequired_ReturnsTypedAnswersAndWaitsForInferenceBeforeDisposal()
+    {
+        string[] gpuProviderNames;
+        try
+        {
+            await ExecutionProviderCatalog.GetDefault().EnsureAndRegisterCertifiedAsync();
+            gpuProviderNames = OrtEnv.Instance().GetEpDevices()
+                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
+                .Select(static device => device.EpName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"GPU execution-provider setup failed: {exception.Message}");
+            throw;
+        }
+
+        if (gpuProviderNames.Length == 0)
+        {
+            Assert.Inconclusive("Windows ML did not register a GPU execution provider on this machine.");
+            return;
+        }
+
+        var profileDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"rldc-winml-lifecycle-profile-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(profileDirectory);
+        var profilePrefix = Path.Combine(profileDirectory, "laya-gpu-lifecycle");
+
+        try
+        {
+            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
+                LayaIntegrationModelVariant.Default);
+            var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+            var modelId = bundle.Manifest.ModelId;
+            var services = new ServiceCollection();
+            services.AddRldcWinML(new InferenceRuntimeConfiguration
+            {
+                ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+                ProfileFilePrefix = profilePrefix
+            });
+            using var serviceProvider = services.BuildServiceProvider();
+            var runtimeInitializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
+            using var inferenceProvider = new OnnxDecisionInferenceProvider(
+                bundle,
+                new RunOptions(),
+                runtimeInitializer);
+            var events = new ConcurrentQueue<string>();
+            var disposeTaskSource = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var disposalRequested = 0;
+            using var activityListener = new ActivityListener
+            {
+                ShouldListenTo = static source => source.Name == "Rldc.Inference.Onnx",
+                Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
+                    ActivitySamplingResult.AllDataAndRecorded,
+                ActivityStarted = activity =>
+                {
+                    events.Enqueue($"started:{activity.OperationName}");
+                    if (activity.OperationName == "InferenceSession.Run" &&
+                        Interlocked.Exchange(ref disposalRequested, 1) == 0)
+                    {
+                        disposeTaskSource.TrySetResult(Task.Run(inferenceProvider.Dispose));
+                    }
+                },
+                ActivityStopped = activity => events.Enqueue($"stopped:{activity.OperationName}")
+            };
+            ActivitySource.AddActivityListener(activityListener);
+
+            var inferenceTask = inferenceProvider.InferAsync(
+                LayaIntegrationRequests.CreateTypedDecisionRequest(),
+                modelId);
+            var disposeTask = await disposeTaskSource.Task.WaitAsync(TimeSpan.FromSeconds(120));
+            var response = await inferenceTask.WaitAsync(TimeSpan.FromSeconds(120));
+            await disposeTask.WaitAsync(TimeSpan.FromSeconds(120));
+
+            var eventSequence = events.ToArray();
+            TestContext.WriteLine($"onnx_activity_trace={string.Join(";", eventSequence)}");
+            AssertTypedAnswers(response);
+
+            var runCompletedIndex = Array.IndexOf(eventSequence, "stopped:InferenceSession.Run");
+            var disposeStartedIndex = Array.IndexOf(eventSequence, "started:InferenceSession.Dispose");
+            Assert.IsGreaterThanOrEqualTo(0, runCompletedIndex);
+            Assert.IsGreaterThanOrEqualTo(0, disposeStartedIndex);
+            Assert.IsGreaterThan(runCompletedIndex, disposeStartedIndex);
+
+            var profilePath = Directory.EnumerateFiles(
+                    profileDirectory,
+                    $"{Path.GetFileName(profilePrefix)}*.json")
+                .SingleOrDefault();
+            Assert.IsNotNull(profilePath, "ONNX Runtime did not produce a GPU profiling trace.");
+            var executedProviders = ReadProfileProviders(profilePath);
+            var usedGpuProviders = executedProviders
+                .Intersect(gpuProviderNames, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            Assert.IsGreaterThan(
+                0,
+                usedGpuProviders.Length,
+                $"No GPU provider executed model nodes. Available GPU providers: {string.Join(", ", gpuProviderNames)}; " +
+                $"profile providers: {string.Join(", ", executedProviders)}.");
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"ONNX Runtime failed during GPU lifecycle inference: {exception.Message}");
+            throw;
+        }
+        finally
+        {
+            Directory.Delete(profileDirectory, recursive: true);
+        }
     }
 
     public TestContext TestContext { get; set; } = null!;
@@ -182,7 +301,7 @@ public sealed class WinMlGpuIntegrationTests
             warmLatencies[p95Index]);
     }
 
-    private static void AssertTypedAnswers(Common.Responses.DecisionResponse response)
+    private static void AssertTypedAnswers(DecisionResponse response)
     {
         Assert.HasCount(3, response.Answers);
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["choice"]);

@@ -1,4 +1,7 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Rldc.Common;
+using Rldc.Common.Requests;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference;
@@ -21,6 +24,89 @@ public sealed class RldcServiceCollectionExtensionsTests
 
         Assert.ThrowsExactly<InvalidOperationException>(
             () => provider.GetRequiredService<IDecisionInferenceProvider>());
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenBundleDirectoryIsConfigured_RoutesUnspecifiedRequestsToManifestModelId()
+    {
+        var bundleDirectory = CreateBundle("mattepiu-laya-onnx");
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddRldc(options => options.ModelBundleDirectory = bundleDirectory);
+            using var provider = services.BuildServiceProvider();
+            var request = new DecisionRequest(
+                JsonSerializer.SerializeToElement("A customer needs a response."),
+                "Which action should be taken?",
+                new Dictionary<string, QuestionDefinition>());
+
+            var route = provider.GetRequiredService<DecisionRouter>().Route(request);
+
+            Assert.AreEqual("mattepiu-laya-onnx", route.Model);
+        }
+        finally
+        {
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenBundleDirectoryIsRelative_ThrowsInvalidOperationException()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc(options => options.ModelBundleDirectory = "models\\prepared");
+        using var provider = services.BuildServiceProvider();
+
+        Assert.ThrowsExactly<InvalidOperationException>(
+            () => provider.GetRequiredService<IDecisionInferenceProvider>());
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenDefaultModelDoesNotMatchBundleId_ThrowsInvalidOperationException()
+    {
+        var bundleDirectory = CreateBundle("mattepiu-laya-onnx");
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddRldc(options =>
+            {
+                options.ModelBundleDirectory = bundleDirectory;
+                options.DefaultModel = "english";
+            });
+            using var provider = services.BuildServiceProvider();
+
+            Assert.ThrowsExactly<InvalidOperationException>(
+                () => provider.GetRequiredService<DecisionRouter>());
+        }
+        finally
+        {
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void AddRldc_WhenCustomSingleModelProviderIsConfigured_RoutesToConfiguredDefaultModel()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc(
+            options =>
+            {
+                options.DefaultModel = "vendor-model-v1";
+                options.RouteUnspecifiedRequestsToDefaultModel = true;
+            },
+            registrations =>
+                registrations.AddSingleton<IDecisionInferenceProvider>(new TestDecisionInferenceProvider()));
+        using var provider = services.BuildServiceProvider();
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement("Any language or task."),
+            "What should happen?",
+            new Dictionary<string, QuestionDefinition>(),
+            task: "typed_decisions",
+            lang: "en");
+
+        var route = provider.GetRequiredService<DecisionRouter>().Route(request);
+
+        Assert.AreEqual("vendor-model-v1", route.Model);
     }
 
     [TestMethod]
@@ -131,6 +217,65 @@ public sealed class RldcServiceCollectionExtensionsTests
         Assert.AreEqual(
             "qwen2.5:latest",
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<OllamaOptions>>().Value.DefaultModel);
+    }
+
+    private static string CreateBundle(string modelId)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "rldc-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "model.onnx"), "fixture");
+        File.WriteAllText(Path.Combine(directory, "weights.bin"), "fixture");
+        File.WriteAllText(
+            Path.Combine(directory, "tokenizer.json"),
+            """
+            {
+              "model": {
+                "type": "BPE",
+                "vocab": {"<unk>": 0},
+                "merges": []
+              }
+            }
+            """);
+
+        var manifest = new
+        {
+            schemaVersion = 1,
+            modelId,
+            architecture = "onnx-decision-fixture",
+            runtime = "onnx",
+            weightsFile = "weights.bin",
+            tokenizerFile = "tokenizer.json",
+            tokenizerFormat = "huggingface-tokenizer-json",
+            onnxModelFile = "model.onnx",
+            typedHeadsModelContract = new
+            {
+                tokenIdsInput = "input_ids",
+                attentionMaskInput = "attention_mask",
+                tokenTypeIdsInput = (string?)null,
+                sequenceLength = 8,
+                choiceLogitsOutput = "choice",
+                scoreLogitsOutput = "score",
+                noulLogitsOutput = "noul"
+            },
+            inputShape = new[] { 1L, 8L },
+            outputShapes = new Dictionary<string, long[]>
+            {
+                ["choice"] = [1, 1],
+                ["score"] = [1, 1],
+                ["noul"] = [1, 1]
+            },
+            files = new[]
+            {
+                new { path = "weights.bin" },
+                new { path = "tokenizer.json" },
+                new { path = "model.onnx" }
+            }
+        };
+
+        File.WriteAllText(
+            Path.Combine(directory, "manifest.json"),
+            JsonSerializer.Serialize(manifest));
+        return directory;
     }
 
     private sealed class DeferredArtifactSource : IModelArtifactSource

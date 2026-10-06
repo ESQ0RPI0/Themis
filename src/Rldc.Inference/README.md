@@ -51,9 +51,10 @@ and answer mapping, while using the contract's single logits output. Keeping
 that route in a private method separates contract-specific work without
 duplicating service registration or native-session ownership.
 
-Set `RLDC_MODEL_PATH` to an absolute model-data directory before using the
-default Rldc composition root. Hugging Face credentials are read only from
-`HF_TOKEN`; downloaded bundles are cached beneath `RLDC_MODEL_PATH`.
+Set `RLDC_MODEL_PATH` to an absolute model-data directory when resolving a
+bundle by local name or caching downloads. Direct local `ModelBundleDirectory`
+configuration does not need that variable. Hugging Face credentials are read
+only from `HF_TOKEN`; downloaded bundles are cached beneath `RLDC_MODEL_PATH`.
 
 ## Runtime memory
 
@@ -62,3 +63,77 @@ loads only the tokenizer required by the bundle contract. Dispose the provider
 when it is no longer needed. ONNX Runtime allocates native memory, so the
 managed heap alone does not describe inference memory use; compare process
 private bytes and working set with managed heap measurements.
+
+## Implementing custom model support
+
+Rldc's built-in ONNX provider is not a universal ONNX graph runner. ONNX
+manifest schema version 1 accepts these contracts:
+
+- `typed-heads`: BPE tokenizer, token IDs and attention mask (optional token
+  type IDs), fixed sequence length, and separate choice, score, and noul logits.
+- `transformers-sequence-classification-v1`: BPE tokenizer, token IDs and
+  attention mask (optional token type IDs), fixed sequence length, label count,
+  and one logits output. Rldc maps the declared labels to typed answers.
+- `laya-v1`: token IDs, attention mask, marker positions/mask, question type,
+  decision/action logits, sequence length, and maximum option count.
+
+All ONNX manifests identify the model and architecture, artifact paths, input
+and output shapes, tokenizer format, and files to validate. Each declared file
+may include a byte length and SHA-256 checksum. The loader currently requires
+the Hugging Face tokenizer JSON format with a BPE model and rejects unknown
+schema versions, runtimes, or contract types.
+
+The built-in answer mapping is part of these contracts: choice logits become
+softmax probabilities; score logits become a probability distribution and an
+expected ordinal score; scalar noul logits use a sigmoid, while Laya's
+two-class noul logits use softmax. Laya bundles may provide temperature
+calibration by question type or question type and option-count bucket. Rldc
+does not infer these semantics from arbitrary graph outputs. The built-in
+packers package/copy model artifacts and write manifests; they do not train or
+convert arbitrary models.
+
+The separate Laya GGUF bundle is also model-specific: it combines a GGUF
+backbone, a Hugging Face tokenizer/config, and a float32 safetensors head. The
+manifest declares backbone/head/tokenizer/config paths, encoder and head
+sequence lengths, hidden width, head layer count, and optional calibration
+temperatures. The .NET head implementation expects its defined tensor names
+and shapes, three question-type embeddings, attention heads of width 64, and a
+four-times-expanded feed-forward layer. These values and tensors are not a
+generic GGUF extension contract.
+
+For a model that fits one of the supported contracts, an author can implement
+an `IModelPacker` and register it by format key with the Core packer registry.
+For a different tokenizer, graph contract, preprocessing rule, or answer
+mathematics, implement an `IDecisionInferenceProvider` and its own bundle
+reader/validator as needed. Register custom services through the `AddRldc`
+`configureServices` callback; set `RldcOptions.DefaultModel` to the model ID
+your provider expects. Existing abstractions are extension points, not a
+promise that the built-in manifest loader will accept arbitrary fields.
+
+```csharp
+services.AddRldc(
+    options =>
+    {
+        options.DefaultModel = "vendor-model-v1";
+        options.RouteUnspecifiedRequestsToDefaultModel = true;
+    },
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, VendorDecisionProvider>());
+
+services.AddRldcModelPackers();
+services.AddKeyedSingleton<IModelPacker, VendorModelPacker>("vendor-format-v1");
+```
+
+`ModelPackRequest` provides common source/output, model/tokenizer/config file,
+external-data, sequence-length, option-count, revision, and download controls.
+For additional author-specific settings, give the custom packer its own
+options/configuration and use a model-owned builder to create that request and
+the associated bundle.
+
+An author may use a Builder pattern in their own package or tool to compose
+source discovery, model-specific packing, calibration, manifest writing, and
+provider registration. Rldc does not require a generic Builder: its current
+extension seams are `IModelPacker`, `IDecisionInferenceProvider`, and
+`IServiceCollection`. A custom packer can receive additional author-specific
+options from DI rather than expanding the shared `ModelPackRequest` for
+unrelated model families.

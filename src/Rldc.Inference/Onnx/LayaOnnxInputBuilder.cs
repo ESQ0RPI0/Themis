@@ -2,7 +2,6 @@ using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Inference.Tokenizers;
 using System.Text.Json;
-using static System.Net.WebRequestMethods;
 
 namespace Rldc.Inference.Onnx;
 

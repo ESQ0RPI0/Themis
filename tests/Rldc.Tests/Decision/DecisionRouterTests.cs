@@ -30,6 +30,43 @@ public sealed class DecisionRouterTests
     }
 
     [TestMethod]
+    public async Task PredictAsync_WhenSingleModelIdIsRouterAlias_PreservesManifestModelId()
+    {
+        var router = new DecisionRouter(
+            new TestDecisionInferenceProvider(),
+            new DecisionRouterOptions("en")
+            {
+                RouteUnspecifiedRequestsToDefaultModel = true
+            });
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement("An English request."),
+            "Choose an answer.",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["decision"] = new(QuestionType.Choice, "Which answer?", JsonSerializer.SerializeToElement(new[] { "yes", "no" }))
+            });
+
+        var response = await router.PredictAsync(request, CancellationToken.None);
+
+        Assert.AreEqual("en", response.Model);
+    }
+
+    [TestMethod]
+    public void Preload_WhenSingleModelProviderUsesDefaultModelOnly()
+    {
+        var router = new DecisionRouter(
+            new TestDecisionInferenceProvider(),
+            new DecisionRouterOptions("vendor-model")
+            {
+                RouteUnspecifiedRequestsToDefaultModel = true
+            });
+
+        var loaded = router.Preload();
+
+        CollectionAssert.AreEqual(new[] { "vendor-model" }, loaded.Select(agent => agent.Model).ToArray());
+    }
+
+    [TestMethod]
     public void Route_WithExplicitModel_WinsOverTaskAndLanguage()
     {
         var router = new DecisionRouter(new TestDecisionInferenceProvider());
