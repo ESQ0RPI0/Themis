@@ -83,7 +83,6 @@ public static class RldcServiceCollectionExtensions
             return new DecisionRouter(x.GetRequiredService<IDecisionInferenceProvider>(), new(options.DefaultModel, options.AutoTaskDetection, options.ModelCacheCapacity));
         });
         services.TryAddScoped<AgentOrchestrator>();
-        services.TryAddScoped<IWorkflowRouter, WorkflowRouter>();
         return services;
     }
 

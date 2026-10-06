@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Routing, provider abstractions, workflows, and model-packing contracts for Rldc.</Description>
+    <Description>Routing, provider abstractions, and model-packing contracts for Rldc.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>

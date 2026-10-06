@@ -42,6 +42,66 @@ The paths and behavior below describe the current Rldc implementation. Use them 
 - Laya inference processes multiple questions one at a time because the current exported graph has batch-one internal assumptions. That is a model-specific workaround, not a general ONNX batching rule.
 - Current contract-specific input paths are distinct: Transformers sequence classification uses BPE token IDs, attention masks, optional token-type IDs, and one logits output; typed-head ONNX uses named tensor inputs and maps choice, score, and noul logits; Laya uses its Laya tokenizer, token/attention tensors, marker positions/masks, question-type IDs, and decision logits. Re-read each contract before reusing its tensor layout.
 
+## Current Laya math and model-bound defaults
+
+The following facts are verified against the current Rldc sources and pinned
+test bundles. They describe these specific contracts, not arbitrary models:
+
+- CPU and GPU integration coverage uses the full-precision ONNX bundle from
+  `Mattepiu/laya-onnx` revision
+  `a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`; the packer pins
+  `fr0stbit3/laya-gguf` revision
+  `ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c` when its revision is left at
+  `main`. Confirm the current source and manifest before relying on either
+  revision. The test bundle patches the full-precision graph for batch-one
+  assumptions; do not infer that the separate INT8 bundle receives that
+  graph patch.
+- The ONNX input builder budgets 192 tokens across prompt and options; it caps
+  option text at 48 tokens, reserves at least 16 prompt-budget tokens when
+  trimming options, retains at least four tokens per option including its
+  marker, keeps at least eight prompt tokens, and reserves one separator
+  before state text. The tokenizer and manifest provide sequence length,
+  padding ID, and model paths. Question-type IDs are choice `0`, score `1`,
+  noul `2`; attended-token mask values are `1`. Tensor shapes are
+  `[questionCount, sequenceLength]` for token IDs and attention, and
+  `[questionCount, maxOptions]` for marker positions and masks.
+- The GGUF head derives hidden size and layer count from the packed model
+  configuration, uses head width `64`, three question-type embedding rows,
+  three concatenated Q/K/V projections, and a four-times-hidden feed-forward
+  layer. At hidden size `1024`, that gives 16 attention heads. Attention uses
+  `dot(Q, K) / sqrt(headWidth)` and stable softmax after subtracting the
+  maximum score. Layer normalization uses population variance and
+  `(x - mean) / sqrt(variance + 1e-5) * scale + bias`.
+- The GGUF head's GELU is `0.5*x*(1+erf(x/sqrt(2)))`, with an Abramowitz-Stegun
+  erf approximation using `sqrt(2)=1.41421356237`, `P=0.3275911`,
+  `A1=0.254829592`, `A2=-0.284496736`, `A3=1.421413741`,
+  `A4=-1.453152027`, and `A5=1.061405429`. Keep those coefficients tied to
+  this implementation rather than treating them as universal GELU constants.
+- Typed answer mapping stabilizes softmax by subtracting the maximum logit.
+  Laya temperature calibration prefers a positive per-type/option-count
+  value, then a positive per-type value, then `1`. Choice selects the highest
+  probability; score returns the selected ordinal and the
+  probability-weighted expected ordinal. Scalar noul logits use the logistic
+  sigmoid; Laya's false/true pair uses softmax.
+- Router names such as `english`, `multilingual`, and `typed-decisions` are
+  aliases, not claims that a bundle supports those model families. A local
+  `OnnxDecisionInferenceProvider` rejects a requested model ID that differs
+  from the bundle manifest's `modelId`. The bundle's declared contract,
+  tokenizer, shapes, and outputs determine compatibility; custom model
+  selection must preserve that binding.
+- The CPU integration test checks choice, score, noul, and disposal behavior.
+  WinML/DirectML integration requires an available GPU provider, profiles
+  execution, checks GPU placement for `LayerNormalization`, and records one
+  first inference plus 20 warm samples (mean and P95). A missing provider is
+  inconclusive, not a pass. Historical machine results are not proof for a
+  new device or runtime.
+- Focused Rldc revalidation on 2026-10-05 passed 14 CPU packing/inference
+  tests and 6 WinML/DirectML tests. Reproduce with
+  `dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj --artifacts-path .\.artifacts\cpu --filter "FullyQualifiedName~ModelPackingTests|FullyQualifiedName~LayaOnnxIntegrationTests"`
+  and
+  `dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj --artifacts-path .\.artifacts\gpu --filter "TestCategory=WinMLIntegration|TestCategory=DirectMLIntegration"`.
+  Use isolated artifacts paths; rerun on the target hardware and driver.
+
 ## CPU and GPU test design
 
 - `Rldc.Tests\Inference\LayaOnnxIntegrationTests.cs` is the single CPU ONNX smoke path. It checks all three typed-answer kinds and verifies that provider disposal waits for an active run; ordinary unit tests remain CPU-capable.

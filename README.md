@@ -161,7 +161,11 @@ services.AddScoped(_ => new TicketTriageOptions(new Dictionary<string, IReadOnly
     ["urgency"] = ["low", "medium", "high"]
 }));
 
-services.AddRldc(options => options.Model = "laya-production");
+services.AddRldc(options =>
+{
+    options.Model = "laya-production";
+    options.DefaultModel = "laya-onnx";
+});
 services.AddRldcEngine();
 
 var mapper = serviceProvider.GetRequiredService<IRldcMapper<Ticket>>();
@@ -255,8 +259,17 @@ Real inference requires `RldcOptions.Model`:
 services.AddRldc(options =>
 {
     options.Model = "laya-production";
+    options.DefaultModel = "laya-onnx";
 });
 ```
+
+For a local ONNX bundle, `DefaultModel` is the router model ID passed to the
+provider; it must match `modelId` in that bundle's `manifest.json`. It is not
+the bundle directory name. For example, the Laya ONNX packer derives
+`modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. Router aliases such as
+`english`, `multilingual`, and `typed-decisions` are not compatibility checks
+or substitutes for the bundle's model ID. A different model should use its
+own manifest ID and a supported Rldc contract.
 
 Set `RLDC_MODEL_PATH` in the host environment to the absolute directory
 containing local bundles and downloaded model/cache data. Provider resolution
@@ -436,3 +449,20 @@ noul answers.
 Raw ONNX, SafeTensors, arbitrary custom Transformers checkpoints, missing
 tokenizers, unsupported contracts, invalid paths, and missing manifests are
 rejected rather than guessed.
+
+## Licensing
+
+Rldc source and NuGet packages are licensed under MIT. The NuGet packages
+declare `MIT`; that license applies to Rldc's own package contents, not to
+separately acquired model assets or package dependencies. The pinned Laya
+ONNX and GGUF repositories currently declare Apache-2.0 and are downloaded or
+packed separately; they are not included in the Rldc NuGet packages. Preserve
+the applicable upstream license and any `NOTICE` when redistributing a model
+bundle. The current packers do not copy upstream license or `NOTICE` files, so
+their output is not self-contained for model redistribution. Check the source
+license for any user-selected model or tokenizer as well.
+
+The optional `Rldc.Inference.WinML` package depends on
+`Microsoft.Windows.AI.MachineLearning`, which carries Microsoft's separate
+software license terms. The Rldc MIT license does not relicense that
+dependency; review its terms before redistributing its runtime components.
