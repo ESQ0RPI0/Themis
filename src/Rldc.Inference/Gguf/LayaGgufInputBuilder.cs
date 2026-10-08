@@ -10,7 +10,7 @@ internal static class LayaGgufInputBuilder
     public static IReadOnlyList<LayaGgufInputRow> CreateRows(
         DecisionRequest request,
         LayaGgufModelManifest manifest,
-        LayaTokenizer tokenizer,
+        RldcLayaTokenizer tokenizer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -34,7 +34,7 @@ internal static class LayaGgufInputBuilder
         JsonElement state,
         QuestionDefinition question,
         LayaGgufModelManifest manifest,
-        LayaTokenizer tokenizer)
+        RldcLayaTokenizer tokenizer)
     {
         var options = RenderOptions(question);
         var instructions = question.Instructions.Replace("[MASK]", " ", StringComparison.Ordinal);
@@ -135,8 +135,3 @@ internal static class LayaGgufInputBuilder
             ? value.GetString() ?? string.Empty
             : value.GetRawText();
 }
-
-internal sealed record LayaGgufInputRow(
-    IReadOnlyList<int> TokenIds,
-    IReadOnlyList<int> MarkerPositions,
-    int QuestionType);

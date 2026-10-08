@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using Microsoft.ML.OnnxRuntime;
 using Rldc.Common;
 using Rldc.Common.Answers;
@@ -19,39 +17,40 @@ public sealed class LayaOnnxIntegrationTests
     [TestMethod]
     public async Task InferAsync_WhenCpuRuntimeIsUsed_ReturnsTypedAnswersAndWaitsForInferenceBeforeDisposal()
     {
+        // Arrange
         var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Default);
         var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         var modelId = bundle.Manifest.ModelId;
         using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
-        var events = new ConcurrentQueue<string>();
         var disposeTaskSource = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         var disposalRequested = 0;
-        using var activityListener = new ActivityListener
+        using var activityTrace = ActivityTrace.Listen("Rldc.Inference.Onnx", operationName =>
         {
-            ShouldListenTo = static source => source.Name == "Rldc.Inference.Onnx",
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStarted = activity =>
+            if (operationName == "InferenceSession.Run" &&
+                Interlocked.Exchange(ref disposalRequested, 1) == 0)
             {
-                events.Enqueue($"started:{activity.OperationName}");
-                if (activity.OperationName == "InferenceSession.Run" &&
-                    Interlocked.Exchange(ref disposalRequested, 1) == 0)
-                {
-                    disposeTaskSource.TrySetResult(Task.Run(provider.Dispose));
-                }
-            },
-            ActivityStopped = activity => events.Enqueue($"stopped:{activity.OperationName}")
-        };
-        ActivitySource.AddActivityListener(activityListener);
+                disposeTaskSource.TrySetResult(Task.Run(provider.Dispose));
+            }
+        });
 
+        // Act
         var inferenceTask = provider.InferAsync(
             LayaIntegrationRequests.CreateTypedDecisionRequest(),
             modelId);
-        var disposeTask = await disposeTaskSource.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var firstCompletion = await Task.WhenAny(disposeTaskSource.Task, inferenceTask)
+            .WaitAsync(TimeSpan.FromSeconds(30));
+        if (firstCompletion == inferenceTask)
+        {
+            await inferenceTask;
+            Assert.Fail("ONNX inference completed without starting the expected Run activity.");
+        }
+
+        var disposeTask = await disposeTaskSource.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var response = await inferenceTask.WaitAsync(TimeSpan.FromSeconds(20));
         await disposeTask.WaitAsync(TimeSpan.FromSeconds(20));
 
-        var eventSequence = events.ToArray();
+        // Assert
+        var eventSequence = activityTrace.Events.ToArray();
         TestContext.WriteLine($"onnx_activity_trace={string.Join(";", eventSequence)}");
         Assert.HasCount(3, response.Answers);
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["choice"]);

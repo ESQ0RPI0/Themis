@@ -15,3 +15,4 @@ Available skills:
 
 - `implement-model-packer` guides format-specific `IModelPacker` implementation.
 - `onnx-cpu-gpu-inference` guides .NET ONNX provider/session work and CPU/GPU validation.
+- `solution-quality` guides maintainable C# file layout and readable, business-focused tests.

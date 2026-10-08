@@ -42,7 +42,7 @@ internal static class LayaOnnxInputBuilder
     public static LayaOnnxInputBatch CreateBatch(
         DecisionRequest request,
         LayaOnnxModelContract contract,
-        LayaTokenizer tokenizer,
+        RldcLayaTokenizer tokenizer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
@@ -97,7 +97,7 @@ internal static class LayaOnnxInputBuilder
         JsonElement state,
         QuestionDefinition question,
         LayaOnnxModelContract contract,
-        LayaTokenizer tokenizer)
+        RldcLayaTokenizer tokenizer)
     {
         var options = RenderOptions(question);
         var head = tokenizer.EncodeToIds(

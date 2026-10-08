@@ -17,7 +17,7 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
     private readonly HttpClient _httpClient;
     private readonly Uri _embeddingsEndpoint;
     private readonly LayaGgufBundle _bundle;
-    private readonly LayaTokenizer _tokenizer;
+    private readonly RldcLayaTokenizer _tokenizer;
     private readonly LayaGgufDecisionHead _head;
     private bool _disposed;
 
@@ -43,7 +43,7 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
         try
         {
             _bundle = LayaGgufBundle.Load(bundleDirectory);
-            _tokenizer = LayaTokenizer.Load(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
+            _tokenizer = RldcLayaTokenizer.Load(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
             _head = new LayaGgufDecisionHead(
                 _bundle.GetArtifactPath(_bundle.Manifest.HeadFile),
                 _bundle.Manifest.HiddenSize,

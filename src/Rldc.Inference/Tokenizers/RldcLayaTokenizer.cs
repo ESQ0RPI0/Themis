@@ -3,12 +3,12 @@ using Microsoft.ML.Tokenizers;
 
 namespace Rldc.Inference.Tokenizers;
 
-/// <summary>Owns the single BPE tokenizer and special-token IDs required by Laya inference.</summary>
-internal sealed class LayaTokenizer
+/// <summary>Owns the BPE tokenizer and special-token IDs used by Rldc Laya inference.</summary>
+internal sealed class RldcLayaTokenizer
 {
     private readonly BpeTokenizer _tokenizer;
 
-    private LayaTokenizer(
+    private RldcLayaTokenizer(
         BpeTokenizer tokenizer,
         int clsTokenId,
         int sepTokenId,
@@ -43,7 +43,7 @@ internal sealed class LayaTokenizer
     /// <summary>Loads the BPE tokenizer and required Laya special-token IDs.</summary>
     /// <param name="tokenizerPath">Path to the Hugging Face tokenizer JSON file.</param>
     /// <returns>The initialized Laya tokenizer.</returns>
-    public static LayaTokenizer Load(string tokenizerPath)
+    public static RldcLayaTokenizer Load(string tokenizerPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
         var root = document.RootElement;
@@ -65,7 +65,7 @@ internal sealed class LayaTokenizer
                     ? id
                     : throw new InvalidDataException($"Laya tokenizer is missing required token '{token}'.");
 
-        return new LayaTokenizer(
+        return new RldcLayaTokenizer(
             BpeTokenizerLoader.Load(root),
             FindTokenId("[CLS]"),
             FindTokenId("[SEP]"),

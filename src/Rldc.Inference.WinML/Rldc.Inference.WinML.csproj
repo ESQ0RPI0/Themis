@@ -12,7 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
     <ProjectReference Include="..\Rldc.Inference\Rldc.Inference.csproj" />
-    <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.6.74-rc" />
+    <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.4.89" />
   </ItemGroup>
 
 </Project>

@@ -3,7 +3,7 @@ using Rldc.Core.Interfaces;
 namespace Rldc.Core;
 
 /// <summary>Resolves model identifiers to inference providers.</summary>
-internal sealed class ModelRouter : IModelRouter
+internal sealed class RldcModelRouter : IModelRouter
 {
     private readonly IReadOnlyDictionary<string, IInferenceProvider> _providers;
     private readonly IInferenceProvider _fallback;
@@ -11,7 +11,7 @@ internal sealed class ModelRouter : IModelRouter
     /// <summary>Creates a router with named providers and a fallback.</summary>
     /// <param name="providers">Provider mappings keyed by model identifier.</param>
     /// <param name="fallback">Provider used when no mapping exists.</param>
-    public ModelRouter(IEnumerable<KeyValuePair<string, IInferenceProvider>> providers, IInferenceProvider fallback)
+    public RldcModelRouter(IEnumerable<KeyValuePair<string, IInferenceProvider>> providers, IInferenceProvider fallback)
     {
         ArgumentNullException.ThrowIfNull(providers);
         _providers = providers.ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);

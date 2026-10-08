@@ -45,6 +45,7 @@ public sealed class WinMlGpuIntegrationTests
     [TestCategory("GpuLifecycle")]
     public async Task InferAsync_WhenGpuIsRequired_ReturnsTypedAnswersAndWaitsForInferenceBeforeDisposal()
     {
+        // Arrange
         string[] gpuProviderNames;
         try
         {
@@ -92,27 +93,18 @@ public sealed class WinMlGpuIntegrationTests
                 bundle,
                 new RunOptions(),
                 runtimeInitializer);
-            var events = new ConcurrentQueue<string>();
             var disposeTaskSource = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
             var disposalRequested = 0;
-            using var activityListener = new ActivityListener
+            using var activityTrace = ActivityTrace.Listen("Rldc.Inference.Onnx", operationName =>
             {
-                ShouldListenTo = static source => source.Name == "Rldc.Inference.Onnx",
-                Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
-                    ActivitySamplingResult.AllDataAndRecorded,
-                ActivityStarted = activity =>
+                if (operationName == "InferenceSession.Run" &&
+                    Interlocked.Exchange(ref disposalRequested, 1) == 0)
                 {
-                    events.Enqueue($"started:{activity.OperationName}");
-                    if (activity.OperationName == "InferenceSession.Run" &&
-                        Interlocked.Exchange(ref disposalRequested, 1) == 0)
-                    {
-                        disposeTaskSource.TrySetResult(Task.Run(inferenceProvider.Dispose));
-                    }
-                },
-                ActivityStopped = activity => events.Enqueue($"stopped:{activity.OperationName}")
-            };
-            ActivitySource.AddActivityListener(activityListener);
+                    disposeTaskSource.TrySetResult(Task.Run(inferenceProvider.Dispose));
+                }
+            });
 
+            // Act
             var inferenceTask = inferenceProvider.InferAsync(
                 LayaIntegrationRequests.CreateTypedDecisionRequest(),
                 modelId);
@@ -120,7 +112,8 @@ public sealed class WinMlGpuIntegrationTests
             var response = await inferenceTask.WaitAsync(TimeSpan.FromSeconds(120));
             await disposeTask.WaitAsync(TimeSpan.FromSeconds(120));
 
-            var eventSequence = events.ToArray();
+            // Assert
+            var eventSequence = activityTrace.Events.ToArray();
             TestContext.WriteLine($"onnx_activity_trace={string.Join(";", eventSequence)}");
             AssertTypedAnswers(response);
 

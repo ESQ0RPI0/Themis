@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build solution
+        run: dotnet build .\Rldc.slnx --configuration Release --artifacts-path .\artifacts
+      - name: Run model-independent tests
+        run: >-
+          dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj
+          --configuration Release
+          --artifacts-path .\artifacts
+          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
+      - name: Test release version calculation
+        run: pwsh -NoProfile -File .\tests\ReleaseVersioning.Tests.ps1

@@ -25,7 +25,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
     private readonly OnnxInferenceSessionExecutor _sessionExecutor;
     private readonly object _lifecycleLock = new();
     private readonly BpeTokenizer? _tokenizer;
-    private readonly LayaTokenizer? _layaTokenizer;
+    private readonly RldcLayaTokenizer? _layaTokenizer;
 
     private int _activeInferenceCount;
     private bool _disposeStarted;
@@ -74,7 +74,7 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
             if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
             {
                 _tokenizer = null;
-                _layaTokenizer = LayaTokenizer.Load(tokenizerPath);
+                _layaTokenizer = RldcLayaTokenizer.Load(tokenizerPath);
             }
             else
             {

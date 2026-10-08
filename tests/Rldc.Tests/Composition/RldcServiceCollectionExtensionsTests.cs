@@ -40,7 +40,7 @@ public sealed class RldcServiceCollectionExtensionsTests
                 "Which action should be taken?",
                 new Dictionary<string, QuestionDefinition>());
 
-            var route = provider.GetRequiredService<DecisionRouter>().Route(request);
+            var route = provider.GetRequiredService<RldcDecisionRouter>().Route(request);
 
             Assert.AreEqual("mattepiu-laya-onnx", route.Model);
         }
@@ -76,7 +76,7 @@ public sealed class RldcServiceCollectionExtensionsTests
             using var provider = services.BuildServiceProvider();
 
             Assert.ThrowsExactly<InvalidOperationException>(
-                () => provider.GetRequiredService<DecisionRouter>());
+                () => provider.GetRequiredService<RldcDecisionRouter>());
         }
         finally
         {
@@ -104,7 +104,7 @@ public sealed class RldcServiceCollectionExtensionsTests
             task: "typed_decisions",
             lang: "en");
 
-        var route = provider.GetRequiredService<DecisionRouter>().Route(request);
+        var route = provider.GetRequiredService<RldcDecisionRouter>().Route(request);
 
         Assert.AreEqual("vendor-model-v1", route.Model);
     }

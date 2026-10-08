@@ -98,8 +98,8 @@ public static class RldcServiceCollectionExtensions
                 "RldcOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
-        services.TryAddSingleton<IModelRouter>(x => new ModelRouter([], x.GetRequiredService<IInferenceProvider>()));
-        services.TryAddSingleton<DecisionRouter>(x =>
+        services.TryAddSingleton<IModelRouter>(x => new RldcModelRouter([], x.GetRequiredService<IInferenceProvider>()));
+        services.TryAddSingleton<RldcDecisionRouter>(x =>
         {
             var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
             var provider = x.GetRequiredService<IDecisionInferenceProvider>();
@@ -118,7 +118,7 @@ public static class RldcServiceCollectionExtensions
                 routeUnspecifiedRequestsToDefaultModel = true;
             }
 
-            return new DecisionRouter(
+            return new RldcDecisionRouter(
                 provider,
                 new(
                     string.IsNullOrWhiteSpace(defaultModel) ? "english" : defaultModel,
@@ -128,7 +128,7 @@ public static class RldcServiceCollectionExtensions
                     RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
                 });
         });
-        services.TryAddScoped<AgentOrchestrator>();
+        services.TryAddScoped<RldcAgentOrchestrator>();
         return services;
     }
 

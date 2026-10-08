@@ -5,14 +5,14 @@ using Rldc.Core.Interfaces;
 namespace Rldc.Core;
 
 /// <summary>Runs decision inference against a configured model.</summary>
-public sealed class DecisionAgent
+public sealed class RldcDecisionAgent
 {
     private readonly IDecisionInferenceProvider _provider;
 
     /// <summary>Creates an agent for a model and inference provider.</summary>
     /// <param name="model">Model identifier used for inference.</param>
     /// <param name="provider">Provider used to evaluate decision requests.</param>
-    public DecisionAgent(string model, IDecisionInferenceProvider provider)
+    public RldcDecisionAgent(string model, IDecisionInferenceProvider provider)
     {
         Model = string.IsNullOrWhiteSpace(model)
             ? throw new ArgumentException("A model is required.", nameof(model))

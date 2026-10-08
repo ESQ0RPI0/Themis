@@ -62,21 +62,10 @@ internal sealed class TestDeterministicProvider : IInferenceProvider, IDecisionI
                 Math.Abs(seed) % Math.Max(labels.Length, 3),
                 1,
                 new Dictionary<string, double>(StringComparer.Ordinal),
-                labels.Length == 0 ? ["low", "medium", "high"] : labels,
+                labels.Length == 0 ? ["very weak", "weak", "moderate", "strong", "very strong"] : labels,
                 1),
             QuestionType.Noul => new NoulAnswer(1, 1, 1),
             _ => throw new ArgumentOutOfRangeException(nameof(question.Type))
         };
     }
-}
-
-internal sealed class TestDecisionInferenceProvider : IDecisionInferenceProvider
-{
-    private readonly TestDeterministicProvider _provider = new();
-
-    public Task<DecisionResponse> InferAsync(
-        DecisionRequest request,
-        string model,
-        CancellationToken cancellationToken = default) =>
-        _provider.InferAsync(request, model, cancellationToken);
 }

@@ -120,7 +120,7 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         var tensorFile = SafeTensorFile.Load(Path.Combine(output, DefaultHeadFile), readFloat32Tensors: false);
         var modelConfig = ReadHeadConfiguration(tensorFile);
         ValidateHeadTensors(tensorFile, modelConfig);
-        _ = LayaTokenizer.Load(Path.Combine(output, tokenizerFile));
+        _ = RldcLayaTokenizer.Load(Path.Combine(output, tokenizerFile));
         using var externalConfig = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(output, configFile), cancellationToken)
                 .ConfigureAwait(false));

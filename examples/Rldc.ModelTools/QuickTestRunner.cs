@@ -307,7 +307,7 @@ internal static class QuickTestRunner
         CancellationToken cancellationToken)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(new DecisionRouter(
+        services.AddSingleton(new RldcDecisionRouter(
             inferenceProvider,
             new DecisionRouterOptions(DefaultModel: modelId)));
         services.AddRldcEngine();
@@ -546,7 +546,7 @@ internal static class QuickTestRunner
             IOException or
             HttpRequestException or
             NotSupportedException or
-            Microsoft.ML.OnnxRuntime.OnnxRuntimeException;
+            OnnxRuntimeException;
 
     private static void PrintUsage() =>
         Console.WriteLine("""

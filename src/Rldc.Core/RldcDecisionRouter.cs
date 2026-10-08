@@ -8,11 +8,11 @@ using Rldc.Core.Interfaces;
 namespace Rldc.Core;
 
 /// <summary>Routes decision requests and manages loaded decision agents.</summary>
-public sealed class DecisionRouter
+public sealed class RldcDecisionRouter
 {
     private readonly IDecisionInferenceProvider _provider;
     private readonly DecisionRouterOptions _options;
-    private readonly ConcurrentDictionary<string, DecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, RldcDecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _usage = [];
     private readonly SemaphoreSlim _cacheSemaphore = new(1, 1);
     private int _maxLoaded;
@@ -20,7 +20,7 @@ public sealed class DecisionRouter
     /// <summary>Creates a decision router.</summary>
     /// <param name="provider">Provider used to create decision agents.</param>
     /// <param name="options">Optional routing and cache settings.</param>
-    public DecisionRouter(IDecisionInferenceProvider provider, DecisionRouterOptions? options = null)
+    public RldcDecisionRouter(IDecisionInferenceProvider provider, DecisionRouterOptions? options = null)
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _options = options ?? new();
@@ -48,7 +48,7 @@ public sealed class DecisionRouter
     /// <summary>Loads or reuses an agent for a model.</summary>
     /// <param name="model">Model identifier or alias.</param>
     /// <returns>The loaded decision agent.</returns>
-    public DecisionAgent Load(string model)
+    public RldcDecisionAgent Load(string model)
     {
         var canonical = _options.RouteUnspecifiedRequestsToDefaultModel
             ? model.Trim()
@@ -56,7 +56,7 @@ public sealed class DecisionRouter
         _cacheSemaphore.Wait();
         try
         {
-            var agent = _agents.GetOrAdd(canonical, value => new DecisionAgent(value, _provider));
+            var agent = _agents.GetOrAdd(canonical, value => new RldcDecisionAgent(value, _provider));
             Touch(canonical);
             Evict();
             return agent;
@@ -69,7 +69,7 @@ public sealed class DecisionRouter
     /// <summary>Loads a set of models and returns their agents.</summary>
     /// <param name="models">Models to load, or the configured default model for a single-model provider and standard set otherwise.</param>
     /// <returns>The loaded agents in requested order.</returns>
-    public IReadOnlyList<DecisionAgent> Preload(IEnumerable<string>? models = null)
+    public IReadOnlyList<RldcDecisionAgent> Preload(IEnumerable<string>? models = null)
     {
         var selected = models?.ToArray() ??
             (_options.RouteUnspecifiedRequestsToDefaultModel
@@ -91,7 +91,7 @@ public sealed class DecisionRouter
     /// <summary>Associates an existing agent with a model.</summary>
     /// <param name="model">Model identifier or alias.</param>
     /// <param name="agent">Agent to attach.</param>
-    public void Attach(string model, DecisionAgent agent)
+    public void Attach(string model, RldcDecisionAgent agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
         var canonical = CanonicalModel(model);

@@ -3,11 +3,6 @@ using System.Text.Json;
 
 namespace Rldc.Inference.Gguf;
 
-internal sealed record SafeTensor(
-    string DataType,
-    IReadOnlyList<long> Shape,
-    float[]? Float32Values);
-
 internal sealed class SafeTensorFile
 {
     private const int MaximumHeaderBytes = 16 * 1024 * 1024;

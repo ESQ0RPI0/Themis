@@ -45,6 +45,7 @@ public sealed class LayaGgufIntegrationTests
             throw;
         }
 
+        // Arrange
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new
             {
@@ -61,7 +62,8 @@ public sealed class LayaGgufIntegrationTests
                     {
                         ["billing"] = "invoices, payments, refunds",
                         ["technical"] = "bugs and outages",
-                        ["sales"] = "pricing"
+                        ["sales"] = "pricing and product questions",
+                        ["account_access"] = "login and profile changes"
                     }))
             });
 
@@ -74,8 +76,10 @@ public sealed class LayaGgufIntegrationTests
                     BundleDirectory = bundleDirectory,
                     EmbeddingsEndpoint = new Uri(endpoint)
                 }));
+            // Act
             var response = await provider.InferAsync(request, "rl-agent").ConfigureAwait(false);
 
+            // Assert
             Assert.HasCount(1, response.Answers);
             Assert.IsTrue(response.Answers["department"] is Rldc.Common.Answers.ChoiceAnswer);
             Assert.IsGreaterThan(0, response.Usage.InputTokens);

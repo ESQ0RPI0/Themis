@@ -1,6 +1,6 @@
+using System.Text.Json;
 using Rldc.Common;
 using Rldc.Common.Requests;
-using System.Text.Json;
 
 namespace Rldc.TestSupport;
 
@@ -11,21 +11,29 @@ public static class LayaIntegrationRequests
     /// <returns>A request containing choice, score, and noul questions.</returns>
     public static DecisionRequest CreateTypedDecisionRequest() =>
         new(
-            JsonSerializer.SerializeToElement(new { text = "integration fixture" }),
-            "What typed decisions should be made about this integration state?",
+            JsonSerializer.SerializeToElement(new { customer = "Mina", issue = "billing update" }),
+            "Choose a clear, customer-friendly way to deliver this billing update.",
             new Dictionary<string, QuestionDefinition>
             {
                 ["choice"] = new(
                     QuestionType.Choice,
-                    "Which option is correct?",
-                    JsonSerializer.SerializeToElement(new { first = "first", second = "second" })),
+                    "Which contact channel should we use?",
+                    JsonSerializer.SerializeToElement(new
+                    {
+                        email = "email",
+                        phone_call = "phone call"
+                    })),
                 ["score"] = new(
                     QuestionType.Score,
-                    "How strong is the evidence?",
-                    JsonSerializer.SerializeToElement(new[] { "weak", "strong" })),
+                    "How confident are we that the update resolves the customer's issue?",
+                    JsonSerializer.SerializeToElement(new[]
+                    {
+                        "not confident",
+                        "very confident"
+                    })),
                 ["noul"] = new(
                     QuestionType.Noul,
-                    "Does the statement hold?",
+                    "Has the customer requested a callback?",
                     default)
             });
 }

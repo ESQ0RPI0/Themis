@@ -39,6 +39,41 @@ adapter, or `Rldc.Inference.WinML` only when opting into Windows ML. The
 separately published `Common`, `Core`, and `Inference` packages remain
 available for consumers who need their lower-level contracts directly.
 
+## NuGet releases
+
+CI builds and tests pull requests and pushes to `master`. The release workflow
+checks commits on `master`; ordinary commits do not publish packages. To
+request a release, include both `[RELEASE]` and exactly one of `#patch`,
+`#minor`, or `#major` in the commit message. For example:
+
+```text
+[RELEASE] Add provider capability #minor
+```
+
+The workflow examines all commits since the latest reachable `vX.Y.Z` release
+tag and uses the highest bump requested by those commits. Commits without
+release markers are included in the release if they are between that tag and
+the release commit, but do not affect the version. A commit containing either
+marker without the other, or multiple bump markers, fails version planning
+instead of silently releasing.
+
+Patch increments the patch component, minor increments the minor component
+and resets patch, and major increments major and resets minor and patch. A
+major bump from `0.x` advances to `1.0.0`. Before the first release tag, the
+baseline is the package version in `Directory.Build.targets` (currently
+`0.1.0-preview.1`). All six packages use the same calculated version. After
+successful publication, the workflow creates a `vX.Y.Z` GitHub release.
+
+Before enabling publishing, configure NuGet.org Trusted Publishing for owner
+`ESQ0RPI0`, repository `Rldc`, workflow file `release.yml`, and GitHub
+environment `release`. Add the NuGet.org profile username as the repository
+secret `NUGET_USER`; no long-lived NuGet API key is stored in GitHub. Protect
+the `master` branch and restrict release permissions so only reviewed commits
+can request publication. Scope the NuGet policy to the six Rldc package IDs
+and allow publishing new packages and versions. Restrict the GitHub `release`
+environment to `master`; configure environment approvals if releases should
+require manual approval.
+
 ## Run tests
 
 From the repository root, run the model-independent test suite. This stores

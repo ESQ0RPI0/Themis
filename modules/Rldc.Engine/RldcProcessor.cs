@@ -12,13 +12,13 @@ namespace Rldc.Engine;
 /// <param name="commandService">Service that evaluates mapping checks.</param>
 /// <param name="serviceProvider">Provider for the active processing scope.</param>
 internal sealed class RldcProcessor<TInput>(
-    DecisionRouter router,
+    RldcDecisionRouter router,
     IRldcCommandQueue<TInput> commandQueue,
     IRldcMapper<TInput> mapper,
     IRldcCommandService<TInput> commandService,
     IServiceProvider serviceProvider) : IRldcProcessor<TInput>
 {
-    private readonly DecisionRouter _router = router ?? throw new ArgumentNullException(nameof(router));
+    private readonly RldcDecisionRouter _router = router ?? throw new ArgumentNullException(nameof(router));
     private readonly IRldcCommandQueue<TInput> _commandQueue =
         commandQueue ?? throw new ArgumentNullException(nameof(commandQueue));
     private readonly IRldcMapper<TInput> _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));

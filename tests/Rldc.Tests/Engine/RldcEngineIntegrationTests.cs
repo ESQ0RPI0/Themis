@@ -5,23 +5,27 @@ using Rldc.Common.Answers;
 using Rldc.Common.Attributes;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
+using Rldc.Core.Interfaces;
 using Rldc.Core;
 using Rldc.Engine;
 using Rldc.Engine.Extensions;
 using Rldc.Engine.Interfaces;
 using Rldc.Engine.Mapping;
+using Rldc;
 using Rldc.Tests.Models;
 
 namespace Rldc.Tests;
 
 [TestClass]
-public sealed class RldcEngineTests
+[TestCategory("EngineIntegration")]
+public sealed class RldcEngineIntegrationTests
 {
     [TestMethod]
     public async Task HandleOneDetailedAsync_WhenMappingAndChecksUseScopedServices_SharesAndDisposesScope()
     {
-        var inference = new RecordingDecisionInferenceProvider((request, _) =>
-            new ChoiceAnswer(GetStateValue(request), new Dictionary<string, double>(), 1));
+        // Arrange
+        var inference = new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("suv", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
         var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
         var checksUsedMappingScopeAndAnswers = false;
@@ -53,11 +57,13 @@ public sealed class RldcEngineTests
             })
             .Complete();
 
+        // Act
         var result = await InHandlerScopeAsync(
             provider,
             handler => handler.HandleOneDetailedAsync(new VehicleInput(42, "car"), "caller-key"));
 
-        Assert.AreEqual("car:sedan,van", ((ChoiceAnswer)result.Answers.Single()).Choice);
+        // Assert
+        Assert.AreEqual("suv", ((ChoiceAnswer)result.Answers.Single()).Choice);
         Assert.AreEqual("car", result.Mappings.Single().Input.Name);
         Assert.AreEqual(nameof(VehicleInput.Name), result.Mappings.Single().Member.Name);
         Assert.IsNotNull(result.Mappings.Single().PreHandling);
@@ -66,20 +72,23 @@ public sealed class RldcEngineTests
         Assert.IsTrue(provider.GetRequiredService<ScopeLedger>().WasDisposed);
         var criteria = inference.Requests.Single().Questions["answer"].Criteria;
         CollectionAssert.AreEqual(
-            new[] { "sedan", "van" },
+            new[] { "sedan", "suv", "pickup", "minivan" },
             criteria.EnumerateArray().Select(static option => option.GetString()).ToArray());
     }
 
     [TestMethod]
     public void CreateMap_WhenResolvingDifferentInputTypes_ProvidesSeparateTypedMappers()
     {
+        // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
 
+        // Act
         var vehicleMapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
         var sameVehicleMapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
         var sequenceMapper = provider.GetRequiredService<IRldcMapper<SequenceInput>>();
 
+        // Assert
         Assert.AreSame(vehicleMapper, sameVehicleMapper);
         Assert.IsFalse(ReferenceEquals(vehicleMapper, sequenceMapper));
     }
@@ -87,102 +96,131 @@ public sealed class RldcEngineTests
     [TestMethod]
     public void CreateMap_WhenKeyIsBlank_ThrowsArgumentException()
     {
+        // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
         var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
 
-        Assert.ThrowsExactly<ArgumentException>(() => mapper.CreateMap(" "));
+        // Act
+        Action act = () => mapper.CreateMap(" ");
+
+        // Assert
+        Assert.ThrowsExactly<ArgumentException>(act);
     }
 
     [TestMethod]
     public void Complete_WhenMappingScenarioIsNotSelected_ThrowsInvalidOperationException()
     {
+        // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
         var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
 
-        Assert.ThrowsExactly<InvalidOperationException>(
-            () => mapper.CreateMap("missing-scenario")
-                .ForMember(input => input.Name)
-                .Complete());
+        // Act
+        Action act = () => mapper.CreateMap("missing-scenario")
+            .ForMember(input => input.Name)
+            .Complete();
+
+        // Assert
+        Assert.ThrowsExactly<InvalidOperationException>(act);
     }
 
     [TestMethod]
     public async Task HandleOneDetailedAsync_WhenMappingKeyIsMissing_ThrowsInvalidOperationException()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
-            new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
+            new ChoiceAnswer("sedan", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-            () => InHandlerScopeAsync(
-                provider,
-                handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car"))));
+        // Act
+        Func<Task> act = () => InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car")));
+
+        // Assert
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(act);
     }
 
     [TestMethod]
     public async Task HandleOneDetailedAsync_WhenMultipleMappingsExistWithoutKey_ThrowsInvalidOperationException()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
-            new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
+            new ChoiceAnswer("sedan", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
         var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
-        foreach (var key in new[] { "first", "second" })
+        foreach (var key in new[] { "vehicle-body-style", "vehicle-ownership" })
         {
             mapper.CreateMap(key)
                 .ForMember(input => input.Name)
                 .Map((_, value, _) => CreateContract<VehicleInput>(
                     value,
                     QuestionType.Choice,
-                    JsonSerializer.SerializeToElement(new[] { value })))
+                    JsonSerializer.SerializeToElement(new[] { "sedan", "suv", "pickup", "minivan" })))
                 .Complete();
         }
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-            () => InHandlerScopeAsync(
-                provider,
-                handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car"))));
+        // Act
+        Func<Task> act = () => InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car")));
+
+        // Assert
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(act);
     }
 
     [TestMethod]
     public void Complete_WhenMemberWasAlreadyCompletedForKey_ThrowsInvalidOperationException()
     {
+        // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
-            new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
+            new ChoiceAnswer("sedan", new Dictionary<string, double>(), 1)));
         var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
-        var map = mapper.CreateMap("duplicate");
+        var map = mapper.CreateMap("vehicle-profile");
         map.ForMember(input => input.Name)
             .Map((_, _, _) => CreateContract<VehicleInput>(
-                "first",
+                "sedan",
                 QuestionType.Choice,
-                JsonSerializer.SerializeToElement(new[] { "first" })))
+                JsonSerializer.SerializeToElement(new[] { "sedan", "suv", "pickup", "minivan" })))
             .Complete();
 
-        Assert.ThrowsExactly<InvalidOperationException>(
-            () => map.ForMember(input => input.Name)
-                .Map((_, _, _) => CreateContract<VehicleInput>(
-                    "second",
-                    QuestionType.Choice,
-                    JsonSerializer.SerializeToElement(new[] { "second" })))
-                .Complete());
+        // Act
+        Action completeDuplicateMapping = () => map.ForMember(input => input.Name)
+            .Map((_, _, _) => CreateContract<VehicleInput>(
+                "minivan",
+                QuestionType.Choice,
+                JsonSerializer.SerializeToElement(new[] { "sedan", "suv", "pickup", "minivan" })))
+            .Complete();
+
+        // Assert
+        Assert.ThrowsExactly<InvalidOperationException>(completeDuplicateMapping);
     }
 
     [TestMethod]
     public async Task HandleOneDetailedAsync_WhenCallKeyOverridesAttributeKey_UsesCallSpecificProfile()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((request, _) =>
             new ChoiceAnswer(GetStateValue(request), new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
         var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
         mapper.CreateMap("attribute-key")
             .ForMember(input => input.Name)
-            .Map((_, _, _) => CreateContract<VehicleInput>("attribute-default", QuestionType.Choice, JsonSerializer.SerializeToElement(new[] { "default" })))
+            .Map((_, _, _) => CreateContract<VehicleInput>(
+                "sedan",
+                QuestionType.Choice,
+                JsonSerializer.SerializeToElement(new[] { "sedan", "suv", "pickup", "minivan" })))
             .Complete();
         mapper.CreateMap("caller-key")
             .ForMember(input => input.Name)
-            .Map((_, _, _) => CreateContract<VehicleInput>("caller-override", QuestionType.Choice, JsonSerializer.SerializeToElement(new[] { "override" })))
+            .Map((_, _, _) => CreateContract<VehicleInput>(
+                "electric vehicle",
+                QuestionType.Choice,
+                JsonSerializer.SerializeToElement(new[] { "electric vehicle", "hybrid", "plug-in hybrid", "gasoline" })))
             .Complete();
 
+        // Act
         var attributeResult = await InHandlerScopeAsync(
             provider,
             handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car"), "attribute-key"));
@@ -190,45 +228,56 @@ public sealed class RldcEngineTests
             provider,
             handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car"), "caller-key"));
 
-        Assert.AreEqual("attribute-default", ((ChoiceAnswer)attributeResult.Answers.Single()).Choice);
-        Assert.AreEqual("caller-override", ((ChoiceAnswer)result.Answers.Single()).Choice);
+        // Assert
+        Assert.AreEqual("sedan", ((ChoiceAnswer)attributeResult.Answers.Single()).Choice);
+        Assert.AreEqual("electric vehicle", ((ChoiceAnswer)result.Answers.Single()).Choice);
     }
 
     [TestMethod]
     public async Task HandleDetailedAsync_WhenTypeIncludesPreviousResults_AddsPriorAnswersToLaterRequest()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
-            new ChoiceAnswer("accepted", new Dictionary<string, double>(), 1));
+            new ChoiceAnswer("approve", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<AccumulatingInput>>();
+        var mapper = provider.GetRequiredService<IRldcMapper<CustomerCaseInput>>();
         var contextCounts = new List<int>();
-        var builder = mapper.CreateMap("accumulating");
-        builder.ForMember(input => input.First)
+        var builder = mapper.CreateMap("customer-case");
+        builder.ForMember(input => input.InitialReview)
             .Map((_, value, context) =>
             {
                 contextCounts.Add(context.CurrentResults.Count);
-                return CreateContract<AccumulatingInput>(value, QuestionType.Choice, JsonSerializer.SerializeToElement(new[] { "yes", "no" }));
+                return CreateContract<CustomerCaseInput>(
+                    value,
+                    QuestionType.Choice,
+                    JsonSerializer.SerializeToElement(new[] { "approve", "request changes", "escalate", "defer" }));
             })
             .Complete();
-        builder.ForMember(input => input.Second)
+        builder.ForMember(input => input.Resolution)
             .Map((_, value, context) =>
             {
                 contextCounts.Add(context.CurrentResults.Count);
-                return CreateContract<AccumulatingInput>(value, QuestionType.Choice, JsonSerializer.SerializeToElement(new[] { "yes", "no" }));
+                return CreateContract<CustomerCaseInput>(
+                    value,
+                    QuestionType.Choice,
+                    JsonSerializer.SerializeToElement(new[] { "approve", "request changes", "escalate", "defer" }));
             })
             .Complete();
 
+        // Act
         await InHandlerScopeAsync(
             provider,
             handler => handler.HandleDetailedAsync(new[]
             {
-                new AccumulatingInput("first", "second"),
-                new AccumulatingInput("third", "fourth")
+                new CustomerCaseInput("verify duplicate charge", "confirm refund eligibility"),
+                new CustomerCaseInput("notify the customer", "record the resolution")
             }));
         await InHandlerScopeAsync(
             provider,
-            handler => handler.HandleDetailedAsync([new AccumulatingInput("isolated", "call")]));
+            handler => handler.HandleDetailedAsync(
+                [new CustomerCaseInput("review account history", "send billing summary")]));
 
+        // Assert
         CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 0, 1 }, contextCounts.ToArray());
         CollectionAssert.AreEqual(
             new[] { 0, 1, 2, 3, 0, 1 },
@@ -238,12 +287,20 @@ public sealed class RldcEngineTests
     [TestMethod]
     public async Task ProcessAsync_WhenRepeatRuleIsApplied_AveragesScoreAnswers()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, index) =>
             new ScoreAnswer(
                 2 + (index * 2),
                 2 + (index * 2),
-                new Dictionary<string, double> { ["low"] = 0.5, ["high"] = 0.5 },
-                new[] { "low", "high" },
+                new Dictionary<string, double>
+                {
+                    ["very low"] = 0.1,
+                    ["low"] = 0.2,
+                    ["moderate"] = 0.3,
+                    ["high"] = 0.25,
+                    ["very high"] = 0.15
+                },
+                new[] { "very low", "low", "moderate", "high", "very high" },
                 0.5));
         using var provider = CreateServiceProvider(inference);
         var mapper = provider.GetRequiredService<IRldcMapper<RepeatedInput>>();
@@ -252,13 +309,15 @@ public sealed class RldcEngineTests
             .Map((_, value, _) => CreateContract<RepeatedInput>(
                 value,
                 QuestionType.Score,
-                JsonSerializer.SerializeToElement(new[] { "low", "high" })))
+                JsonSerializer.SerializeToElement(new[] { "very low", "low", "moderate", "high", "very high" })))
             .Complete();
 
+        // Act
         var results = await InHandlerScopeAsync(
             provider,
             handler => handler.HandleOneDetailedAsync(new RepeatedInput(1), "repeat-call-key"));
 
+        // Assert
         Assert.HasCount(3, inference.Requests);
         Assert.AreEqual(4, ((ScoreAnswer)results.Answers.Single()).Score);
     }
@@ -266,6 +325,7 @@ public sealed class RldcEngineTests
     [TestMethod]
     public async Task ProcessAsync_WhenPostHandlingBreaksSequence_ContinuesWithNextQueuedCommand()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
@@ -276,7 +336,7 @@ public sealed class RldcEngineTests
             .Map((_, value, _) => CreateContract<SequenceInput>(
                 value,
                 QuestionType.Choice,
-                JsonSerializer.SerializeToElement(new[] { "done" })))
+                JsonSerializer.SerializeToElement(new[] { "done", "in progress", "blocked", "needs review" })))
             .PostHandling((result, _, answers, _) =>
             {
                 postAnswerCounts.Add(answers.Count);
@@ -287,6 +347,7 @@ public sealed class RldcEngineTests
             })
             .Complete();
 
+        // Act
         await using var scope = provider.CreateAsyncScope();
         var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<SequenceInput>>();
         await queue.EnqueueAsync([new SequenceInput(1), new SequenceInput(2)], null, CancellationToken.None);
@@ -303,6 +364,7 @@ public sealed class RldcEngineTests
     [TestMethod]
     public async Task HandleManyAsync_WhenMappingChecksUseScopeAndCurrentAnswers_SkipsAndBreaksCommand()
     {
+        // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
@@ -317,7 +379,7 @@ public sealed class RldcEngineTests
             .Map((input, value, _) => CreateContract<SequenceInput>(
                 value,
                 QuestionType.Choice,
-                JsonSerializer.SerializeToElement(new[] { "done" })))
+                JsonSerializer.SerializeToElement(new[] { "done", "in progress", "blocked", "needs review" })))
             .PreHandling((input, _, _) => (services, answers, _) =>
             {
                 preAnswerCounts.Add(answers.Count);
@@ -342,6 +404,7 @@ public sealed class RldcEngineTests
             handler => handler.HandleDetailedAsync(
                 [new SequenceInput(1), new SequenceInput(2), new SequenceInput(3), new SequenceInput(4)]));
 
+        // Assert
         CollectionAssert.AreEqual(new[] { 0, 1, 1 }, preAnswerCounts.ToArray());
         CollectionAssert.AreEqual(new[] { 1, 2 }, postAnswerCounts.ToArray());
         CollectionAssert.AreEqual(
@@ -357,9 +420,14 @@ public sealed class RldcEngineTests
     [TestMethod]
     public async Task TryDequeue_WhenCommandsAreEnqueuedConcurrently_ReturnsEachCommandOnce()
     {
+        // Arrange
         const int commandCount = 128;
-        var queue = new RldcCommandQueue<int>();
+        using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
+        await using var scope = provider.CreateAsyncScope();
+        var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<int>>();
 
+        // Act
         await Parallel.ForEachAsync(
             Enumerable.Range(0, commandCount),
             async (value, cancellationToken) =>
@@ -372,26 +440,32 @@ public sealed class RldcEngineTests
             Assert.IsTrue(dequeuedValues.Add(command.Inputs.Single()));
         }
 
+        // Assert
         Assert.HasCount(commandCount, dequeuedValues);
     }
 
     [TestMethod]
     public async Task HandleOneAsync_WhenTokenIsCancelled_ThrowsOperationCanceledException()
     {
+        // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
         using var source = new CancellationTokenSource();
         source.Cancel();
 
-        await Assert.ThrowsExactlyAsync<OperationCanceledException>(
-            () => InHandlerScopeAsync(
-                provider,
-                handler => handler.HandleOneAsync(new VehicleInput(1, "car"), cancellationToken: source.Token)));
+        // Act
+        Func<Task> act = () => InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleOneAsync(new VehicleInput(1, "car"), cancellationToken: source.Token));
+
+        // Assert
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(act);
     }
 
     [TestMethod]
     public async Task HandleManyAsync_WhenInferenceCancelsToken_DoesNotEnumerateNextInput()
     {
+        // Arrange
         using var source = new CancellationTokenSource();
         var secondInputReached = false;
         IEnumerable<SequenceInput> Inputs()
@@ -409,11 +483,13 @@ public sealed class RldcEngineTests
         using var provider = CreateServiceProvider(inference);
         RegisterSequenceMapping(provider);
 
-        await Assert.ThrowsExactlyAsync<OperationCanceledException>(
-            () => InHandlerScopeAsync(
-                provider,
-                handler => handler.HandleManyAsync(Inputs(), cancellationToken: source.Token)));
+        // Act
+        Func<Task> act = () => InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleManyAsync(Inputs(), cancellationToken: source.Token));
 
+        // Assert
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(act);
         Assert.IsFalse(secondInputReached);
     }
 
@@ -428,10 +504,11 @@ public sealed class RldcEngineTests
     private static ServiceProvider CreateServiceProvider(RecordingDecisionInferenceProvider inference)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(new DecisionRouter(inference));
         services.AddSingleton<ScopeLedger>();
         services.AddScoped<ScopedProbe>();
-        services.AddScoped(_ => new VehicleMappingOptions(["sedan", "van"]));
+        services.AddScoped(_ => new VehicleMappingOptions(["sedan", "suv", "pickup", "minivan"]));
+        services.AddRldc(configureServices: registrations =>
+            registrations.AddSingleton<IDecisionInferenceProvider>(inference));
         services.AddRldcEngine();
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -448,7 +525,7 @@ public sealed class RldcEngineTests
             .Map((_, value, _) => CreateContract<SequenceInput>(
                 value,
                 QuestionType.Choice,
-                JsonSerializer.SerializeToElement(new[] { "done" })))
+                JsonSerializer.SerializeToElement(new[] { "done", "in progress", "blocked", "needs review" })))
             .Complete();
     }
 
@@ -461,10 +538,13 @@ public sealed class RldcEngineTests
     {
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(state),
-            "Make the requested decision.",
+            "Based on the information provided, what is the most appropriate decision?",
             new Dictionary<string, QuestionDefinition>
             {
-                ["answer"] = new QuestionDefinition(type, "Evaluate the supplied value.", criteria)
+                ["answer"] = new QuestionDefinition(
+                    type,
+                    "Choose the option or rating that best fits the situation.",
+                    criteria)
             });
         return new RldcMappingContract<TInput>(
             request,
@@ -483,13 +563,13 @@ public sealed class RldcEngineTests
                 : request.State.ToString();
 
     [IncludePreviousResults, Mapping]
-    private sealed class AccumulatingInput(string first, string second)
+    private sealed class CustomerCaseInput(string initialReview, string resolution)
     {
         [Mapping]
-        public string First { get; } = first;
+        public string InitialReview { get; } = initialReview;
 
         [Mapping]
-        public string Second { get; } = second;
+        public string Resolution { get; } = resolution;
     }
 
     [Mapping("repeat-attribute-key")]

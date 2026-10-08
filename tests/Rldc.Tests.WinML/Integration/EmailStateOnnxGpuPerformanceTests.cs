@@ -25,7 +25,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
     private const double P95Percentile = 0.95;
     private const double BytesPerMegabyte = 1024d * 1024d;
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
-    private static readonly string[] Options = ["phishing", "legitimate"];
+    private static readonly string[] Options = ["phishing", "legitimate", "marketing", "spam"];
 
     public TestContext TestContext { get; set; } = null!;
 
