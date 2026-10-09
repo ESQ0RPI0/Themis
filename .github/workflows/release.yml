@@ -9,9 +9,14 @@ concurrency:
   group: nuget-release-master
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   plan:
     runs-on: windows-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -25,16 +30,20 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - name: Test release version calculation
-        run: pwsh -NoProfile -File .\tests\ReleaseVersioning.Tests.ps1
+        run: python -m unittest discover -s .ci -p 'test_*.py' -v
       - name: Calculate release version
         id: version
-        run: pwsh -NoProfile -File .\.github\scripts\calculate-release-version.ps1
+        run: python .ci/release.py plan
 
   publish:
     needs: plan
     if: needs.plan.outputs.release == 'true'
     runs-on: windows-latest
+    timeout-minutes: 45
     environment:
       name: release
     permissions:
@@ -45,30 +54,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - name: Build solution
-        run: dotnet build .\Rldc.slnx --configuration Release --artifacts-path .\artifacts
+        run: dotnet build ./Rldc.slnx --configuration Release --artifacts-path ./artifacts
       - name: Run model-independent tests
         run: >-
-          dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj
+          dotnet test ./tests/Rldc.Tests/Rldc.Tests.csproj
           --configuration Release
-          --artifacts-path .\artifacts
+          --artifacts-path ./artifacts
           --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
       - name: Pack NuGet packages
         env:
           PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
-        run: |
-          $projects = @(
-            '.\src\Rldc.Common\Rldc.Common.csproj',
-            '.\src\Rldc.Core\Rldc.Core.csproj',
-            '.\src\Rldc.Inference\Rldc.Inference.csproj',
-            '.\src\Rldc\Rldc.csproj',
-            '.\modules\Rldc.Maf\Rldc.Maf.csproj',
-            '.\src\Rldc.Inference.WinML\Rldc.Inference.WinML.csproj'
-          )
-          foreach ($project in $projects) {
-            dotnet pack $project --configuration Release --output .\artifacts\packages "-p:Version=$env:PACKAGE_VERSION"
-            if ($LASTEXITCODE -ne 0) { throw "Packing failed: $project" }
-          }
+        run: python .ci/release.py pack
       - name: Authenticate to NuGet.org
         id: nuget-login
         uses: NuGet/login@v1
@@ -77,21 +77,10 @@ jobs:
       - name: Publish packages
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        run: |
-          $packages = @(
-            '.\artifacts\packages\Rldc.Common.${{ needs.plan.outputs.version }}.nupkg',
-            '.\artifacts\packages\Rldc.Core.${{ needs.plan.outputs.version }}.nupkg',
-            '.\artifacts\packages\Rldc.Inference.${{ needs.plan.outputs.version }}.nupkg',
-            '.\artifacts\packages\Rldc.${{ needs.plan.outputs.version }}.nupkg',
-            '.\artifacts\packages\Rldc.Maf.${{ needs.plan.outputs.version }}.nupkg',
-            '.\artifacts\packages\Rldc.Inference.WinML.${{ needs.plan.outputs.version }}.nupkg'
-          )
-          foreach ($package in $packages) {
-            if (-not (Test-Path $package)) { throw "Package not found: $package" }
-            dotnet nuget push $package --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
-            if ($LASTEXITCODE -ne 0) { throw "Publishing failed: $package" }
-          }
+          PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
+        run: python .ci/release.py publish
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ needs.plan.outputs.tag }}" --target "${{ github.sha }}" --title "${{ needs.plan.outputs.tag }}" --generate-notes
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+        run: python .ci/release.py create-release
