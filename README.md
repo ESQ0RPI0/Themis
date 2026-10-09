@@ -116,6 +116,19 @@ dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
   --filter "TestCategory=ModelIntegration"
 ```
 
+The Engine end-to-end tests use the same pinned ONNX bundle and production
+inference registration. They are also categorized as `EngineIntegration`; run
+only those tests with:
+
+```powershell
+dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=EngineIntegration"
+```
+
+Deterministic Engine behavior tests that do not require model inference remain
+in the `EngineUnit` category and run with the model-independent suite.
+
 The ONNX integrations cache under `RLDC_MODEL_PATH` when it is set, or under
 `%LOCALAPPDATA%\Rldc\test-models` otherwise. The full-precision default bundle
 is large. The INT8 test uses a separate smaller bundle and is not described as
