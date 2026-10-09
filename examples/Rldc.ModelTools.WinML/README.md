@@ -23,3 +23,10 @@ MAF can be included with `--scenario all --chat-model <ollama-model>`.
 Its accelerator is controlled by the configured Ollama server and is
 reported as provider-managed rather than as a verified GPU run. The tool is
 for local diagnostics and is not a NuGet package.
+
+## Model licenses
+
+This tool runs the model bundle you provide; it does not own or relicense
+those model assets. Before sharing a bundle, check its upstream license and
+notices. The [ModelTools guide](../Rldc.ModelTools/README.md#model-licenses-and-notices)
+explains which root-level notice files the packers preserve.

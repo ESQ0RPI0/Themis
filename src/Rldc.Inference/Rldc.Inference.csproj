@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>ONNX and Laya GGUF inference and artifact-bundle tooling for Rldc.</Description>
+    <Description>Prepared ONNX and Laya GGUF inference, bundle validation, and model packing for Rldc.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

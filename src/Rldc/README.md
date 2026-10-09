@@ -1,9 +1,13 @@
-# Rldc composition root
+# Rldc
 
-`Rldc` is the dependency-injection composition root for the typed-decision
-SDK. Typed decision inference uses prepared ONNX bundles through
-`Rldc.Inference`; conversational inference can also use an Ollama server
-running on the local machine.
+`Rldc` is the usual starting point for a .NET application that needs structured
+model decisions. Register it with dependency injection, provide a compatible
+prepared ONNX bundle, and use typed answers in application code instead of
+parsing free-form model text.
+
+The package targets .NET 10. Its dependencies include the default inference
+and routing components. Conversational inference is separate; add a provider
+such as Ollama or the `Rldc.Maf` adapter when you need chat.
 
 For the simplest local client, point Rldc at a prepared ONNX bundle:
 
@@ -21,6 +25,10 @@ manifest `modelId` as the default route. Requests without an explicit model
 are sent to that single bundle instead of language aliases such as `english`.
 An explicit `DefaultModel` or request model must match the manifest ID.
 `RLDC_MODEL_PATH` is not needed for this direct-bundle setup.
+
+Rldc does not train or include models. Prepare or obtain the model bundle
+separately; see the root README's
+[model setup guide](https://github.com/ESQ0RPI0/Rldc#configure-a-model).
 
 To resolve a bundle by local name instead, configure `Model` and set
 `RLDC_MODEL_PATH` to the absolute directory containing bundles and downloaded
@@ -82,3 +90,9 @@ name; a model name on the request takes precedence. Resolve
 server. Ollama must be running and the selected model must already be
 available locally; Rldc does not download Ollama models. Ollama settings are
 typed configuration and do not require environment variables.
+
+## License
+
+The Rldc package code is licensed under MIT, and its NuGet package includes
+the license text. Dependencies and any model assets keep their own license
+terms; review those terms separately before redistribution.

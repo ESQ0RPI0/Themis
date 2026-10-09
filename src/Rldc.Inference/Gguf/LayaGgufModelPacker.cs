@@ -78,11 +78,18 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         Directory.CreateDirectory(output);
         var isLocal = Directory.Exists(request.Source);
         ModelArtifactReference? reference = null;
-        IReadOnlyCollection<string> repositoryFiles = requiredFiles;
-        IModelDownloader? downloader = null;
+        IReadOnlyCollection<string> repositoryFiles;
         if (isLocal)
         {
             var localRoot = Path.GetFullPath(request.Source);
+            repositoryFiles = Directory
+                .EnumerateFiles(localRoot, "*", SearchOption.TopDirectoryOnly)
+                .Select(static path => new FileInfo(path).Name)
+                .ToArray();
+            requiredFiles = requiredFiles
+                .Concat(ModelLicenseNoticeFiles.Select(repositoryFiles))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
             foreach (var file in requiredFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -95,13 +102,17 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         else
         {
             ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
-            downloader = ModelDownloaderResolution.Resolve(_services);
+            var downloader = ModelDownloaderResolution.Resolve(_services);
             reference = HuggingFaceModelReferenceParser.Parse(
                 request.Source,
                 string.Equals(request.Revision, "main", StringComparison.Ordinal)
                     ? DefaultRevision
                     : request.Revision);
             repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
+            requiredFiles = requiredFiles
+                .Concat(ModelLicenseNoticeFiles.Select(repositoryFiles))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
             foreach (var file in requiredFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();

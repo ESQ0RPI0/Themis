@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Microsoft Agent Framework and Microsoft.Extensions.AI adapters for Rldc.</Description>
+    <Description>Expose Rldc conversational inference through Microsoft.Extensions.AI and Microsoft Agent Framework.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

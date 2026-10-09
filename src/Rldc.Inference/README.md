@@ -137,3 +137,14 @@ extension seams are `IModelPacker`, `IDecisionInferenceProvider`, and
 `IServiceCollection`. A custom packer can receive additional author-specific
 options from DI rather than expanding the shared `ModelPackRequest` for
 unrelated model families.
+
+## License and model notices
+
+The Rldc inference code is licensed under MIT, and the NuGet package includes
+the Rldc license text. Model weights and tokenizers are separate assets with
+their own terms; they are not relicensed by Rldc or included in this NuGet
+package. The built-in packers copy root-level `LICENSE`, `LICENCE`, `NOTICE`,
+`COPYING`, and `COPYRIGHT` files from a source repository when present
+(including common extensions and suffixes). Check the upstream terms yourself
+and supply any required notices that are not available as root-level files
+before redistributing a bundle.

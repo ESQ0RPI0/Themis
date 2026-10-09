@@ -1,24 +1,23 @@
 # Rldc.Maf
 
-`Rldc.Maf` exposes the existing Rldc conversational provider through
-Microsoft.Extensions.AI and Microsoft Agent Framework.
+Use `Rldc.Maf` when an application already uses Microsoft Agent Framework or
+`Microsoft.Extensions.AI` and wants to connect that conversational flow to
+Rldc. The package adapts a registered `IInferenceProvider` into an
+`IChatClient` and agent factory; it does not turn typed decision inference
+into chat or provide a model by itself.
 
-When resolving a typed decision bundle by local name, set `RLDC_MODEL_PATH`
-to an absolute model-data directory. A prepared local ONNX bundle can instead
-be configured directly with `RldcOptions.ModelBundleDirectory`, which does
-not require that variable. Private Hugging Face credentials are read only
-from `HF_TOKEN`.
+The package targets .NET 10. It registers Rldc services and the adapter;
+provide a conversational inference provider and its model separately.
 
 ```csharp
 services.AddRldcMaf(
-    maf =>
+    configure: maf =>
     {
-        maf.Model = "english";
+        maf.Model = "chat-model";
         maf.Temperature = 0.2;
         maf.MaxOutputTokens = 512;
         maf.TopP = 0.9;
     },
-    configureRldc: rldc => rldc.Model = "laya-production",
     configureServices: registrations =>
         registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>());
 ```
@@ -46,3 +45,10 @@ var agent = serviceProvider
 Typed application-input mapping is provided by the separate `Rldc.Engine`
 project; see the root README for its attributes, runtime criteria, and keyed
 mapping examples.
+
+## License
+
+Rldc's adapter code is licensed under MIT, and the NuGet package includes the
+Rldc license text. Its Microsoft Agent Framework and `Microsoft.Extensions.AI`
+dependencies retain their own terms; model assets and providers are also
+separately licensed.

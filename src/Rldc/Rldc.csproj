@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Dependency-injection registration and default runtime configuration for Rldc.</Description>
+    <Description>Typed model decisions for .NET apps, with dependency-injection registration and a default ONNX runtime.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>

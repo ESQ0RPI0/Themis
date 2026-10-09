@@ -47,6 +47,14 @@ internal sealed class LayaOnnxModelPacker(IServiceProvider services) : IModelPac
                 output,
                 cancellationToken).ConfigureAwait(false));
 
+        foreach (var noticeFile in ModelLicenseNoticeFiles.Select(repositoryFiles))
+            copiedFiles.Add(await DownloadAsync(
+                downloader,
+                reference,
+                noticeFile,
+                output,
+                cancellationToken).ConfigureAwait(false));
+
         if (repositoryFiles.Contains(request.ConfigFile, StringComparer.Ordinal))
             copiedFiles.Add(await DownloadAsync(
                 downloader,

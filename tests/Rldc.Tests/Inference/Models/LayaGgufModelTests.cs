@@ -104,6 +104,40 @@ public sealed class LayaGgufModelTests
     }
 
     [TestMethod]
+    public async Task LayaGgufPacker_WhenSourceContainsLicenseNotices_CopiesThemIntoBundle()
+    {
+        var source = Path.Combine(_root, "source");
+        var outputRoot = Path.Combine(_root, "output");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(outputRoot);
+        CreateLocalSourceArtifacts(source);
+        const string licenseText = "Model license text";
+        const string noticeText = "Attribution notice";
+        File.WriteAllText(Path.Combine(source, "LICENSE"), licenseText);
+        File.WriteAllText(Path.Combine(source, "NOTICE.md"), noticeText);
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var packer = new LayaGgufModelPacker(services);
+
+        await packer.PackAsync(new ModelPackRequest
+        {
+            Source = source,
+            OutputDirectory = "bundle",
+            ModelRootDirectory = outputRoot
+        });
+
+        var bundlePath = Path.Combine(outputRoot, "bundle");
+        using var bundle = LayaGgufBundle.Load(bundlePath);
+        Assert.AreEqual(licenseText, File.ReadAllText(Path.Combine(bundlePath, "LICENSE")));
+        Assert.AreEqual(noticeText, File.ReadAllText(Path.Combine(bundlePath, "NOTICE.md")));
+        CollectionAssert.AreEquivalent(
+            new[] { "LICENSE", "NOTICE.md" },
+            bundle.Manifest.Files
+                .Select(static file => file.Path)
+                .Where(static path => path is "LICENSE" or "NOTICE.md")
+                .ToArray());
+    }
+
+    [TestMethod]
     public void LlamaCppEmbeddingResponseParser_WhenPerTokenEmbeddingsAreReturned_ParsesVectors()
     {
         using var response = JsonDocument.Parse(

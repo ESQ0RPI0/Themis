@@ -186,3 +186,13 @@ setup plus GPU first/warm latency measurements. Compare these with the CPU
 first/warm measurements reported by `LayaOnnxIntegrationTests` in
 `Rldc.Tests`; both use the same pinned model and typed request. The DirectML
 test is inconclusive when DirectML is not available.
+
+## Model licenses and notices
+
+ModelTools is an Rldc repository tool and is not a NuGet package. Its built-in
+packers copy root-level `LICENSE`, `LICENCE`, `NOTICE`, `COPYING`, and
+`COPYRIGHT` files from the model source when present (including common
+extensions and suffixes) so they travel with the prepared bundle. This does
+not verify that the model may be used or redistributed. Check the license
+for every model, tokenizer, and other source artifact, then include any
+required notices that are not provided in those files before sharing a bundle.

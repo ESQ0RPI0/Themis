@@ -1,43 +1,64 @@
 # Rldc
 
-Rldc is a .NET 10 typed-decision library modeled after the Laya/RLCD API.
-Typed decisions use prepared ONNX bundles or an optional Laya GGUF bundle
-served through llama.cpp; conversational inference also supports models
-served by a local Ollama installation.
+An application often needs a decision it can act on—not another paragraph of
+model-generated text. It may need to route a support ticket, choose an option,
+or score a result, then pass that answer through ordinary .NET code.
 
-## Projects
+Rldc is a .NET 10 library for that boundary: your application sends context and
+typed questions to an inference provider, and receives structured answers
+instead of having to parse free-form text. Rldc handles decision contracts,
+routing, and model execution; your application keeps control of its data,
+business rules, and next steps.
 
-- `Rldc.Common` contains decision contracts and shared value types.
-- `Rldc.Core` contains routing, orchestration, provider abstractions, and
-  generic model-packing contracts/registry.
-- `Rldc` is the dependency-injection composition root.
-- `Rldc.Inference` acquires, validates, tokenizes, and executes ONNX bundles,
-  provides Laya GGUF inference through an external llama.cpp embeddings
-  endpoint, and provides the Ollama conversational provider.
-- `Rldc.Inference.WinML` provides an opt-in Windows ML runtime adapter for
-  Windows-targeted applications; plain ONNX Runtime remains the default.
-- `Rldc.Engine` maps application inputs into decision requests and processes
-  queued commands through the RLDC decision router; it is not packaged yet.
-- `Rldc.ModelTools` provides a guided CLI for quick CPU tests, model packing,
-  and bundle validation; it remains a repository tool and is not packaged.
-- `Rldc.ModelTools.WinML` is the Windows-targeted companion CLI for explicit
-  WinML GPU quick tests; it is also not packaged.
-- `Rldc.TestSupport` downloads and caches pinned public model bundles for
-  integration tests.
-- `Rldc.Tests.WinML` contains Windows ML registration tests and GPU
-  integrations selectable by test category.
-- `Rldc.Maf` adapts Rldc conversational inference to Microsoft Agent Framework
-  and `IChatClient`.
-- `Rldc.Tests` contains MSTest coverage and is not packaged.
+For decisions, Rldc runs a prepared, compatible ONNX model by default. It also
+supports an optional Laya GGUF bundle through an external llama.cpp embeddings
+server. Conversational inference is a separate path and can use a local Ollama
+server. Rldc does not train models or include model weights in its NuGet
+packages; model files and their licenses remain separate.
 
-The .NET 10 NuGet packages are published separately: `Rldc.Common`,
-`Rldc.Core`, `Rldc`, `Rldc.Inference`, and `Rldc.Maf`.
-`Rldc.Inference.WinML` is an optional package for Windows applications.
-Most applications should reference only `Rldc`; its runtime dependencies are
-resolved transitively. Add `Rldc.Maf` only for the Microsoft Agent Framework
-adapter, or `Rldc.Inference.WinML` only when opting into Windows ML. The
-separately published `Common`, `Core`, and `Inference` packages remain
-available for consumers who need their lower-level contracts directly.
+## Choose a package
+
+Most applications can start with `Rldc`; its dependencies are resolved
+transitively. Add another package only when you need that integration:
+
+| Package | Add it when you need |
+| --- | --- |
+| `Rldc` | The usual starting point: dependency-injection registration and default runtime configuration. |
+| `Rldc.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
+| `Rldc.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
+| `Rldc.Inference` | Direct access to inference providers, artifact handling, and model packers. |
+| `Rldc.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
+| `Rldc.Common` | Shared request, response, and typed-answer contracts. |
+
+The packages target .NET 10; `Rldc.Inference.WinML` targets Windows. The
+repository also contains `Rldc.Engine` (application-input mapping and queued
+command handling) and `Rldc.ModelTools` (model packing and local diagnostics).
+Those projects are not published as NuGet packages.
+
+## Get started
+
+Install the main package:
+
+```powershell
+dotnet add package Rldc
+```
+
+Then point the service registration at a prepared Rldc-compatible ONNX bundle:
+
+```csharp
+services.AddRldc(options =>
+{
+    options.ModelBundleDirectory = @"C:\models\support-triage";
+});
+```
+
+The bundle must already contain the model, tokenizer, and Rldc manifest; Rldc
+does not download or prepare a model in this configuration. See
+[Configure a model](#configure-a-model) for local paths and download options,
+or the [ModelTools guide](examples/Rldc.ModelTools/README.md) to prepare a
+supported bundle. If you are using conversational inference, add `Rldc.Maf`
+only when you need the MAF adapter and configure a conversational provider
+(for example, a local Ollama server).
 
 ## NuGet releases
 
@@ -502,17 +523,28 @@ rejected rather than guessed.
 
 ## Licensing
 
-Rldc source and NuGet packages are licensed under MIT. The NuGet packages
-declare `MIT`; that license applies to Rldc's own package contents, not to
-separately acquired model assets or package dependencies. The pinned Laya
-ONNX and GGUF repositories currently declare Apache-2.0 and are downloaded or
-packed separately; they are not included in the Rldc NuGet packages. Preserve
-the applicable upstream license and any `NOTICE` when redistributing a model
-bundle. The current packers do not copy upstream license or `NOTICE` files, so
-their output is not self-contained for model redistribution. Check the source
-license for any user-selected model or tokenizer as well.
+Rldc's original source code and documentation are licensed under MIT; see
+[`LICENSE`](LICENSE). Each Rldc NuGet package declares the `MIT` SPDX license
+expression and includes that license text. MIT allows use, modification,
+redistribution, and sale, provided the copyright and permission notice remain
+with copies or substantial portions. It is provided without warranty or
+liability.
 
-The optional `Rldc.Inference.WinML` package depends on
-`Microsoft.Windows.AI.MachineLearning`, which carries Microsoft's separate
-software license terms. The Rldc MIT license does not relicense that
-dependency; review its terms before redistributing its runtime components.
+That license covers Rldc's own work; it does not change the terms for package
+dependencies, model weights, tokenizers, or other external assets. The pinned
+Laya ONNX and GGUF sources declare Apache-2.0, and their model files are
+acquired separately rather than shipped in Rldc NuGet packages. The built-in
+packers preserve root-level `LICENSE`, `LICENCE`, `NOTICE`, `COPYING`, and
+`COPYRIGHT` files (including common extensions and suffixes) when those files
+are present in the source repository. This is a convenience, not a license
+check: before redistributing a bundle, verify the terms for every included
+artifact and add any required notices that the source does not provide as
+files. The optional `Rldc.Inference.WinML` package depends on
+`Microsoft.Windows.AI.MachineLearning`, which has separate Microsoft terms.
+
+The MIT license is intentionally permissive and is not a promise that every
+model or dependency can be redistributed under MIT. Rldc does not train models
+or grant rights to assets selected by an application author. MIT does not
+contain an express patent grant or grant trademark rights. If explicit patent
+terms are important, consider Apache-2.0 only after confirming the project has
+the rights to relicense every contribution.
