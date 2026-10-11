@@ -11,6 +11,7 @@
     <Project Path="src/Rldc.Common/Rldc.Common.csproj" />
     <Project Path="src/Rldc.Core/Rldc.Core.csproj" />
     <Project Path="src/Rldc.Inference.WinML/Rldc.Inference.WinML.csproj" />
+    <Project Path="src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj" />
     <Project Path="src/Rldc.Inference/Rldc.Inference.csproj" />
     <Project Path="src/Rldc/Rldc.csproj" />
   </Folder>

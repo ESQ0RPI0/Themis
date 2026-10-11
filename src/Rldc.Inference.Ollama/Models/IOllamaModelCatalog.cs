@@ -1,6 +1,6 @@
 namespace Rldc.Inference.Models;
 
-/// <summary>Discovers models available from a local Ollama server.</summary>
+/// <summary>Discovers models available from an Ollama conversational inference server.</summary>
 public interface IOllamaModelCatalog
 {
     /// <summary>Lists the names of models available to the configured Ollama server.</summary>

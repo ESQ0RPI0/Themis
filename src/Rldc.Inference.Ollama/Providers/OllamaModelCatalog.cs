@@ -4,7 +4,7 @@ using Rldc.Inference.Models;
 
 namespace Rldc.Inference.Providers;
 
-/// <summary>Reads the available model names from an Ollama server.</summary>
+/// <summary>Reads the available model names from an Ollama conversational inference server.</summary>
 public sealed class OllamaModelCatalog(HttpClient httpClient) : IOllamaModelCatalog
 {
     private readonly HttpClient _httpClient =

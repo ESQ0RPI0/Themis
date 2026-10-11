@@ -14,4 +14,19 @@ public sealed class RldcMafOptions
 
     /// <summary>Gets or sets the default nucleus-sampling probability when a chat request omits it.</summary>
     public double TopP { get; set; } = 1;
+
+    /// <summary>Gets or sets whether function tools may be sent to the provider.</summary>
+    public bool EnableToolCalls { get; set; }
+
+    /// <summary>Gets or sets whether JSON response formats may be sent to the provider.</summary>
+    public bool EnableStructuredOutput { get; set; }
+
+    /// <summary>Gets or sets whether the adapter uses provider streaming instead of buffered responses.</summary>
+    public bool EnableStreaming { get; set; }
+
+    /// <summary>Gets or sets default stop sequences for providers that support them.</summary>
+    public IReadOnlyList<string>? StopSequences { get; set; }
+
+    /// <summary>Gets or sets an optional default deterministic sampling seed.</summary>
+    public long? Seed { get; set; }
 }

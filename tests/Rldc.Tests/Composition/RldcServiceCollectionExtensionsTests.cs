@@ -7,6 +7,7 @@ using Rldc.Core.Interfaces;
 using Rldc.Inference;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Models;
+using Rldc.Inference.Ollama.Extensions;
 using Rldc.Inference.Providers;
 using Rldc.Tests.Models;
 
@@ -217,6 +218,20 @@ public sealed class RldcServiceCollectionExtensionsTests
         Assert.AreEqual(
             "qwen2.5:latest",
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<OllamaOptions>>().Value.DefaultModel);
+    }
+
+    [TestMethod]
+    public void AddRldcOllamaChat_WhenRegistered_DoesNotRegisterDecisionRuntime()
+    {
+        var services = new ServiceCollection();
+        services.AddRldcOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsFalse(services.Any(descriptor => descriptor.ServiceType == typeof(IDecisionInferenceProvider)));
+        Assert.IsInstanceOfType(
+            provider.GetRequiredService<IInferenceProvider>(),
+            typeof(OllamaInferenceProvider));
+        Assert.IsNotNull(provider.GetRequiredService<IOllamaModelCatalog>());
     }
 
     private static string CreateBundle(string modelId)

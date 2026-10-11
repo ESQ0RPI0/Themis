@@ -25,6 +25,7 @@ transitively. Add another package only when you need that integration:
 | --- | --- |
 | `Rldc` | The usual starting point: dependency-injection registration and default runtime configuration. |
 | `Rldc.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
+| `Rldc.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
 | `Rldc.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
 | `Rldc.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Rldc.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
@@ -82,7 +83,7 @@ Patch increments the patch component, minor increments the minor component
 and resets patch, and major increments major and resets minor and patch. A
 major bump from `0.x` advances to `1.0.0`. Before the first release tag, the
 baseline is the package version in `Directory.Build.targets` (currently
-`0.1.0-preview.1`). All six packages use the same calculated version. After
+`0.1.0-preview.1`). All seven packages use the same calculated version. After
 successful publication, the workflow creates a `vX.Y.Z` GitHub release.
 
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
@@ -313,19 +314,37 @@ services.AddRldcMaf(
         maf.Temperature = 0.2;
         maf.MaxOutputTokens = 512;
         maf.TopP = 0.9;
+        maf.EnableToolCalls = true;
+        maf.EnableStructuredOutput = true;
+        maf.EnableStreaming = true;
     },
     configureRldc: rldc => rldc.Model = "laya-production",
     configureServices: registrations =>
         registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>());
 ```
 
-The MAF options are defaults; values explicitly supplied through
+The MAF options are defaults; `ChatOptions.ModelId`, temperature, maximum
+output tokens, and top-p explicitly supplied through
 `Microsoft.Extensions.AI.ChatOptions` take precedence for each request. The
 MAF integration requires an `IInferenceProvider` for conversational inference.
 Applications can also replace `IRldcMafProvider` or `IChatClient` through the
 service callback. This is the conversational chat path; typed decision
 inference uses the separate `IDecisionInferenceProvider` contract and is not
 automatically exposed as an MAF chat backend.
+
+Tool calls, JSON response formats, and true streaming are opt-in through
+`RldcMafOptions`; all are disabled by default to preserve the existing
+text-only, buffered behavior. The built-in Ollama provider supports all three.
+Requests for unsupported content, tool modes, response formats, or provider
+capabilities fail with a descriptive `NotSupportedException` instead of being
+silently dropped. `ChatOptions.ModelId`, temperature, maximum output tokens,
+top-p, stop sequences, seed, and provider-neutral frequency/presence penalties
+are forwarded per request when supplied. Ollama does not support frequency or
+presence penalties and reports that explicitly.
+Non-streaming responses expose token usage through `ChatResponse.Usage`.
+Streaming token usage is attached to the final `ChatResponseUpdate` as the
+`rldc.usage` additional property because the current update contract has no
+standard usage member.
 
 ## Configure a model
 

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using System.Runtime.CompilerServices;
 
 namespace Rldc.Maf;
 
@@ -19,14 +18,13 @@ internal sealed class RldcMafChatClient(IRldcMafProvider provider) : IChatClient
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> chatMessages,
         ChatOptions? options = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
-        var response = await GetResponseAsync(chatMessages, options, cancellationToken).ConfigureAwait(false);
-        foreach (var update in response.ToChatResponseUpdates())
-            yield return update;
+        ArgumentNullException.ThrowIfNull(chatMessages);
+        return _provider.GetStreamingResponseAsync(chatMessages, options, cancellationToken);
     }
 
     /// <inheritdoc />

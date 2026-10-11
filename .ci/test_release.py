@@ -1,9 +1,15 @@
 import unittest
 
-from release import get_release_plan
+from release import PACKAGES, get_release_plan
 
 
 class ReleasePlanTests(unittest.TestCase):
+    def test_ollama_provider_package_is_published(self) -> None:
+        self.assertIn(
+            ("src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj", "Rldc.Inference.Ollama"),
+            PACKAGES,
+        )
+
     def test_patch_bump_from_preview_baseline(self) -> None:
         plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] fix #patch"])
         self.assertEqual("patch", plan.bump)

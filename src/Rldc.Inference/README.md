@@ -1,19 +1,21 @@
 # Rldc.Inference
 
 `Rldc.Inference` validates prepared ONNX and Laya GGUF bundles, runs typed
-inference, provides keyed model packers, and includes the Ollama conversational
-provider.
+inference, and provides keyed model packers. Ollama conversational inference is
+implemented by `Rldc.Inference.Ollama`, a provider package that does not depend
+on ONNX Runtime or tokenizers.
 
 The package targets `net10.0` and provides the default ONNX Runtime path.
 Windows applications can add the optional `Rldc.Inference.WinML` package and
 call `AddRldcWinML()` from `Rldc.Inference.Extensions` to enable Windows ML
 execution-provider discovery.
 
-The Rldc composition root's `AddRldcOllama()` method registers an
-`IInferenceProvider` for a running local Ollama server and an
-`IOllamaModelCatalog` for discovering its available models. Configure its
-endpoint and optional default model through `OllamaOptions`; this does not
-replace ONNX decision inference.
+For compatibility, the Rldc composition root continues to expose
+`AddRldcOllama()`. Chat-only applications can reference
+`Rldc.Inference.Ollama` directly and call `AddRldcOllamaChat()` to register an
+`IInferenceProvider` and `IOllamaModelCatalog` without registering decision
+inference. Configure the endpoint and optional default model through
+`OllamaOptions`; this does not replace ONNX decision inference.
 
 ## Hugging Face downloads
 

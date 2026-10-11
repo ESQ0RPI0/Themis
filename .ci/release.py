@@ -30,6 +30,7 @@ PACKAGES = (
     ("src/Rldc.Common/Rldc.Common.csproj", "Rldc.Common"),
     ("src/Rldc.Core/Rldc.Core.csproj", "Rldc.Core"),
     ("src/Rldc.Inference/Rldc.Inference.csproj", "Rldc.Inference"),
+    ("src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj", "Rldc.Inference.Ollama"),
     ("src/Rldc/Rldc.csproj", "Rldc"),
     ("modules/Rldc.Maf/Rldc.Maf.csproj", "Rldc.Maf"),
     ("src/Rldc.Inference.WinML/Rldc.Inference.WinML.csproj", "Rldc.Inference.WinML"),
