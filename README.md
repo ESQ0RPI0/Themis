@@ -63,38 +63,53 @@ only when you need the MAF adapter and configure a conversational provider
 
 ## NuGet releases
 
-CI builds and tests pull requests and pushes to `master`. The release workflow
-checks commits on `master`; ordinary commits do not publish packages. To
-request a release, include both `[RELEASE]` and exactly one of `#patch`,
-`#minor`, or `#major` in the commit message. For example:
+CI builds and tests pull requests and pushes to `master`. On pushes to
+`master`, the release workflow processes unhandled version directives and
+updates the shared package version and root `changelog.md` as needed. Changelog
+entries use the marked commits' subjects; version and changelog changes are
+committed by the Actions bot.
+
+Use one of `#patch`, `#minor`, or `#major` to update the shared package version
+without publishing a release. The change is written to `Directory.Build.targets`
+and the commit subject is added to `changelog.md`. For example:
+
+```text
+Add provider capability #minor
+```
+
+Add `[RELEASE]` to publish all packages at the version currently stored in
+`Directory.Build.targets`, without changing that version:
+
+```text
+[RELEASE] Publish current package version
+```
+
+Combining `[RELEASE]` with one version marker both updates the version and
+publishes at the updated version:
 
 ```text
 [RELEASE] Add provider capability #minor
 ```
 
-The workflow examines all commits since the latest reachable `vX.Y.Z` release
-tag and uses the highest bump requested by those commits. Commits without
-release markers are included in the release if they are between that tag and
-the release commit, but do not affect the version. A commit containing either
-marker without the other, or multiple bump markers, fails version planning
-instead of silently releasing.
-
 Patch increments the patch component, minor increments the minor component
 and resets patch, and major increments major and resets minor and patch. A
-major bump from `0.x` advances to `1.0.0`. Before the first release tag, the
-baseline is the package version in `Directory.Build.targets` (currently
-`0.1.0-preview.1`). All seven packages use the same calculated version. After
-successful publication, the workflow creates a `vX.Y.Z` GitHub release.
+major bump from `0.x` advances to `1.0.0`. When several unhandled commits are
+processed together, the highest bump is applied once; a commit may contain at
+most one recognized bump marker. All seven packages use the shared version.
+Successful `[RELEASE]` processing publishes the NuGet packages and creates a
+matching `v<package-version>` GitHub release/tag. Pull requests run validation
+only and do not update the version or changelog.
 
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
 `ESQ0RPI0`, repository `Rldc`, workflow file `release.yml`, and GitHub
 environment `release`. Add the NuGet.org profile username as the repository
 secret `NUGET_USER`; no long-lived NuGet API key is stored in GitHub. Protect
-the `master` branch and restrict release permissions so only reviewed commits
-can request publication. Scope the NuGet policy to the six Rldc package IDs
-and allow publishing new packages and versions. Restrict the GitHub `release`
-environment to `master`; configure environment approvals if releases should
-require manual approval.
+the `master` branch and allow the GitHub Actions bot to push the workflow's
+version/changelog updates. Restrict release permissions so only reviewed
+commits can request publication. Scope the NuGet policy to the Rldc package
+IDs and allow publishing new packages and versions. Restrict the GitHub
+`release` environment to `master`; configure environment approvals if releases
+should require manual approval.
 
 ## Run tests
 

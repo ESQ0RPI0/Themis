@@ -20,10 +20,6 @@ BUMP_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_])#(patch|minor|major)(?![A-Za-z0-9_-])",
     re.IGNORECASE,
 )
-RELEASE_TAG_PATTERN = re.compile(
-    r"^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$",
-    re.IGNORECASE,
-)
 BUMP_RANKS = {"patch": 1, "minor": 2, "major": 3}
 MAX_INT64 = 2**63 - 1
 PACKAGES = (
@@ -41,10 +37,18 @@ PACKAGES = (
 class ReleasePlan:
     has_release: bool
     bump: str | None
-    version: str | None
+    version: str
     tag: str | None
     release_commit_count: int
+    bump_commit_count: int
     base_version: str
+
+
+@dataclass(frozen=True)
+class Commit:
+    hash: str
+    subject: str
+    message: str
 
 
 def get_release_plan(base_version: str, commit_messages: list[str]) -> ReleasePlan:
@@ -56,49 +60,54 @@ def get_release_plan(base_version: str, commit_messages: list[str]) -> ReleasePl
 
     highest_bump: str | None = None
     release_commit_count = 0
+    bump_commit_count = 0
 
     for message in commit_messages:
         release_markers = list(RELEASE_PATTERN.finditer(message))
         bump_markers = list(BUMP_PATTERN.finditer(message))
-        if not release_markers and not bump_markers:
-            continue
-        if len(release_markers) != 1 or len(bump_markers) != 1:
+        if len(release_markers) > 1 or len(bump_markers) > 1:
             raise ValueError(
-                "Invalid release directive in commit message. Include exactly one "
-                "[RELEASE] and exactly one #patch, #minor, or #major marker. "
+                "Invalid release directive in commit message. Include at most one "
+                "[RELEASE] and at most one #patch, #minor, or #major marker. "
                 f"Message: {message}"
             )
 
-        release_commit_count += 1
+        if release_markers:
+            release_commit_count += 1
+        if not bump_markers:
+            continue
+
+        bump_commit_count += 1
         bump = bump_markers[0].group(1).lower()
         if highest_bump is None or BUMP_RANKS[bump] > BUMP_RANKS[highest_bump]:
             highest_bump = bump
 
-    if release_commit_count == 0:
-        return ReleasePlan(False, None, None, None, 0, base_version)
+    version = base_version
+    if highest_bump is not None:
+        components = [
+            int(version_match.group(name))
+            for name in ("major", "minor", "patch")
+        ]
+        if any(component > MAX_INT64 for component in components):
+            raise OverflowError("Base package version component exceeds Int64.MaxValue.")
 
-    components = [
-        int(version_match.group(name))
-        for name in ("major", "minor", "patch")
-    ]
-    if any(component > MAX_INT64 for component in components):
-        raise OverflowError("Base package version component exceeds Int64.MaxValue.")
+        major, minor, patch = components
+        if highest_bump == "major":
+            major, minor, patch = _increment(major), 0, 0
+        elif highest_bump == "minor":
+            minor, patch = _increment(minor), 0
+        else:
+            patch = _increment(patch)
+        version = f"{major}.{minor}.{patch}"
 
-    major, minor, patch = components
-    if highest_bump == "major":
-        major, minor, patch = _increment(major), 0, 0
-    elif highest_bump == "minor":
-        minor, patch = _increment(minor), 0
-    else:
-        patch = _increment(patch)
-
-    version = f"{major}.{minor}.{patch}"
+    has_release = release_commit_count > 0
     return ReleasePlan(
-        True,
+        has_release,
         highest_bump,
         version,
-        f"v{version}",
+        f"v{version}" if has_release else None,
         release_commit_count,
+        bump_commit_count,
         base_version,
     )
 
@@ -135,8 +144,7 @@ def _repository_root() -> Path:
     ).resolve()
 
 
-def calculate_release_plan() -> tuple[ReleasePlan, str | None]:
-    repository_root = _repository_root()
+def _read_package_version(repository_root: Path) -> str:
     build_targets_path = repository_root / "Directory.Build.targets"
     build_targets = ET.parse(build_targets_path).getroot()
     package_group = next(
@@ -159,34 +167,146 @@ def calculate_release_plan() -> tuple[ReleasePlan, str | None]:
         raise ValueError(
             f"Could not read the package baseline version from '{build_targets_path}'."
         )
+    return base_version
 
+
+def _get_commit_range(repository_root: Path) -> str:
     release_tags = _run(
         ["git", "tag", "--merged", "HEAD", "--list", "v*", "--sort=-version:refname"],
         cwd=repository_root,
         capture_output=True,
     ).splitlines()
-    last_release_tag = next(
-        (tag for tag in release_tags if RELEASE_TAG_PATTERN.fullmatch(tag)),
+    latest_release_tag = next(
+        (
+            tag
+            for tag in release_tags
+            if tag.startswith("v") and VERSION_PATTERN.fullmatch(tag[1:])
+        ),
         None,
     )
-    commit_range = f"{last_release_tag}..HEAD" if last_release_tag else "HEAD"
+    return f"{latest_release_tag}..HEAD" if latest_release_tag else "HEAD"
+
+
+def _read_commits(repository_root: Path, commit_range: str) -> list[Commit]:
     commit_hashes = _run(
-        ["git", "log", "--format=%H", commit_range],
+        ["git", "log", "--format=%H", "--reverse", commit_range],
         cwd=repository_root,
         capture_output=True,
     ).splitlines()
-    commit_messages = [
-        _run(
+    commits = []
+    for commit_hash in commit_hashes:
+        subject = _run(
+            ["git", "show", "-s", "--format=%s", commit_hash],
+            cwd=repository_root,
+            capture_output=True,
+        ).strip()
+        message = _run(
             ["git", "show", "-s", "--format=%B", commit_hash],
             cwd=repository_root,
             capture_output=True,
         )
-        for commit_hash in commit_hashes
-    ]
+        commits.append(Commit(commit_hash, subject, message))
+    return commits
 
-    if last_release_tag:
-        base_version = last_release_tag[1:]
-    return get_release_plan(base_version, commit_messages), last_release_tag
+
+def _processed_commit_hashes(changelog_path: Path) -> set[str]:
+    if not changelog_path.exists():
+        return set()
+    return set(
+        re.findall(
+            r"<!-- commit:([0-9a-f]{40}) -->",
+            changelog_path.read_text(encoding="utf-8"),
+        )
+    )
+
+
+def _plan_unprocessed_commits(
+    base_version: str,
+    commits: list[Commit],
+    processed_hashes: set[str],
+) -> tuple[ReleasePlan, list[Commit]]:
+    messages = []
+    changelog_commits = []
+    for commit in commits:
+        if commit.hash in processed_hashes:
+            if RELEASE_PATTERN.search(commit.message):
+                messages.append("[RELEASE]")
+            continue
+
+        messages.append(commit.message)
+        if BUMP_PATTERN.search(commit.message):
+            changelog_commits.append(commit)
+
+    return get_release_plan(base_version, messages), changelog_commits
+
+
+def _update_package_version(repository_root: Path, version: str) -> None:
+    build_targets_path = repository_root / "Directory.Build.targets"
+    original_text = build_targets_path.read_text(encoding="utf-8")
+    root = ET.fromstring(original_text)
+    package_group = next(
+        (
+            group
+            for group in root.findall("PropertyGroup")
+            if group.get("Condition") == "'$(RldcNuGetPackage)' == 'true'"
+        ),
+        None,
+    )
+    version_node = package_group.find("Version") if package_group is not None else None
+    if version_node is None or not version_node.text:
+        raise ValueError(
+            f"Could not find the package version in '{build_targets_path}'."
+        )
+
+    current_version = version_node.text.strip()
+    old_element = f"<Version>{current_version}</Version>"
+    if original_text.count(old_element) != 1:
+        raise ValueError(
+            f"Expected one package version element in '{build_targets_path}'."
+        )
+    build_targets_path.write_text(
+        original_text.replace(old_element, f"<Version>{version}</Version>", 1),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def _update_changelog(changelog_path: Path, commits: list[Commit]) -> None:
+    if not commits:
+        return
+
+    content = changelog_path.read_text(encoding="utf-8")
+    section = "## Unreleased"
+    if section not in content:
+        content = f"# Changelog\n\n{section}\n\n"
+    lines = [
+        f"- {commit.subject} <!-- commit:{commit.hash} -->"
+        for commit in reversed(commits)
+    ]
+    before, after = content.split(section, maxsplit=1)
+    existing_entries = after.lstrip("\r\n")
+    updated_entries = "\n".join(lines)
+    separator = "\n\n" if existing_entries else "\n"
+    changelog_path.write_text(
+        f"{before}{section}\n\n{updated_entries}{separator}{existing_entries}".rstrip()
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def calculate_release_plan() -> tuple[ReleasePlan, Path, list[Commit], list[Commit]]:
+    repository_root = _repository_root()
+    base_version = _read_package_version(repository_root)
+    changelog_path = repository_root / "changelog.md"
+    commits = _read_commits(repository_root, _get_commit_range(repository_root))
+    processed_hashes = _processed_commit_hashes(changelog_path)
+    plan, changelog_commits = _plan_unprocessed_commits(
+        base_version,
+        commits,
+        processed_hashes,
+    )
+    return plan, repository_root, commits, changelog_commits
 
 
 def _write_github_output(plan: ReleasePlan, output_path: str) -> None:
@@ -197,35 +317,65 @@ def _write_github_output(plan: ReleasePlan, output_path: str) -> None:
         f"tag={plan.tag or ''}",
         f"base-version={plan.base_version}",
         f"release-commits={plan.release_commit_count}",
+        f"bump-commits={plan.bump_commit_count}",
     )
     with Path(output_path).open("a", encoding="utf-8", newline="\n") as output:
         output.write("\n".join(lines) + "\n")
 
 
 def plan_command() -> None:
-    plan, last_release_tag = calculate_release_plan()
+    plan, _, _, _ = calculate_release_plan()
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         _write_github_output(plan, output_path)
 
     if plan.has_release:
-        print(
-            f"Release requested: {plan.bump} {plan.base_version} -> "
-            f"{plan.version} from {plan.release_commit_count} commit(s)."
-        )
+        if plan.bump:
+            print(f"Release requested: {plan.bump} {plan.base_version} -> {plan.version}.")
+        else:
+            print(f"Release requested at the current package version {plan.version}.")
     else:
+        if plan.bump:
+            print(
+                f"Version update requested: {plan.bump} "
+                f"{plan.base_version} -> {plan.version}."
+            )
+        else:
+            print(f"No release or version directives found (version {plan.version}).")
+
+
+def process_command() -> None:
+    plan, repository_root, _, changelog_commits = calculate_release_plan()
+    if plan.bump:
+        _update_package_version(repository_root, plan.version)
+    _update_changelog(repository_root / "changelog.md", changelog_commits)
+
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        _write_github_output(plan, output_path)
+
+    if changelog_commits:
         print(
-            f"No release directives found since '{last_release_tag}' "
-            f"(baseline {plan.base_version})."
+            f"Recorded {len(changelog_commits)} commit(s) in changelog.md."
         )
+    if plan.bump:
+        print(f"Updated shared package version to {plan.version}.")
+    if plan.has_release:
+        print(f"Release requested at package version {plan.version}.")
+    elif not plan.bump:
+        print(f"No release or version directives found (version {plan.version}).")
 
 
 def pack_command() -> None:
-    version = os.environ.get("PACKAGE_VERSION")
-    if not version:
-        raise ValueError("PACKAGE_VERSION must be set to the planned release version.")
-
     repository_root = _repository_root()
+    version = _read_package_version(repository_root)
+    requested_version = os.environ.get("PACKAGE_VERSION")
+    if requested_version and requested_version != version:
+        raise ValueError(
+            f"PACKAGE_VERSION '{requested_version}' does not match the project "
+            f"version '{version}'."
+        )
+
     package_directory = repository_root / "artifacts" / "packages"
     package_directory.mkdir(parents=True, exist_ok=True)
     for project, _ in PACKAGES:
@@ -255,6 +405,13 @@ def publish_command() -> None:
         raise ValueError("NUGET_API_KEY must be set by NuGet Trusted Publishing.")
 
     repository_root = _repository_root()
+    project_version = _read_package_version(repository_root)
+    if version != project_version:
+        raise ValueError(
+            f"PACKAGE_VERSION '{version}' does not match the project "
+            f"version '{project_version}'."
+        )
+
     for _, package_id in PACKAGES:
         package = (
             repository_root
@@ -282,11 +439,11 @@ def publish_command() -> None:
 
 def create_release_command() -> None:
     tag = os.environ.get("RELEASE_TAG")
-    target = os.environ.get("GITHUB_SHA")
+    target = os.environ.get("RELEASE_TARGET")
     if not tag:
         raise ValueError("RELEASE_TAG must be set to the planned release tag.")
     if not target:
-        raise ValueError("GITHUB_SHA must be set to the triggering commit.")
+        raise ValueError("RELEASE_TARGET must be set to the versioned commit.")
     _run(
         [
             "gh",
@@ -307,6 +464,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Rldc CI and release helpers.")
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("plan", help="Calculate the release version and outputs.")
+    subparsers.add_parser(
+        "process",
+        help="Update the shared version and changelog, then write workflow outputs.",
+    )
     subparsers.add_parser("pack", help="Pack all NuGet projects at PACKAGE_VERSION.")
     subparsers.add_parser("publish", help="Publish all packages using NUGET_API_KEY.")
     subparsers.add_parser("create-release", help="Create the planned GitHub release.")
@@ -314,6 +475,7 @@ def main() -> None:
 
     commands = {
         "plan": plan_command,
+        "process": process_command,
         "pack": pack_command,
         "publish": publish_command,
         "create-release": create_release_command,

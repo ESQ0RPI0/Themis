@@ -1,56 +1,84 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from release import PACKAGES, get_release_plan
+from release import (
+    PACKAGES,
+    Commit,
+    _plan_unprocessed_commits,
+    _read_package_version,
+    _update_changelog,
+    _update_package_version,
+    get_release_plan,
+    pack_command,
+)
 
 
 class ReleasePlanTests(unittest.TestCase):
     def test_ollama_provider_package_is_published(self) -> None:
         self.assertIn(
-            ("src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj", "Rldc.Inference.Ollama"),
+            (
+                "src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj",
+                "Rldc.Inference.Ollama",
+            ),
             PACKAGES,
         )
 
-    def test_patch_bump_from_preview_baseline(self) -> None:
-        plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] fix #patch"])
+    def test_release_marker_alone_releases_current_version(self) -> None:
+        plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] publish package"])
+        self.assertTrue(plan.has_release)
+        self.assertIsNone(plan.bump)
+        self.assertEqual("0.1.0-preview.1", plan.version)
+        self.assertEqual("v0.1.0-preview.1", plan.tag)
+
+    def test_bump_marker_without_release_updates_version_only(self) -> None:
+        plan = get_release_plan("0.1.0-preview.1", ["fix #patch"])
+        self.assertFalse(plan.has_release)
         self.assertEqual("patch", plan.bump)
         self.assertEqual("0.1.1", plan.version)
-        self.assertEqual("v0.1.1", plan.tag)
+        self.assertIsNone(plan.tag)
 
-    def test_minor_bump(self) -> None:
+    def test_release_and_bump_together_update_version_and_release(self) -> None:
         plan = get_release_plan("0.1.0", ["[RELEASE] feature #minor"])
+        self.assertTrue(plan.has_release)
+        self.assertEqual("minor", plan.bump)
         self.assertEqual("0.2.0", plan.version)
+        self.assertEqual("v0.2.0", plan.tag)
 
     def test_major_bump_from_zero_major(self) -> None:
-        plan = get_release_plan("0.8.4", ["[RELEASE] breaking #major"])
+        plan = get_release_plan("0.8.4", ["breaking #major"])
+        self.assertFalse(plan.has_release)
         self.assertEqual("1.0.0", plan.version)
 
-    def test_highest_bump_and_commit_count(self) -> None:
+    def test_highest_bump_is_selected_independently_of_release_markers(self) -> None:
         plan = get_release_plan(
             "1.2.3",
             [
                 "ordinary change",
-                "[RELEASE] fix #patch",
-                "[release] feature #MINOR",
+                "fix #patch",
+                "[RELEASE] feature #MINOR",
                 "[RELEASE] breaking #major",
             ],
         )
+        self.assertTrue(plan.has_release)
         self.assertEqual("major", plan.bump)
         self.assertEqual("2.0.0", plan.version)
-        self.assertEqual(3, plan.release_commit_count)
+        self.assertEqual(2, plan.release_commit_count)
+        self.assertEqual(3, plan.bump_commit_count)
 
-    def test_unmarked_commits_do_not_release(self) -> None:
+    def test_unmarked_commits_keep_current_version(self) -> None:
         plan = get_release_plan("0.1.0-preview.1", ["ordinary change", "docs only"])
         self.assertFalse(plan.has_release)
-        self.assertIsNone(plan.version)
         self.assertIsNone(plan.bump)
+        self.assertEqual("0.1.0-preview.1", plan.version)
+        self.assertIsNone(plan.tag)
 
-    def test_release_marker_without_bump_is_invalid(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Invalid release directive"):
-            get_release_plan("0.1.0", ["[RELEASE] missing bump"])
-
-    def test_bump_without_release_marker_is_invalid(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Invalid release directive"):
-            get_release_plan("0.1.0", ["bump without release #patch"])
+    def test_release_with_unrecognized_hash_tag_keeps_current_version(self) -> None:
+        plan = get_release_plan("0.1.0", ["[RELEASE] publish #docs"])
+        self.assertTrue(plan.has_release)
+        self.assertIsNone(plan.bump)
+        self.assertEqual("0.1.0", plan.version)
 
     def test_multiple_bump_markers_are_invalid(self) -> None:
         with self.assertRaisesRegex(ValueError, "Invalid release directive"):
@@ -58,21 +86,137 @@ class ReleasePlanTests(unittest.TestCase):
 
     def test_multiple_release_markers_are_invalid(self) -> None:
         with self.assertRaisesRegex(ValueError, "Invalid release directive"):
-            get_release_plan(
-                "0.1.0",
-                ["[RELEASE] [release] ambiguous #patch"],
-            )
+            get_release_plan("0.1.0", ["[RELEASE] [release] publish"])
 
     def test_invalid_baseline_version_is_invalid(self) -> None:
         with self.assertRaisesRegex(ValueError, "Invalid base package version"):
-            get_release_plan("not-a-version", ["[RELEASE] fix #patch"])
+            get_release_plan("not-a-version", ["[RELEASE] publish"])
 
-    def test_invalid_marker_boundaries_do_not_request_release(self) -> None:
+    def test_invalid_marker_boundaries_do_not_request_a_bump(self) -> None:
         plan = get_release_plan(
             "0.1.0",
             ["invalid-prefix#patch", "invalid-suffix #patch_extra"],
         )
         self.assertFalse(plan.has_release)
+        self.assertIsNone(plan.bump)
+        self.assertEqual("0.1.0", plan.version)
+
+    def test_processed_bump_is_not_applied_twice(self) -> None:
+        commit = Commit("a" * 40, "fix #patch", "fix #patch")
+        plan, changelog_commits = _plan_unprocessed_commits(
+            "1.2.3",
+            [commit],
+            {commit.hash},
+        )
+        self.assertIsNone(plan.bump)
+        self.assertEqual("1.2.3", plan.version)
+        self.assertEqual([], changelog_commits)
+
+    def test_unprocessed_bump_selects_commit_subject_for_changelog(self) -> None:
+        commit = Commit("d" * 40, "fix inference", "fix inference\n\nDetails #patch")
+        plan, changelog_commits = _plan_unprocessed_commits(
+            "1.2.3",
+            [commit],
+            set(),
+        )
+        self.assertEqual("1.2.4", plan.version)
+        self.assertEqual([commit], changelog_commits)
+        self.assertEqual("fix inference", changelog_commits[0].subject)
+
+    def test_release_only_commit_does_not_create_changelog_entry(self) -> None:
+        commit = Commit("e" * 40, "[RELEASE] publish", "[RELEASE] publish")
+        plan, changelog_commits = _plan_unprocessed_commits(
+            "1.2.3",
+            [commit],
+            set(),
+        )
+        self.assertTrue(plan.has_release)
+        self.assertEqual([], changelog_commits)
+
+    def test_processed_combined_commit_keeps_release_intent_without_bumping_again(self) -> None:
+        commit = Commit("b" * 40, "[RELEASE] fix #patch", "[RELEASE] fix #patch")
+        plan, changelog_commits = _plan_unprocessed_commits(
+            "1.2.4",
+            [commit],
+            {commit.hash},
+        )
+        self.assertTrue(plan.has_release)
+        self.assertIsNone(plan.bump)
+        self.assertEqual("1.2.4", plan.version)
+        self.assertEqual([], changelog_commits)
+
+
+class VersionAndChangelogTests(unittest.TestCase):
+    def test_reads_package_version_from_shared_build_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Directory.Build.targets").write_text(
+                "<Project>\n"
+                "  <PropertyGroup Condition=\"'$(RldcNuGetPackage)' == 'true'\">\n"
+                "    <Version>1.2.3</Version>\n"
+                "  </PropertyGroup>\n"
+                "</Project>\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual("1.2.3", _read_package_version(root))
+
+    def test_pack_uses_persisted_project_version_for_every_package(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Directory.Build.targets").write_text(
+                "<Project>\n"
+                "  <PropertyGroup Condition=\"'$(RldcNuGetPackage)' == 'true'\">\n"
+                "    <Version>1.2.3</Version>\n"
+                "  </PropertyGroup>\n"
+                "</Project>\n",
+                encoding="utf-8",
+            )
+
+            with (
+                patch("release._repository_root", return_value=root),
+                patch("release._run") as run,
+                patch.dict("os.environ", {"PACKAGE_VERSION": "1.2.3"}),
+            ):
+                pack_command()
+
+            self.assertEqual(len(PACKAGES), run.call_count)
+            self.assertTrue(
+                all(
+                    call.args[0][-1] == "-p:Version=1.2.3"
+                    for call in run.call_args_list
+                )
+            )
+
+    def test_package_version_update_preserves_other_project_configuration(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            targets = root / "Directory.Build.targets"
+            targets.write_text(
+                "<Project>\n"
+                "  <PropertyGroup Condition=\"'$(RldcNuGetPackage)' == 'true'\">\n"
+                "    <Version>1.2.3</Version>\n"
+                "  </PropertyGroup>\n"
+                "</Project>\n",
+                encoding="utf-8",
+            )
+
+            _update_package_version(root, "1.3.0")
+
+            self.assertIn("<Version>1.3.0</Version>", targets.read_text(encoding="utf-8"))
+
+    def test_changelog_records_subject_and_commit_hash(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            changelog = Path(directory) / "changelog.md"
+            changelog.write_text("# Changelog\n\n## Unreleased\n", encoding="utf-8")
+            commit = Commit("c" * 40, "fix inference #patch", "fix inference #patch")
+
+            _update_changelog(changelog, [commit])
+
+            text = changelog.read_text(encoding="utf-8")
+            self.assertIn("- fix inference #patch", text)
+            self.assertIn(f"<!-- commit:{commit.hash} -->", text)
+            self.assertLess(text.index("fix inference"), text.index("## Unreleased") + 20)
 
 
 if __name__ == "__main__":
