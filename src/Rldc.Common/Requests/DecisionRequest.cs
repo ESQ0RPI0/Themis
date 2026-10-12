@@ -13,22 +13,26 @@ public sealed record DecisionRequest
     /// <param name="model">Optional model identifier.</param>
     /// <param name="task">Optional task identifier.</param>
     /// <param name="lang">Optional language hint.</param>
+    /// <param name="extras">Optional namespaced context separate from the application state.</param>
     public DecisionRequest(
         JsonElement state,
         string centralQuestion,
         IReadOnlyDictionary<string, QuestionDefinition> questions,
         string? model = null,
         string? task = null,
-        string? lang = null)
+        string? lang = null,
+        JsonElement? extras = null)
     {
         ArgumentNullException.ThrowIfNull(questions);
         ArgumentException.ThrowIfNullOrWhiteSpace(centralQuestion);
+        ValidateExtras(extras);
         State = state;
         CentralQuestion = centralQuestion;
         Questions = questions;
         Model = model;
         Task = task;
         Language = lang;
+        Extras = extras;
     }
 
     /// <summary>Gets the state supplied to the model.</summary>
@@ -54,4 +58,43 @@ public sealed record DecisionRequest
     /// <summary>Gets the optional language hint.</summary>
     [JsonPropertyName("lang")]
     public string? Language { get; init; }
+
+    /// <summary>Gets optional namespaced model context that is separate from the application state.</summary>
+    [JsonPropertyName("extras")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Extras { get; init; }
+
+    private static void ValidateExtras(JsonElement? extras)
+    {
+        if (extras is null || extras.Value.ValueKind is JsonValueKind.Null)
+            return;
+
+        var extrasObject = extras.Value;
+        if (extrasObject.ValueKind is not JsonValueKind.Object)
+        {
+            throw new ArgumentException("Decision request extras must be a JSON object or null.", nameof(extras));
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in extrasObject.EnumerateObject())
+        {
+            if (!names.Add(property.Name))
+                throw new ArgumentException($"Decision request extras contain duplicate key '{property.Name}'.", nameof(extras));
+
+            if (!property.NameEquals("rldc"))
+                continue;
+
+            if (property.Value.ValueKind is not JsonValueKind.Object)
+                throw new ArgumentException("The reserved 'rldc' extras namespace must be a JSON object.", nameof(extras));
+
+            var rldcNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var rldcProperty in property.Value.EnumerateObject())
+            {
+                if (!rldcNames.Add(rldcProperty.Name))
+                    throw new ArgumentException(
+                        $"The reserved 'rldc' extras namespace contains duplicate key '{rldcProperty.Name}'.",
+                        nameof(extras));
+            }
+        }
+    }
 }

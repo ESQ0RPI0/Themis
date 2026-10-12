@@ -260,7 +260,11 @@ public sealed class RldcEngineUnitTests
                 return CreateContract<CustomerCaseInput>(
                     value,
                     QuestionType.Choice,
-                    JsonSerializer.SerializeToElement(new[] { "approve", "request changes", "escalate", "defer" }));
+                    JsonSerializer.SerializeToElement(new[] { "approve", "request changes", "escalate", "defer" }),
+                    extras: JsonSerializer.SerializeToElement(new
+                    {
+                        application = new { correlationId = "case-42", traceId = "trace-42" }
+                    }));
             })
             .Complete();
 
@@ -281,7 +285,16 @@ public sealed class RldcEngineUnitTests
         CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 0, 1 }, contextCounts.ToArray());
         CollectionAssert.AreEqual(
             new[] { 0, 1, 2, 3, 0, 1 },
-            inference.Requests.Select(request => request.State.GetProperty("currentResults").GetArrayLength()).ToArray());
+            inference.Requests.Select(request =>
+                request.Extras.GetValueOrDefault()
+                    .GetProperty("rldc")
+                    .GetProperty("currentResults")
+                    .GetArrayLength()).ToArray());
+        Assert.AreEqual("case-42", inference.Requests[1].Extras.GetValueOrDefault()
+            .GetProperty("application").GetProperty("correlationId").GetString());
+        Assert.AreEqual("trace-42", inference.Requests[1].Extras.GetValueOrDefault()
+            .GetProperty("application").GetProperty("traceId").GetString());
+        Assert.AreEqual("confirm refund eligibility", GetStateValue(inference.Requests[1]));
     }
 
     [TestMethod]
@@ -534,7 +547,8 @@ public sealed class RldcEngineUnitTests
         QuestionType type,
         JsonElement criteria,
         Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>>? preHandling = null,
-        Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>>? postHandling = null)
+        Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>>? postHandling = null,
+        JsonElement? extras = null)
     {
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(state),
@@ -545,7 +559,8 @@ public sealed class RldcEngineUnitTests
                     type,
                     "Choose the option or rating that best fits the situation.",
                     criteria)
-            });
+            },
+            extras: extras);
         return new RldcMappingContract<TInput>(
             request,
             "answer",

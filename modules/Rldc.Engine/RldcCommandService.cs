@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Common;
 using Rldc.Common.Answers;
@@ -44,10 +43,7 @@ internal sealed class RldcCommandService<TInput>(
         if (!_attributeInspector.IncludesPreviousResults(input.GetType()))
             return request;
 
-        var json = _jsonWrapper.Serialize(
-            new AccumulatedState(request.State, Array.AsReadOnly(currentResults.ToArray())));
-        using var document = JsonDocument.Parse(json);
-        return request with { State = document.RootElement.Clone() };
+        return request with { Extras = AddCurrentResults(request.Extras, currentResults) };
     }
 
     /// <inheritdoc />
@@ -133,7 +129,39 @@ internal sealed class RldcCommandService<TInput>(
             throw new InvalidOperationException($"Unknown command directive '{directive}'.");
     }
 
-    private sealed record AccumulatedState(
-        [property: JsonPropertyName("state")] JsonElement State,
-        [property: JsonPropertyName("currentResults")] IReadOnlyList<DecisionAnswer> CurrentResults);
+    private JsonElement AddCurrentResults(
+        JsonElement? existingExtras,
+        IReadOnlyList<DecisionAnswer> currentResults)
+    {
+        var extras = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (existingExtras is { ValueKind: JsonValueKind.Object } existing)
+        {
+            foreach (var property in existing.EnumerateObject())
+            {
+                if (property.NameEquals("rldc"))
+                    continue;
+                extras.Add(property.Name, property.Value.Clone());
+            }
+        }
+
+        var rldcExtras = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (existingExtras is { ValueKind: JsonValueKind.Object } existingRoot &&
+            existingRoot.TryGetProperty("rldc", out var existingRldc))
+        {
+            foreach (var property in existingRldc.EnumerateObject())
+            {
+                if (property.NameEquals("currentResults"))
+                    continue;
+                rldcExtras.Add(property.Name, property.Value.Clone());
+            }
+        }
+
+        using var resultsDocument = JsonDocument.Parse(
+            _jsonWrapper.Serialize(Array.AsReadOnly(currentResults.ToArray())));
+        rldcExtras["currentResults"] = resultsDocument.RootElement.Clone();
+        using var rldcDocument = JsonDocument.Parse(_jsonWrapper.Serialize(rldcExtras));
+        extras["rldc"] = rldcDocument.RootElement.Clone();
+        using var extrasDocument = JsonDocument.Parse(_jsonWrapper.Serialize(extras));
+        return extrasDocument.RootElement.Clone();
+    }
 }

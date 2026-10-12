@@ -171,7 +171,7 @@ public sealed class RldcDecisionRouter
         if (!string.IsNullOrWhiteSpace(request.Language)) 
             return RouteLanguage(request.Language, "explicit language");
 
-        var stateText = request.State.ValueKind == JsonValueKind.String ? request.State.GetString() ?? string.Empty : request.State.ToString();
+        var stateText = DecisionRequestStateProjection.ToModelInputJson(request);
         if (string.IsNullOrWhiteSpace(stateText)) 
             return new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
 

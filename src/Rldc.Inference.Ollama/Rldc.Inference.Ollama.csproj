@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Ollama conversational inference without ONNX runtime dependencies.</Description>
+    <Description>Ollama chat and System One inference without ONNX runtime dependencies.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.3" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.3" />
+    <PackageReference Include="OllamaSharp" Version="5.5.0" />
   </ItemGroup>
 
 </Project>

@@ -1,8 +1,8 @@
 # Rldc.Inference
 
 `Rldc.Inference` validates prepared ONNX and Laya GGUF bundles, runs typed
-inference, and provides keyed model packers. Ollama conversational inference is
-implemented by `Rldc.Inference.Ollama`, a provider package that does not depend
+inference, and provides keyed model packers. `Rldc.Inference.Ollama` provides
+separate optional chat and System One decision integrations without depending
 on ONNX Runtime or tokenizers.
 
 The package targets `net10.0` and provides the default ONNX Runtime path.
@@ -39,10 +39,56 @@ directory.
 the separate ModernBERT GGUF backbone and Laya safetensors head. It sends
 token IDs to an externally managed llama.cpp `/embedding` endpoint and runs
 the two-layer decision head in the .NET process. It neither starts llama.cpp
-nor serves chat completions; use `AddRldcOllama()` separately for Ollama chat.
+nor serves chat completions. For an Ollama-served System One model, register
+the separate `AddRldcOllamaSystemOneDecisionInference()` provider; for Ollama
+chat, use `AddRldcOllama()`.
 The `RLDC_LAYA_GGUF_MODEL_PATH` environment variable identifies the packed
 bundle directory; when unset, the default is
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`.
+
+## Ollama System One decisions
+
+`AddRldcOllamaSystemOneDecisionInference()` adapts Ollama's `/v1/systemone`
+endpoint to `IDecisionInferenceProvider`. It is separate from both the
+Ollama chat provider and the llama.cpp-backed Laya GGUF provider. Ollama must
+be version 0.35.0 or later, and the selected local model must be trained for
+System One. Ollama-compatible GGUF support does not imply that an arbitrary
+GGUF model implements System One.
+
+The provider maps choice, score, and noul results to Rldc's typed answers. It
+uses the shared decision request's state, questions, and namespaced extras.
+Rldc-owned model context is placed under `extras.rldc`, including the central
+question and any attribute-driven `currentResults`; application extras remain
+in their own namespaces. The Ollama adapter sends this context in a versioned
+System One `state` envelope. `Task` and `Language` are routing hints rather
+than model inputs. System One does not support tools, streaming, or generation
+controls.
+
+`[IncludePreviousResults]` enriches `DecisionRequest.Extras` while keeping the
+original `State` unchanged. ONNX and Laya GGUF providers project those extras
+into their existing model-input shape; requests without extras retain their
+existing input.
+
+## Conversational inference and tool calling
+
+`OllamaInferenceProvider` is an optional conversational integration for chat
+models served by Ollama, including use through the `Rldc.Maf` adapter. It is
+not needed for Rldc's typed decision inference, and registering it does not
+make the decision models conversational.
+
+The built-in ONNX contracts produce typed decision logits, and the Laya GGUF
+provider requests embeddings before applying its typed decision head. Neither
+path performs autoregressive text generation, so neither can produce assistant
+tool calls. The shared tool-call response types and MAF adapter only transport
+tool calls produced by a compatible chat model; they do not add that ability to
+a decision model.
+
+To support tool calling with an RLDC model, Rldc would first need a
+chat-capable model contract and inference runtime that can generate response
+tokens and represent tool-call outputs, plus a conversational provider that
+implements `IInferenceProvider` and advertises only the capabilities it
+actually supports. Adding `SupportsTools` to the current decision providers
+would not be sufficient.
 
 ## Inference contracts
 

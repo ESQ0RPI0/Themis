@@ -37,6 +37,28 @@ public static class OllamaServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Registers Ollama System One as the typed decision inference provider.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Optional Ollama endpoint configuration.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddRldcOllamaSystemOneDecisionInference(
+        this IServiceCollection services,
+        Action<OllamaOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddOptions<OllamaOptions>();
+        if (configure is not null)
+            services.Configure(configure);
+
+        services.AddHttpClient(
+            nameof(OllamaSystemOneDecisionInferenceProvider),
+            ConfigureOllamaClient);
+        services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
+            new OllamaSystemOneDecisionInferenceProvider(
+                provider.GetRequiredService<IHttpClientFactory>()));
+        return services;
+    }
+
     private static void ConfigureOllamaClient(IServiceProvider services, HttpClient client)
     {
         var endpoint = services.GetRequiredService<IOptions<OllamaOptions>>().Value.Endpoint;

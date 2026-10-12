@@ -24,8 +24,9 @@ internal static class BpeOnnxInputBuilder
         ArgumentNullException.ThrowIfNull(tokenizer, nameof(tokenizer));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sequenceLength, nameof(sequenceLength));
 
+        var state = DecisionRequestStateProjection.ToModelInputJson(request);
         var texts = request.Questions
-            .Select(question => $"{request.CentralQuestion}\n{request.State}\n{question.Value.Instructions}")
+            .Select(question => $"{request.CentralQuestion}\n{state}\n{question.Value.Instructions}")
             .ToArray();
         var ids = new long[texts.Length * sequenceLength];
         var masks = new long[ids.Length];

@@ -234,6 +234,37 @@ public sealed class RldcServiceCollectionExtensionsTests
         Assert.IsNotNull(provider.GetRequiredService<IOllamaModelCatalog>());
     }
 
+    [TestMethod]
+    public void AddRldcOllamaSystemOneDecisionInference_WhenRegisteredWithRldc_ReplacesDecisionProviderOnly()
+    {
+        var services = new ServiceCollection();
+        services.AddRldc(
+            options =>
+            {
+                options.DefaultModel = "nimble";
+                options.RouteUnspecifiedRequestsToDefaultModel = true;
+            },
+            configureServices: registrations =>
+                registrations.AddRldcOllamaSystemOneDecisionInference(
+                    options => options.Endpoint = new Uri("http://localhost:11434/")));
+        services.AddRldcOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
+        using var provider = services.BuildServiceProvider();
+
+        var decisionProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
+        var chatProvider = provider.GetRequiredService<IInferenceProvider>();
+        var decisionRouter = provider.GetRequiredService<RldcDecisionRouter>();
+
+        Assert.IsInstanceOfType<OllamaSystemOneDecisionInferenceProvider>(decisionProvider);
+        Assert.IsInstanceOfType<OllamaInferenceProvider>(chatProvider);
+        Assert.AreEqual("nimble", decisionRouter.Route(new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { state = "test" }),
+            "Evaluate this test state.",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["is_test"] = new(QuestionType.Noul, "Is this a test?")
+            })).Model);
+    }
+
     private static string CreateBundle(string modelId)
     {
         var directory = Path.Combine(Path.GetTempPath(), "rldc-tests", Guid.NewGuid().ToString("N"));

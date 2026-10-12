@@ -17,12 +17,13 @@ internal static class LayaGgufInputBuilder
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(tokenizer);
 
+        var state = DecisionRequestStateProjection.ToModelInputJson(request);
         return request.Questions.Select(item =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             return CreateRow(
                 request.CentralQuestion,
-                request.State,
+                state,
                 item.Value,
                 manifest,
                 tokenizer);
@@ -31,7 +32,7 @@ internal static class LayaGgufInputBuilder
 
     private static LayaGgufInputRow CreateRow(
         string centralQuestion,
-        JsonElement state,
+        string state,
         QuestionDefinition question,
         LayaGgufModelManifest manifest,
         RldcLayaTokenizer tokenizer)
@@ -64,10 +65,7 @@ internal static class LayaGgufInputBuilder
         }
 
         ids.Add(tokenizer.SepTokenId);
-        var stateText = state.ValueKind is JsonValueKind.String
-            ? state.GetString() ?? string.Empty
-            : state.GetRawText();
-        var stateTokens = tokenizer.EncodeToIds(stateText.Replace("[MASK]", " ", StringComparison.Ordinal));
+        var stateTokens = tokenizer.EncodeToIds(state.Replace("[MASK]", " ", StringComparison.Ordinal));
         var room = Math.Max(0, manifest.SequenceLength - ids.Count - 1);
         ids.AddRange(stateTokens.Take(room));
         ids.Add(tokenizer.SepTokenId);

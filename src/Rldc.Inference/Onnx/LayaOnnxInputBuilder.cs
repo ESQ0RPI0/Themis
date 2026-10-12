@@ -1,7 +1,7 @@
+using System.Text.Json;
 using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Inference.Tokenizers;
-using System.Text.Json;
 
 namespace Rldc.Inference.Onnx;
 
@@ -49,10 +49,11 @@ internal static class LayaOnnxInputBuilder
         ArgumentNullException.ThrowIfNull(contract, nameof(contract));
         ArgumentNullException.ThrowIfNull(tokenizer, nameof(tokenizer));
 
+        var state = DecisionRequestStateProjection.ToModelInputJson(request);
         var rows = request.Questions
             .Select(question => BuildRow(
                 request.CentralQuestion,
-                request.State,
+                state,
                 question.Value,
                 contract,
                 tokenizer))
@@ -94,7 +95,7 @@ internal static class LayaOnnxInputBuilder
 
     private static LayaRow BuildRow(
         string centralQuestion,
-        JsonElement state,
+        string state,
         QuestionDefinition question,
         LayaOnnxModelContract contract,
         RldcLayaTokenizer tokenizer)
@@ -128,9 +129,7 @@ internal static class LayaOnnxInputBuilder
             ids.AddRange(option);
         }
         ids.Add(tokenizer.SepTokenId);
-        var stateTokens = tokenizer.EncodeToIds(state.ValueKind == JsonValueKind.String
-            ? state.GetString() ?? string.Empty
-            : state.GetRawText());
+        var stateTokens = tokenizer.EncodeToIds(state);
         var room = Math.Max(
             MinimumRemainingStateTokenCount,
             contract.SequenceLength - ids.Count - ReservedStateSeparatorCount);

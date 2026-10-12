@@ -69,8 +69,17 @@ support, register a custom `IDecisionInferenceProvider` or
 `IInferenceProvider`. For a custom provider bound to one model, set
 `DefaultModel` and `RouteUnspecifiedRequestsToDefaultModel = true` to route
 requests without an explicit model to that ID rather than language aliases.
+Custom decision providers should use
+`DecisionRequestStateProjection.ToModelInputJson(request)` when building model
+context so extras, including attribute-driven prior results, are preserved.
 
 ## Use local Ollama models
+
+Ollama is an optional conversational provider for applications that need chat
+or a backend for `Rldc.Maf`; it is separate from the built-in RLDC model
+decision path. Applications that use only typed RLDC decisions do not need to
+register Ollama. Its selected chat model is served by Ollama and is not an
+RLDC decision model.
 
 Register Ollama as the conversational provider without changing the existing
 ONNX decision-inference path:
@@ -90,6 +99,41 @@ name; a model name on the request takes precedence. Resolve
 server. Ollama must be running and the selected model must already be
 available locally; Rldc does not download Ollama models. Ollama settings are
 typed configuration and do not require environment variables.
+
+## Use Ollama System One models for decisions
+
+For a local Ollama model trained for typed System One decisions, register the
+separate decision provider through `AddRldc`:
+
+```csharp
+services.AddRldc(
+    options =>
+    {
+        options.DefaultModel = "nimble";
+        options.RouteUnspecifiedRequestsToDefaultModel = true;
+    },
+    configureServices: registrations =>
+        registrations.AddRldcOllamaSystemOneDecisionInference(options =>
+            options.Endpoint = new Uri("http://localhost:11434/")));
+```
+
+This uses Ollama's `/v1/systemone` API (Ollama 0.35.0 or later) and supports
+choice, score, and noul decisions. The model must be locally available and
+trained for System One; arbitrary GGUF models are not compatible merely
+because Ollama can serve GGUF. System One does not support chat tools or
+streaming. This registration replaces the default ONNX decision provider for
+that `AddRldc` service collection; it does not replace or modify the optional
+Ollama chat provider.
+
+`DecisionRequest` follows the shared `model`/`state`/`questions` decision
+contract and accepts optional JSON-object `extras`. `[IncludePreviousResults]`
+adds prior answers under `extras.rldc.currentResults` without replacing the
+original state. Application-defined extras can use their own top-level
+namespace; `rldc` is reserved for framework-owned values. `Task` and
+`Language` remain optional routing hints and are not sent as model context.
+The Ollama adapter maps state plus extras into System One's `state` payload;
+ONNX and Laya GGUF retain their existing input format through a compatibility
+projection.
 
 ## License
 
