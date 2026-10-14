@@ -347,6 +347,16 @@ service callback. This is the conversational chat path; typed decision
 inference uses the separate `IDecisionInferenceProvider` contract and is not
 automatically exposed as an MAF chat backend.
 
+The built-in ONNX and Laya GGUF providers, like Ollama System One when used for
+typed decisions, return structured decision answers rather than generated chat
+messages or tool-call requests. The GGUF decision path uses llama.cpp to obtain
+token embeddings and applies a local decision head; it does not use a
+text-generation endpoint. `Rldc.Engine` orchestrates typed decisions, so an
+Engine-level tool loop cannot add tool calling to these models. Tool calling
+requires a conversational generation provider implementing `IInferenceProvider`
+(the built-in Ollama provider supports it); ONNX/GGUF tool calling would require
+a generative model/provider, not an Engine-only change.
+
 Tool calls, JSON response formats, and true streaming are opt-in through
 `RldcMafOptions`; all are disabled by default to preserve the existing
 text-only, buffered behavior. The built-in Ollama provider supports all three.
