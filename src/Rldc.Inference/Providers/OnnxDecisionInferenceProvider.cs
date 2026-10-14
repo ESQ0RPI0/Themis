@@ -17,7 +17,10 @@ namespace Rldc.Inference.Providers;
 /// The provider owns its artifact bundle and delegates session lifecycle and execution to a session executor.
 /// Transformers sequence-classification is a private contract path that shares the ONNX runtime and BPE components.
 /// </remarks>
-public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
+public sealed class OnnxDecisionInferenceProvider :
+    IDecisionInferenceProvider,
+    IDecisionInferenceBatchInitializer,
+    IDisposable
 {
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
     private static readonly ActivitySource DiagnosticActivities = new("Rldc.Inference.Onnx");
@@ -116,6 +119,29 @@ public sealed class OnnxDecisionInferenceProvider : IDecisionInferenceProvider, 
         try
         {
             return await InferCoreAsync(request, model, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            EndInference();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task PrepareBatchAsync(
+        IReadOnlyList<string> models,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        if (models.Count == 0 ||
+            !models.Any(model => ModelId.Equals(model, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        BeginInference();
+        try
+        {
+            await _sessionExecutor.EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

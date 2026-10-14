@@ -144,6 +144,48 @@ public sealed class RldcDecisionRouter
         var response = await Load(route.Model).PredictAsync(request, cancellationToken).ConfigureAwait(false);
         return response with { Routing = route };
     }
+
+    /// <summary>Evaluates independent decision requests with a bounded number of concurrent provider calls.</summary>
+    /// <param name="requests">Decision requests to evaluate in input order.</param>
+    /// <param name="maxConcurrency">Maximum number of provider calls active at once; defaults to one.</param>
+    /// <param name="cancellationToken">Token used to cancel the batch.</param>
+    /// <returns>One ordered result for each input, including request-specific inference errors.</returns>
+    public async Task<IReadOnlyList<DecisionInferenceBatchItemResult>> PredictBatchAsync(
+        IReadOnlyList<DecisionRequest> requests,
+        int maxConcurrency = 1,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency, nameof(maxConcurrency));
+
+        var routes = new RoutingMetadata[requests.Count];
+        for (var index = 0; index < requests.Count; index++)
+        {
+            ArgumentNullException.ThrowIfNull(requests[index]);
+            routes[index] = Route(requests[index]);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var models = routes.Select(static route => route.Model)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (models.Length > 0 && _provider is IDecisionInferenceBatchInitializer initializer)
+        {
+            await initializer.PrepareBatchAsync(models, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var concurrencyGate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
+        var tasks = Enumerable.Range(0, requests.Count)
+            .Select(index => PredictBatchItemAsync(
+                requests[index],
+                routes[index],
+                index,
+                concurrencyGate,
+                cancellationToken))
+            .ToArray();
+        return await Task.WhenAll(tasks).ConfigureAwait(false);
+    }
+
     /// <summary>Selects a model and explains the routing decision.</summary>
     /// <param name="request">Decision request to route.</param>
     /// <returns>Metadata describing the selected route.</returns>
@@ -178,6 +220,41 @@ public sealed class RldcDecisionRouter
         var detected = LanguageDetector.Detect(stateText);
         return detected.Script is not "unknown" ? RouteLanguage(detected.Language, "detected language/script", detected) : new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
     }
+
+    private async Task<DecisionInferenceBatchItemResult> PredictBatchItemAsync(
+        DecisionRequest request,
+        RoutingMetadata route,
+        int index,
+        SemaphoreSlim concurrencyGate,
+        CancellationToken cancellationToken)
+    {
+        await concurrencyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var response = await Load(route.Model).PredictAsync(request, cancellationToken).ConfigureAwait(false);
+                return new DecisionInferenceBatchItemResult(index, route, response with { Routing = route }, null);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (!IsFatal(exception))
+            {
+                return new DecisionInferenceBatchItemResult(index, route, null, exception);
+            }
+        }
+        finally
+        {
+            concurrencyGate.Release();
+        }
+    }
+
+    private static bool IsFatal(Exception exception) =>
+        exception is OutOfMemoryException or StackOverflowException or AccessViolationException or AppDomainUnloadedException;
+
     private RoutingMetadata RouteLanguage(string language, string reason, LanguageInfo? detected = null)
     {
         return new(language.Equals("en", StringComparison.OrdinalIgnoreCase) ? "english" : "multilingual", reason, language, detected?.Script);

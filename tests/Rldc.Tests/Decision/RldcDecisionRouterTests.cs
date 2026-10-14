@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Rldc.Common;
+using Rldc.Common.Answers;
+using Rldc.Common.Responses;
 using Rldc.Core;
 using Rldc.Tests.Models;
 
@@ -129,5 +131,174 @@ public sealed class RldcDecisionRouterTests
         // Assert
         Assert.IsTrue(agents.All(agent => ReferenceEquals(agents[0], agent)));
         CollectionAssert.AreEqual(new[] { "english" }, router.Loaded.ToArray());
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenConcurrencyIsConfigured_PreservesOrderAndRespectsLimit()
+    {
+        // Arrange
+        var activeCalls = 0;
+        var maximumActiveCalls = 0;
+        var provider = new BatchTestDecisionInferenceProvider(async (request, model, cancellationToken) =>
+        {
+            var active = Interlocked.Increment(ref activeCalls);
+            UpdateMaximum(ref maximumActiveCalls, active);
+            try
+            {
+                var input = request.State.GetInt32();
+                await Task.Delay((4 - input) * 10, cancellationToken);
+                return CreateResponse(input.ToString());
+            }
+            finally
+            {
+                Interlocked.Decrement(ref activeCalls);
+            }
+        });
+        var router = new RldcDecisionRouter(provider);
+        var requests = Enumerable.Range(1, 4).Select(CreateRequest).ToArray();
+
+        // Act
+        var results = await router.PredictBatchAsync(requests, maxConcurrency: 2, CancellationToken.None);
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, results.Select(result => result.Index).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "1", "2", "3", "4" },
+            results.Select(result => result.Response?.Model).ToArray());
+        Assert.AreEqual(2, maximumActiveCalls);
+        Assert.IsTrue(results.All(static result => result.IsSuccess));
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenConcurrencyIsOmitted_UsesOneActiveCall()
+    {
+        // Arrange
+        var activeCalls = 0;
+        var maximumActiveCalls = 0;
+        var provider = new BatchTestDecisionInferenceProvider(async (request, model, cancellationToken) =>
+        {
+            var active = Interlocked.Increment(ref activeCalls);
+            UpdateMaximum(ref maximumActiveCalls, active);
+            try
+            {
+                await Task.Delay(10, cancellationToken);
+                return CreateResponse(request.State.GetInt32().ToString());
+            }
+            finally
+            {
+                Interlocked.Decrement(ref activeCalls);
+            }
+        });
+        var router = new RldcDecisionRouter(provider);
+        var requests = Enumerable.Range(1, 3).Select(CreateRequest).ToArray();
+
+        // Act
+        var results = await router.PredictBatchAsync(requests, cancellationToken: CancellationToken.None);
+
+        // Assert
+        Assert.AreEqual(1, maximumActiveCalls);
+        Assert.HasCount(requests.Length, results);
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenOneInferenceFails_ReturnsErrorForThatItem()
+    {
+        // Arrange
+        var provider = new BatchTestDecisionInferenceProvider((request, model, _) =>
+        {
+            if (request.State.GetInt32() == 2)
+                throw new InvalidOperationException("request-specific failure");
+            return Task.FromResult(CreateResponse(request.State.GetInt32().ToString()));
+        });
+        var router = new RldcDecisionRouter(provider);
+
+        // Act
+        var results = await router.PredictBatchAsync(
+            Enumerable.Range(1, 3).Select(CreateRequest).ToArray(),
+            maxConcurrency: 2,
+            CancellationToken.None);
+
+        // Assert
+        Assert.IsTrue(results[0].IsSuccess);
+        Assert.IsInstanceOfType<InvalidOperationException>(results[1].Error);
+        Assert.AreEqual("request-specific failure", results[1].Error?.Message);
+        Assert.IsTrue(results[2].IsSuccess);
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenSharedProviderInitializationFails_ThrowsBeforeInference()
+    {
+        // Arrange
+        var provider = new BatchTestDecisionInferenceProvider(
+            (_, _, _) => Task.FromResult(CreateResponse("unused")),
+            new InvalidOperationException("shared initialization failed"));
+        var router = new RldcDecisionRouter(provider);
+
+        // Act
+        Func<Task> act = () => router.PredictBatchAsync(
+            [CreateRequest(1), CreateRequest(2)],
+            cancellationToken: CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(act);
+        Assert.AreEqual("shared initialization failed", exception.Message);
+        Assert.AreEqual(1, provider.PreparationCount);
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenCancellationIsRequested_ThrowsOperationCanceledException()
+    {
+        // Arrange
+        var router = new RldcDecisionRouter(new BatchTestDecisionInferenceProvider(
+            async (_, model, cancellationToken) =>
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return CreateResponse("unused");
+            }));
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+
+        // Act
+        Func<Task> act = () => router.PredictBatchAsync(
+            [CreateRequest(1)],
+            cancellationToken: cancellationTokenSource.Token);
+
+        // Assert
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(act);
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenConcurrencyIsNotPositive_ThrowsArgumentOutOfRangeException()
+    {
+        // Arrange
+        var router = new RldcDecisionRouter(new TestDecisionInferenceProvider());
+
+        // Act
+        Func<Task> act = () => router.PredictBatchAsync([CreateRequest(1)], maxConcurrency: 0);
+
+        // Assert
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(act);
+    }
+
+    private static DecisionRequest CreateRequest(int value) =>
+        new(
+            JsonSerializer.SerializeToElement(value),
+            "What is the correct action?",
+            new Dictionary<string, QuestionDefinition>(),
+            model: "batch-model");
+
+    private static DecisionResponse CreateResponse(string responseModel) =>
+        new(new Dictionary<string, DecisionAnswer>(), responseModel, new(0, 0));
+
+    private static void UpdateMaximum(ref int maximum, int candidate)
+    {
+        int current;
+        do
+        {
+            current = Volatile.Read(ref maximum);
+            if (candidate <= current)
+                return;
+        }
+        while (Interlocked.CompareExchange(ref maximum, candidate, current) != current);
     }
 }

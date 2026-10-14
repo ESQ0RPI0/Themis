@@ -5,12 +5,12 @@ using Rldc.Common;
 using Rldc.Common.Answers;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
+using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Extensions;
 using Rldc.Inference.Providers;
 using Rldc.TestSupport;
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -142,6 +142,137 @@ public sealed class WinMlGpuIntegrationTests
         {
             TestContext.WriteLine(exception.ToString());
             Assert.Fail($"ONNX Runtime failed during GPU lifecycle inference: {exception.Message}");
+            throw;
+        }
+        finally
+        {
+            Directory.Delete(profileDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("WinMLIntegration")]
+    [TestCategory("GpuBatch")]
+    public async Task PredictBatchAsync_WhenGpuIsRequired_InfersIndependentRequestsOnTheSharedProvider()
+    {
+        // Arrange
+        string[] gpuProviderNames;
+        string[] catalogProviderStates;
+        string[] registeredDeviceNames;
+        try
+        {
+            var providerCatalog = ExecutionProviderCatalog.GetDefault();
+            await providerCatalog.EnsureAndRegisterCertifiedAsync();
+            catalogProviderStates = providerCatalog.FindAllProviders()
+                .Select(static provider => $"{provider.Name}:{provider.ReadyState}")
+                .ToArray();
+            var registeredDevices = OrtEnv.Instance().GetEpDevices();
+            gpuProviderNames = registeredDevices
+                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
+                .Select(static device => device.EpName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            registeredDeviceNames = registeredDevices
+                .Select(static device => $"{device.EpName}:{device.HardwareDevice.Type}")
+                .ToArray();
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"GPU execution-provider setup failed: {exception.Message}");
+            throw;
+        }
+
+        if (gpuProviderNames.Length == 0)
+        {
+            Assert.Inconclusive(
+                "Windows ML did not register a GPU execution provider on this machine. " +
+                $"Catalog providers: [{string.Join(", ", catalogProviderStates)}]; " +
+                $"ONNX Runtime devices: [{string.Join(", ", registeredDeviceNames)}].");
+            return;
+        }
+
+        var profileDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"rldc-winml-batch-profile-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(profileDirectory);
+        var profilePrefix = Path.Combine(profileDirectory, "laya-gpu-batch");
+
+        try
+        {
+            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
+                LayaIntegrationModelVariant.Default);
+            var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+            var modelId = bundle.Manifest.ModelId;
+            var services = new ServiceCollection();
+            services.AddRldcWinML(new InferenceRuntimeConfiguration
+            {
+                ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+                ProfileFilePrefix = profilePrefix
+            });
+            using var serviceProvider = services.BuildServiceProvider();
+            var runtimeInitializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
+            var requests = Enumerable.Range(0, 20)
+                .Select(index => LayaIntegrationRequests.CreateTypedDecisionRequest() with
+                {
+                    State = JsonSerializer.SerializeToElement(new
+                    {
+                        customer = $"Mina-{index}",
+                        issue = $"billing question {index}"
+                    })
+                })
+                .ToArray();
+
+            // Act
+            IReadOnlyList<DecisionInferenceBatchItemResult> results;
+            using (var inferenceProvider = new OnnxDecisionInferenceProvider(
+                bundle,
+                new RunOptions(),
+                runtimeInitializer))
+            {
+                var router = new RldcDecisionRouter(
+                    inferenceProvider,
+                    new DecisionRouterOptions(modelId)
+                    {
+                        RouteUnspecifiedRequestsToDefaultModel = true
+                    });
+                results = await router.PredictBatchAsync(
+                    requests,
+                    maxConcurrency: 20,
+                    cancellationToken: CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(120));
+            }
+
+            // Assert
+            Assert.HasCount(20, results);
+            foreach (var result in results)
+            {
+                Assert.IsTrue(result.IsSuccess);
+                var response = result.Response
+                    ?? throw new InvalidOperationException("A successful GPU batch item has no response.");
+                Assert.AreEqual(modelId, response.Model);
+                AssertTypedAnswers(response);
+            }
+
+            var profilePath = Directory.EnumerateFiles(
+                    profileDirectory,
+                    $"{Path.GetFileName(profilePrefix)}*.json")
+                .SingleOrDefault();
+            Assert.IsNotNull(profilePath, "ONNX Runtime did not produce a GPU batch profiling trace.");
+            var executedProviders = ReadProfileProviders(profilePath);
+            var usedGpuProviders = executedProviders
+                .Intersect(gpuProviderNames, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            Assert.IsGreaterThan(
+                0,
+                usedGpuProviders.Length,
+                $"No GPU provider executed model nodes. Available GPU providers: {string.Join(", ", gpuProviderNames)}; " +
+                $"profile providers: {string.Join(", ", executedProviders)}.");
+        }
+        catch (Exception exception)
+        {
+            TestContext.WriteLine(exception.ToString());
+            Assert.Fail($"ONNX Runtime failed during GPU batch inference: {exception.Message}");
             throw;
         }
         finally
@@ -286,6 +417,25 @@ public sealed class WinMlGpuIntegrationTests
         }
 
         AssertTypedAnswers(response);
+
+        var router = new RldcDecisionRouter(
+            inferenceProvider,
+            new DecisionRouterOptions(bundle.Manifest.ModelId)
+            {
+                RouteUnspecifiedRequestsToDefaultModel = true
+            });
+        var batchResults = await router.PredictBatchAsync(
+            [request, request],
+            maxConcurrency: 2,
+            cancellationToken: CancellationToken.None);
+        Assert.HasCount(2, batchResults);
+        foreach (var batchResult in batchResults)
+        {
+            var batchResponse = batchResult.Response
+                ?? throw new InvalidOperationException("A successful GPU batch item has no response.");
+            AssertTypedAnswers(batchResponse);
+        }
+
         Array.Sort(warmLatencies);
         var p95Index = (int)Math.Ceiling(warmLatencies.Length * P95Percentile) - 1;
         return new(

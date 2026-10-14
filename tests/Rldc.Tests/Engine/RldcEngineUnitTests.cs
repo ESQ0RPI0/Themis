@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Rldc.Common;
@@ -74,6 +75,172 @@ public sealed class RldcEngineUnitTests
         CollectionAssert.AreEqual(
             new[] { "sedan", "suv", "pickup", "minivan" },
             criteria.EnumerateArray().Select(static option => option.GetString()).ToArray());
+    }
+
+    [TestMethod]
+    public async Task HandleIndependentBatchAsync_WhenInputsAreIndependent_PreservesOrderAndIsolatesHistory()
+    {
+        // Arrange
+        var inference = new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
+        using var provider = CreateServiceProvider(inference);
+        var historyCounts = new ConcurrentDictionary<int, ConcurrentQueue<int>>();
+        var mapper = provider.GetRequiredService<IRldcMapper<IndependentBatchInput>>();
+        var builder = mapper.CreateMap("independent-batch");
+        builder.ForMember(input => input.First)
+            .Map((input, value, context) =>
+            {
+                historyCounts.GetOrAdd(input.Id, static _ => new()).Enqueue(context.CurrentResults.Count);
+                return CreateContract<IndependentBatchInput>(
+                    new { input.Id, value },
+                    QuestionType.Choice,
+                    JsonSerializer.SerializeToElement(new[] { "done", "blocked" }));
+            })
+            .Complete();
+        builder.ForMember(input => input.Second)
+            .Map((input, value, context) =>
+            {
+                historyCounts.GetOrAdd(input.Id, static _ => new()).Enqueue(context.CurrentResults.Count);
+                return CreateContract<IndependentBatchInput>(
+                    new { input.Id, value },
+                    QuestionType.Choice,
+                    JsonSerializer.SerializeToElement(new[] { "done", "blocked" }));
+            })
+            .Complete();
+        var inputs = new[]
+        {
+            new IndependentBatchInput(1, "first-a", "second-a"),
+            new IndependentBatchInput(2, "first-b", "second-b")
+        };
+
+        // Act
+        var results = await InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleIndependentBatchAsync(
+                inputs,
+                "independent-batch",
+                maxConcurrency: 2,
+                CancellationToken.None));
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { 1, 2 }, results.Select(result => result.Input.Id).ToArray());
+        Assert.IsTrue(results.All(static result => result.IsSuccess));
+        Assert.AreEqual(2, results[0].Result?.Mappings.Count);
+        Assert.AreEqual(2, results[1].Result?.Mappings.Count);
+        CollectionAssert.AreEqual(new[] { 0, 1 }, historyCounts[1].ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 1 }, historyCounts[2].ToArray());
+    }
+
+    [TestMethod]
+    public async Task HandleIndependentBatchAsync_WhenOneInputFails_ReturnsItsErrorAndContinues()
+    {
+        // Arrange
+        var inference = new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
+        using var provider = CreateServiceProvider(inference);
+        provider.GetRequiredService<IRldcMapper<VehicleInput>>()
+            .CreateMap("independent-failure")
+            .ForMember(input => input.Name)
+            .Map((input, value, _) =>
+            {
+                if (input.Id == 2)
+                    throw new InvalidOperationException("input-specific mapping failure");
+                return CreateContract<VehicleInput>(
+                    value,
+                    QuestionType.Choice,
+                    JsonSerializer.SerializeToElement(new[] { "done", "blocked" }));
+            })
+            .Complete();
+
+        // Act
+        var results = await InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleIndependentBatchAsync(
+                [new VehicleInput(1, "first"), new VehicleInput(2, "bad")],
+                "independent-failure",
+                maxConcurrency: 2,
+                CancellationToken.None));
+
+        // Assert
+        Assert.IsTrue(results[0].IsSuccess);
+        Assert.IsInstanceOfType<InvalidOperationException>(results[1].Error);
+        Assert.AreEqual("input-specific mapping failure", results[1].Error?.Message);
+    }
+
+    [TestMethod]
+    public async Task HandleIndependentBatchAsync_WhenConcurrencyIsConfigured_RespectsTheLimit()
+    {
+        // Arrange
+        var activeCalls = 0;
+        var maximumActiveCalls = 0;
+        var firstPairStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inference = new BatchTestDecisionInferenceProvider(async (request, model, cancellationToken) =>
+        {
+            var active = Interlocked.Increment(ref activeCalls);
+            UpdateMaximum(ref maximumActiveCalls, active);
+            if (active >= 2)
+                firstPairStarted.TrySetResult();
+
+            try
+            {
+                await firstPairStarted.Task.WaitAsync(cancellationToken);
+                var answers = request.Questions.Keys.ToDictionary(
+                    static key => key,
+                    static _ => (DecisionAnswer)new ChoiceAnswer("done", new Dictionary<string, double>(), 1),
+                    StringComparer.Ordinal);
+                return new DecisionResponse(answers, model, new(0, answers.Count));
+            }
+            finally
+            {
+                Interlocked.Decrement(ref activeCalls);
+            }
+        });
+        using var provider = CreateServiceProvider(inference);
+        provider.GetRequiredService<IRldcMapper<VehicleInput>>()
+            .CreateMap("engine-independent-batch")
+            .ForMember(input => input.Name)
+            .Map((_, value, _) => CreateContract<VehicleInput>(
+                value,
+                QuestionType.Choice,
+                JsonSerializer.SerializeToElement(new[] { "done", "blocked" })))
+            .Complete();
+        var inputs = Enumerable.Range(1, 4)
+            .Select(id => new VehicleInput(id, $"input-{id}"))
+            .ToArray();
+
+        // Act
+        var results = await InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleIndependentBatchAsync(
+                inputs,
+                "engine-independent-batch",
+                maxConcurrency: 2,
+                CancellationToken.None));
+
+        // Assert
+        Assert.AreEqual(2, maximumActiveCalls);
+        Assert.HasCount(inputs.Length, results);
+        Assert.IsTrue(results.All(static result => result.IsSuccess));
+    }
+
+    [TestMethod]
+    public async Task HandleIndependentBatchAsync_WhenCancellationIsRequested_ThrowsOperationCanceledException()
+    {
+        // Arrange
+        using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
+            new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+
+        // Act
+        Func<Task> act = () => InHandlerScopeAsync(
+            provider,
+            handler => handler.HandleIndependentBatchAsync(
+                [new VehicleInput(1, "input")],
+                cancellationToken: cancellationTokenSource.Token));
+
+        // Assert
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(act);
     }
 
     [TestMethod]
@@ -514,7 +681,7 @@ public sealed class RldcEngineUnitTests
         return await operation(scope.ServiceProvider.GetRequiredService<IRldcHandler>()).ConfigureAwait(false);
     }
 
-    private static ServiceProvider CreateServiceProvider(RecordingDecisionInferenceProvider inference)
+    private static ServiceProvider CreateServiceProvider(IDecisionInferenceProvider inference)
     {
         var services = new ServiceCollection();
         services.AddSingleton<ScopeLedger>();
@@ -528,6 +695,18 @@ public sealed class RldcEngineUnitTests
             ValidateScopes = true,
             ValidateOnBuild = true
         });
+    }
+
+    private static void UpdateMaximum(ref int maximum, int candidate)
+    {
+        int current;
+        do
+        {
+            current = Volatile.Read(ref maximum);
+            if (candidate <= current)
+                return;
+        }
+        while (Interlocked.CompareExchange(ref maximum, candidate, current) != current);
     }
 
     private static void RegisterSequenceMapping(ServiceProvider provider)
@@ -597,6 +776,12 @@ public sealed class RldcEngineUnitTests
 
     [Mapping("attribute-key")]
     private sealed record VehicleInput(int Id, string Name);
+
+    [Mapping("independent-batch")]
+    private sealed record IndependentBatchInput(
+        [property: Mapping] int Id,
+        [property: Mapping] string First,
+        [property: Mapping] string Second);
 
     public sealed record VehicleMappingOptions(IReadOnlyList<string> Choices);
 

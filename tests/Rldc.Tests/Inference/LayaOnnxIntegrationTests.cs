@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
 using Rldc.Common;
 using Rldc.Common.Answers;
+using Rldc.Core;
 using Rldc.Inference.Artifacts;
 using Rldc.Inference.Providers;
 using Rldc.TestSupport;
@@ -62,5 +64,49 @@ public sealed class LayaOnnxIntegrationTests
         Assert.IsGreaterThanOrEqualTo(0, runCompletedIndex);
         Assert.IsGreaterThanOrEqualTo(0, disposeStartedIndex);
         Assert.IsGreaterThan(runCompletedIndex, disposeStartedIndex);
+    }
+
+    [TestMethod]
+    public async Task PredictBatchAsync_WhenCpuRuntimeIsUsed_InfersIndependentRequestsOnTheSharedProvider()
+    {
+        // Arrange
+        var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Default);
+        var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+        var modelId = bundle.Manifest.ModelId;
+        using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
+        var router = new RldcDecisionRouter(
+            provider,
+            new DecisionRouterOptions(modelId)
+            {
+                RouteUnspecifiedRequestsToDefaultModel = true
+            });
+        var requests = Enumerable.Range(0, 2)
+            .Select(index => LayaIntegrationRequests.CreateTypedDecisionRequest() with
+            {
+                State = JsonSerializer.SerializeToElement(new
+                {
+                    customer = $"Mina-{index}",
+                    issue = $"billing question {index}"
+                })
+            })
+            .ToArray();
+
+        // Act
+        var results = await router.PredictBatchAsync(
+            requests,
+            maxConcurrency: 2,
+            cancellationToken: CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(60));
+
+        // Assert
+        Assert.HasCount(2, results);
+        Assert.IsTrue(results.All(static result => result.IsSuccess));
+        foreach (var result in results)
+        {
+            var response = result.Response
+                ?? throw new InvalidOperationException("A successful batch item has no response.");
+            Assert.AreEqual(modelId, response.Model);
+            Assert.HasCount(3, response.Answers);
+        }
     }
 }

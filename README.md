@@ -316,6 +316,53 @@ resolve scoped application data.
 Detailed handler results expose typed input mapping results, each
 `DecisionAnswer`, and its original response.
 
+### Independent inference batches
+
+A `DecisionRequest` represents one state and can already contain multiple
+named questions. Ollama System One sends those questions in one request, and
+BPE-based ONNX contracts batch them in one model run. Laya ONNX keeps its
+batch-size-one execution path for the exported graph; DirectML also serializes
+session runs.
+
+To evaluate separate states, use the router batch API. It routes every request
+independently, preserves result order, and reports request-specific inference
+failures on each result:
+
+```csharp
+var outcomes = await router.PredictBatchAsync(requests, maxConcurrency: 4);
+foreach (var outcome in outcomes)
+{
+    if (outcome.Error is { } error)
+    {
+        logger.LogError(error, "Decision request {Index} failed", outcome.Index);
+        continue;
+    }
+
+    var response = outcome.Response
+        ?? throw new InvalidOperationException("A successful batch item has no response.");
+    ProcessDecision(response);
+}
+```
+
+`maxConcurrency` defaults to `1` and must be positive. Increasing it permits
+overlapping provider calls that share the configured provider/session where
+supported; provider-specific limits still apply. Batch argument/routing
+validation, cancellation, and shared batch-initialization failures abort the
+operation. Request-specific provider failures are reported on their item
+instead.
+This API does not promise that separate states are fused into one model
+execution: providers without a native multi-state batch path receive separate
+inference calls, bounded by `maxConcurrency`.
+
+The `Rldc.Engine.Extensions` namespace also exposes
+`HandleIndependentBatchAsync`. Each input gets its own processing scope and
+answer history, so mapping decisions for one input cannot consume another
+input's previous answers. The method returns one ordered success/error
+outcome per input. Use it only for independent inputs;
+`HandleManyAsync` and `HandleDetailedAsync` retain their existing ordered
+sequence semantics for workflows with shared history, hooks, repetitions, or
+break directives.
+
 ## Microsoft Agent Framework
 
 `AddRldcMaf` registers Rldc and its MAF adapter. Configure both option sets and
