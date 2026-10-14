@@ -79,7 +79,7 @@ internal sealed class RldcInferenceMafProvider(
     private InferenceRequest CreateRequest(IEnumerable<MafChatMessage> messages, ChatOptions? options)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        var source = messages.Select(ToInferenceMessage).ToArray();
+        var source = messages.SelectMany(ToInferenceMessages).ToArray();
         var tools = CreateTools(options);
         var responseFormat = CreateResponseFormat(options?.ResponseFormat);
         return new InferenceRequest(
@@ -97,7 +97,7 @@ internal sealed class RldcInferenceMafProvider(
             responseFormat);
     }
 
-    private static Common.ChatMessage ToInferenceMessage(MafChatMessage message)
+    private static IEnumerable<Common.ChatMessage> ToInferenceMessages(MafChatMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         var unsupportedContent = message.Contents.FirstOrDefault(content =>
@@ -107,18 +107,41 @@ internal sealed class RldcInferenceMafProvider(
                 $"Rldc.Maf cannot map chat content of type '{unsupportedContent.GetType().Name}'.");
 
         var results = message.Contents.OfType<FunctionResultContent>().ToArray();
-        if (results.Length > 1)
-            throw new NotSupportedException(
-                "Rldc.Maf supports at most one function result per chat message.");
-
         var calls = message.Contents.OfType<FunctionCallContent>()
             .Select(static call => new InferenceToolCall(
                 call.Name,
                 JsonSerializer.SerializeToElement(call.Arguments),
                 call.CallId))
             .ToArray();
+
+        if (results.Length > 1)
+        {
+            if (calls.Length > 0 || !string.IsNullOrEmpty(message.Text))
+            {
+                yield return new Common.ChatMessage(
+                    message.Role.Value,
+                    message.Text ?? string.Empty)
+                {
+                    ToolCalls = calls.Length == 0 ? null : calls
+                };
+            }
+
+            foreach (var functionResult in results)
+            {
+                yield return new Common.ChatMessage(
+                    message.Role.Value,
+                    JsonSerializer.Serialize(functionResult.Result))
+                {
+                    ToolCallId = functionResult.CallId,
+                    ToolName = message.AuthorName
+                };
+            }
+
+            yield break;
+        }
+
         var result = results.SingleOrDefault();
-        return new Common.ChatMessage(
+        yield return new Common.ChatMessage(
             message.Role.Value,
             result is null ? message.Text ?? string.Empty : JsonSerializer.Serialize(result.Result))
         {

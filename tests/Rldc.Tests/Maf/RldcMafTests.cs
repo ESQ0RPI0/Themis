@@ -308,6 +308,58 @@ public sealed class RldcMafTests
     }
 
     [TestMethod]
+    public async Task GetResponseAsync_WhenMultipleToolResultsAreProvided_MapsEachResultSeparately()
+    {
+        var services = new ServiceCollection();
+        var inferenceProvider = new RecordingInferenceProvider();
+        services.AddRldcMaf(
+            configureServices: registrations =>
+                registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IChatClient>();
+        var assistantMessage = new ChatMessage(
+            ChatRole.Assistant,
+            [
+                new FunctionCallContent(
+                    "call-1",
+                    "lookup",
+                    new Dictionary<string, object?> { ["city"] = "Paris" }),
+                new FunctionCallContent(
+                    "call-2",
+                    "lookup",
+                    new Dictionary<string, object?> { ["city"] = "London" })
+            ]);
+        var toolMessage = new ChatMessage(
+            ChatRole.Tool,
+            [
+                new FunctionResultContent("call-1", new { temperature = 18 }),
+                new FunctionResultContent("call-2", new { humidity = 60 })
+            ])
+        {
+            AuthorName = "lookup"
+        };
+
+        await client.GetResponseAsync(
+            [assistantMessage, toolMessage, new ChatMessage(ChatRole.User, "continue")],
+            cancellationToken: CancellationToken.None);
+
+        var request = inferenceProvider.Request;
+        Assert.IsNotNull(request);
+        Assert.HasCount(4, request.Messages);
+        Assert.AreEqual("call-1", request.Messages[0].ToolCalls?[0].CallId);
+        Assert.AreEqual("call-2", request.Messages[0].ToolCalls?[1].CallId);
+        Assert.AreEqual("call-1", request.Messages[1].ToolCallId);
+        Assert.AreEqual("lookup", request.Messages[1].ToolName);
+        using var firstResult = JsonDocument.Parse(request.Messages[1].Content);
+        Assert.AreEqual(18, firstResult.RootElement.GetProperty("temperature").GetInt32());
+        Assert.AreEqual("call-2", request.Messages[2].ToolCallId);
+        Assert.AreEqual("lookup", request.Messages[2].ToolName);
+        using var secondResult = JsonDocument.Parse(request.Messages[2].Content);
+        Assert.AreEqual(60, secondResult.RootElement.GetProperty("humidity").GetInt32());
+        Assert.AreEqual("continue", request.Messages[3].Content);
+    }
+
+    [TestMethod]
     public async Task GetStreamingResponseAsync_WhenStreamingIsEnabled_UsesProviderStream()
     {
         var services = new ServiceCollection();
