@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: Logging added <!-- commit:2ab62c9e2e045fa1aa3558982eb5a8e222b76457 -->
+- #minor : Concurrency added for providers <!-- commit:01721a292804933a0f2fc307b6e24ad7c1700480 -->
+
 - #minor : Support for multiple tool-calls for MAF provider <!-- commit:d8237082be2bcea4ad06a2f726b753d664bd4ad0 -->
 - #patch : Clarification on tool-call for ONNX and GGUF <!-- commit:4ddc8671609618541bb61a4416df50d65e4f60e8 -->
 
