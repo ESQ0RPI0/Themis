@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
@@ -12,6 +14,7 @@ public sealed class RldcDecisionRouter
 {
     private readonly IDecisionInferenceProvider _provider;
     private readonly DecisionRouterOptions _options;
+    private readonly ILogger<RldcDecisionRouter> _logger;
     private readonly ConcurrentDictionary<string, RldcDecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _usage = [];
     private readonly SemaphoreSlim _cacheSemaphore = new(1, 1);
@@ -20,10 +23,15 @@ public sealed class RldcDecisionRouter
     /// <summary>Creates a decision router.</summary>
     /// <param name="provider">Provider used to create decision agents.</param>
     /// <param name="options">Optional routing and cache settings.</param>
-    public RldcDecisionRouter(IDecisionInferenceProvider provider, DecisionRouterOptions? options = null)
+    /// <param name="logger">Optional logger for routing, cache, and inference events.</param>
+    public RldcDecisionRouter(
+        IDecisionInferenceProvider provider,
+        DecisionRouterOptions? options = null,
+        ILogger<RldcDecisionRouter>? logger = null)
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _options = options ?? new();
+        _logger = logger ?? NullLogger<RldcDecisionRouter>.Instance;
         if (_options.MaxLoaded <= 0) throw new ArgumentOutOfRangeException(nameof(options));
         _maxLoaded = _options.MaxLoaded;
     }
@@ -56,7 +64,10 @@ public sealed class RldcDecisionRouter
         _cacheSemaphore.Wait();
         try
         {
+            var isNewAgent = !_agents.ContainsKey(canonical);
             var agent = _agents.GetOrAdd(canonical, value => new RldcDecisionAgent(value, _provider));
+            if (isNewAgent && _logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Loaded decision agent for model {ModelId}", canonical);
             Touch(canonical);
             Evict();
             return agent;
@@ -100,6 +111,8 @@ public sealed class RldcDecisionRouter
         {
             _agents[canonical] = agent;
             _maxLoaded = Math.Max(_maxLoaded, _agents.Count);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Attached decision agent for model {ModelId}", canonical);
             Touch(canonical);
             Evict();
         }
@@ -118,13 +131,16 @@ public sealed class RldcDecisionRouter
         {
             if (model is null)
             {
+                if (!_agents.IsEmpty && _logger.IsEnabled(LogLevel.Information))
+                    _logger.LogInformation("Unloaded all decision agents ({ModelCount})", _agents.Count);
                 _agents.Clear();
                 _usage.Clear();
                 return;
             }
 
             var canonical = CanonicalModel(model);
-            _agents.TryRemove(canonical, out _);
+            if (_agents.TryRemove(canonical, out _) && _logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Unloaded decision agent for model {ModelId}", canonical);
             _usage.Remove(canonical);
         }
         finally
@@ -141,8 +157,31 @@ public sealed class RldcDecisionRouter
     {
         ArgumentNullException.ThrowIfNull(request);
         var route = Route(request);
-        var response = await Load(route.Model).PredictAsync(request, cancellationToken).ConfigureAwait(false);
-        return response with { Routing = route };
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Routed decision request to {ModelId} using {RoutingReason}",
+                route.Model,
+                route.Reason);
+        try
+        {
+            var response = await Load(route.Model).PredictAsync(request, cancellationToken).ConfigureAwait(false);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "Decision inference completed for {ModelId} with {QuestionCount} questions and {InputTokens} input tokens",
+                    route.Model,
+                    request.Questions.Count,
+                    response.Usage.InputTokens);
+            return response with { Routing = route };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Decision inference failed for model {ModelId}", route.Model);
+            throw;
+        }
     }
 
     /// <summary>Evaluates independent decision requests with a bounded number of concurrent provider calls.</summary>
@@ -157,6 +196,11 @@ public sealed class RldcDecisionRouter
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency, nameof(maxConcurrency));
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Starting decision batch with {RequestCount} requests and maximum concurrency {MaxConcurrency}",
+                requests.Count,
+                maxConcurrency);
 
         var routes = new RoutingMetadata[requests.Count];
         for (var index = 0; index < requests.Count; index++)
@@ -171,7 +215,22 @@ public sealed class RldcDecisionRouter
             .ToArray();
         if (models.Length > 0 && _provider is IDecisionInferenceBatchInitializer initializer)
         {
-            await initializer.PrepareBatchAsync(models, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await initializer.PrepareBatchAsync(models, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Failed to initialize the decision provider for a batch of {ModelCount} models",
+                    models.Length);
+                throw;
+            }
         }
 
         using var concurrencyGate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
@@ -183,7 +242,13 @@ public sealed class RldcDecisionRouter
                 concurrencyGate,
                 cancellationToken))
             .ToArray();
-        return await Task.WhenAll(tasks).ConfigureAwait(false);
+        var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Completed decision batch with {RequestCount} requests and {FailureCount} failures",
+                results.Length,
+                results.Count(static result => !result.IsSuccess));
+        return results;
     }
 
     /// <summary>Selects a model and explains the routing decision.</summary>
@@ -243,6 +308,11 @@ public sealed class RldcDecisionRouter
             }
             catch (Exception exception) when (!IsFatal(exception))
             {
+                _logger.LogError(
+                    exception,
+                    "Decision batch item {BatchIndex} failed for model {ModelId}",
+                    index,
+                    route.Model);
                 return new DecisionInferenceBatchItemResult(index, route, null, exception);
             }
         }
@@ -255,7 +325,7 @@ public sealed class RldcDecisionRouter
     private static bool IsFatal(Exception exception) =>
         exception is OutOfMemoryException or StackOverflowException or AccessViolationException or AppDomainUnloadedException;
 
-    private RoutingMetadata RouteLanguage(string language, string reason, LanguageInfo? detected = null)
+    private static RoutingMetadata RouteLanguage(string language, string reason, LanguageInfo? detected = null)
     {
         return new(language.Equals("en", StringComparison.OrdinalIgnoreCase) ? "english" : "multilingual", reason, language, detected?.Script);
     }
@@ -268,7 +338,11 @@ public sealed class RldcDecisionRouter
             if (old is null)
                 break;
             _usage.Remove(old);
-            _agents.TryRemove(old, out _);
+            if (_agents.TryRemove(old, out _) && _logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Evicted decision agent for model {ModelId} because the cache reached capacity {CacheCapacity}",
+                    old,
+                    _maxLoaded);
         }
     }
 

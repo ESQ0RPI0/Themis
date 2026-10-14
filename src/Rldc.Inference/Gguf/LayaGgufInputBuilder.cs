@@ -72,7 +72,7 @@ internal static class LayaGgufInputBuilder
         if (ids.Count > manifest.SequenceLength)
             ids.RemoveRange(manifest.SequenceLength, ids.Count - manifest.SequenceLength);
 
-        if (markers.Count != options.Count || markers.Any(marker => marker >= ids.Count))
+        if (markers.Count != options.Length || markers.Any(marker => marker >= ids.Count))
             throw new InvalidDataException("Laya option markers do not fit in the model sequence.");
         return new LayaGgufInputRow(
             ids.ToArray(),
@@ -86,7 +86,7 @@ internal static class LayaGgufInputBuilder
             });
     }
 
-    private static IReadOnlyList<string> RenderOptions(QuestionDefinition question)
+    private static string[] RenderOptions(QuestionDefinition question)
     {
         return question.Type switch
         {

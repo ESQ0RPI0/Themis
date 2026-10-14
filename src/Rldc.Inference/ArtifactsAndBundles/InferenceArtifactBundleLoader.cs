@@ -7,6 +7,10 @@ namespace Rldc.Inference.Artifacts;
 public sealed class InferenceArtifactBundleLoader
 {
     private const int SupportedSchemaVersion = 1;
+    private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
 
     /// <summary>Loads a bundle from a directory containing <c>manifest.json</c>.</summary>
     /// <param name="rootPath">Path to the model bundle directory.</param>
@@ -27,7 +31,7 @@ public sealed class InferenceArtifactBundleLoader
         {
             manifest = JsonSerializer.Deserialize<InferenceArtifactManifest>(
                 File.ReadAllText(manifestPath),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                ManifestSerializerOptions);
         }
         catch (JsonException exception)
         {

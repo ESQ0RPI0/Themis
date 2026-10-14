@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Inference.Models;
@@ -10,19 +12,27 @@ namespace Rldc.Inference.Artifacts;
 /// <summary>Downloads and validates prepared Rldc ONNX bundles from Hugging Face Hub.</summary>
 internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 {
+    private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
     private readonly HuggingFaceModelSourceOptions _options;
     private readonly IServiceProvider _services;
+    private readonly ILogger<HuggingFaceModelArtifactSource> _logger;
     private readonly InferenceArtifactBundleLoader _bundleLoader = new();
 
     /// <summary>Creates a Hugging Face artifact source.</summary>
     /// <param name="options">Hub acquisition options.</param>
     /// <param name="services">Services used to resolve the optional model downloader on a cache miss.</param>
+    /// <param name="logger">Optional logger for cache and download events.</param>
     public HuggingFaceModelArtifactSource(
         HuggingFaceModelSourceOptions options,
-        IServiceProvider services)
+        IServiceProvider services,
+        ILogger<HuggingFaceModelArtifactSource>? logger = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _services = services ?? throw new ArgumentNullException(nameof(services));
+        _logger = logger ?? NullLogger<HuggingFaceModelArtifactSource>.Instance;
         ArgumentException.ThrowIfNullOrWhiteSpace(_options.CacheDirectory);
     }
 
@@ -50,10 +60,20 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             try
             {
                 _bundleLoader.Load(bundlePath).Dispose();
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug(
+                        "Using cached model bundle for {RepositoryId} at revision {Revision}",
+                        reference.RepositoryId,
+                        reference.Revision);
                 return bundlePath;
             }
-            catch (InvalidDataException)
+            catch (InvalidDataException exception)
             {
+                _logger.LogWarning(
+                    exception,
+                    "Discarding invalid cached bundle for {RepositoryId} at revision {Revision}",
+                    reference.RepositoryId,
+                    reference.Revision);
                 Directory.Delete(bundlePath, recursive: true);
             }
         }
@@ -62,6 +82,11 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         var downloader = ModelDownloaderResolution.Resolve(_services);
         var stagingPath = Path.Combine(cacheRoot, $".{cacheKey}.{Guid.NewGuid():N}.staging");
         Directory.CreateDirectory(stagingPath);
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation(
+                "Downloading model bundle for {RepositoryId} at revision {Revision}",
+                reference.RepositoryId,
+                reference.Revision);
         try
         {
             await downloader.DownloadFileAsync(
@@ -91,13 +116,36 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 
             _bundleLoader.Load(stagingPath).Dispose();
             Directory.Move(stagingPath, bundlePath);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Downloaded and validated model bundle for {RepositoryId} at revision {Revision}",
+                    reference.RepositoryId,
+                    reference.Revision);
             return bundlePath;
         }
         catch (HttpRequestException exception)
         {
+            _logger.LogError(
+                exception,
+                "Failed to download model bundle for {RepositoryId} at revision {Revision}",
+                reference.RepositoryId,
+                reference.Revision);
             throw new InvalidDataException(
                 $"Hugging Face model '{reference.RepositoryId}@{reference.Revision}' could not be downloaded.",
                 exception);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to prepare model bundle for {RepositoryId} at revision {Revision}",
+                reference.RepositoryId,
+                reference.Revision);
+            throw;
         }
         finally
         {
@@ -112,7 +160,7 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         {
             return JsonSerializer.Deserialize<InferenceArtifactManifest>(
                        File.ReadAllText(path),
-                       new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                       ManifestSerializerOptions)
                    ?? throw new InvalidDataException("Hugging Face manifest is empty.");
         }
         catch (JsonException exception)

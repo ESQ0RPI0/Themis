@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Rldc.Core.Interfaces;
 
 namespace Rldc.Inference.Extensions;
@@ -21,7 +22,9 @@ public static class WinMlServiceCollectionExtensions
             ExecutionPreference = InferenceExecutionPreference.RequireAccelerator
         };
         services.Replace(ServiceDescriptor.Singleton<IInferenceRuntimeInitializer>(
-            _ => new WinMlInferenceRuntimeInitializer(runtimeConfiguration)));
+            provider => new WinMlInferenceRuntimeInitializer(
+                runtimeConfiguration,
+                provider.GetService<ILogger<WinMlInferenceRuntimeInitializer>>())));
         return services;
     }
 }

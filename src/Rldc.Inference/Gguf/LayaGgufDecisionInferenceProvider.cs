@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Rldc.Common;
 using Rldc.Common.Requests;
@@ -19,14 +21,20 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
     private readonly LayaGgufBundle _bundle;
     private readonly RldcLayaTokenizer _tokenizer;
     private readonly LayaGgufDecisionHead _head;
+    private readonly ILogger<LayaGgufDecisionInferenceProvider> _logger;
     private bool _disposed;
 
     /// <summary>Creates a provider for a packed Laya GGUF bundle.</summary>
     /// <param name="httpClient">HTTP client for the externally managed llama.cpp endpoint.</param>
     /// <param name="options">Endpoint and local bundle configuration.</param>
-    public LayaGgufDecisionInferenceProvider(HttpClient httpClient, IOptions<LayaGgufOptions> options)
+    /// <param name="logger">Optional logger for bundle lifecycle and inference events.</param>
+    public LayaGgufDecisionInferenceProvider(
+        HttpClient httpClient,
+        IOptions<LayaGgufOptions> options,
+        ILogger<LayaGgufDecisionInferenceProvider>? logger = null)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _logger = logger ?? NullLogger<LayaGgufDecisionInferenceProvider>.Instance;
         ArgumentNullException.ThrowIfNull(options);
         var configuration = options.Value ?? throw new InvalidOperationException("Laya GGUF options are missing.");
         _embeddingsEndpoint = configuration.EmbeddingsEndpoint;
@@ -48,6 +56,12 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
                 _bundle.GetArtifactPath(_bundle.Manifest.HeadFile),
                 _bundle.Manifest.HiddenSize,
                 _bundle.Manifest.HeadLayers);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Loaded Laya GGUF model {ModelId} with hidden size {HiddenSize} and {LayerCount} head layers",
+                    _bundle.Manifest.ModelId,
+                    _bundle.Manifest.HiddenSize,
+                    _bundle.Manifest.HeadLayers);
         }
         catch (Exception exception) when (
             exception is InvalidDataException or
@@ -57,6 +71,7 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
                 NotSupportedException or
                 ArgumentException)
         {
+            _logger.LogError(exception, "Failed to load Laya GGUF model bundle");
             throw new InvalidDataException(
                 $"Laya GGUF bundle '{bundleDirectory}' could not be loaded. Pack the model first or provide a valid local bundle.",
                 exception);
@@ -75,32 +90,55 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
         cancellationToken.ThrowIfCancellationRequested();
 
         var stopwatch = Stopwatch.StartNew();
-        var rows = LayaGgufInputBuilder.CreateRows(request, _bundle.Manifest, _tokenizer, cancellationToken);
-        var logits = new float[rows.Count][];
-        var inputTokens = 0;
-        for (var index = 0; index < rows.Count; index++)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var row = rows[index];
-            var embeddings = await GetEmbeddingsAsync(row.TokenIds, cancellationToken).ConfigureAwait(false);
-            logits[index] = _head.Score(
-                embeddings,
-                row.MarkerPositions,
-                row.QuestionType,
-                cancellationToken);
-            inputTokens = checked(inputTokens + row.TokenIds.Count);
-        }
+            var rows = LayaGgufInputBuilder.CreateRows(request, _bundle.Manifest, _tokenizer, cancellationToken);
+            var logits = new float[rows.Count][];
+            var inputTokens = 0;
+            for (var index = 0; index < rows.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var row = rows[index];
+                var embeddings = await GetEmbeddingsAsync(row.TokenIds, cancellationToken).ConfigureAwait(false);
+                logits[index] = _head.Score(
+                    embeddings,
+                    row.MarkerPositions,
+                    row.QuestionType,
+                    cancellationToken);
+                inputTokens = checked(inputTokens + row.TokenIds.Count);
+            }
 
-        var answers = OnnxDecisionAnswerMapper.MapLaya(
-            request,
-            logits,
-            _bundle.Manifest.Temperature,
-            _bundle.Manifest.TemperatureByOptions);
-        stopwatch.Stop();
-        return new DecisionResponse(
-            answers,
-            _bundle.Manifest.ModelId,
-            new DecisionUsage(inputTokens, request.Questions.Count, stopwatch.Elapsed.TotalMilliseconds));
+            var answers = OnnxDecisionAnswerMapper.MapLaya(
+                request,
+                logits,
+                _bundle.Manifest.Temperature,
+                _bundle.Manifest.TemperatureByOptions);
+            stopwatch.Stop();
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "Laya GGUF inference completed for {ModelId} with {QuestionCount} questions, {InputTokens} input tokens, and {LatencyMilliseconds} ms",
+                    _bundle.Manifest.ModelId,
+                    request.Questions.Count,
+                    inputTokens,
+                    stopwatch.Elapsed.TotalMilliseconds);
+            return new DecisionResponse(
+                answers,
+                _bundle.Manifest.ModelId,
+                new DecisionUsage(inputTokens, request.Questions.Count, stopwatch.Elapsed.TotalMilliseconds));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Laya GGUF inference failed for {ModelId} with {QuestionCount} questions",
+                _bundle.Manifest.ModelId,
+                request.Questions.Count);
+            throw;
+        }
     }
 
     /// <summary>Disposes the HTTP client and releases the loaded Laya bundle.</summary>
@@ -110,6 +148,8 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
             return;
         _httpClient.Dispose();
         _bundle.Dispose();
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("Disposed Laya GGUF provider for {ModelId}", _bundle.Manifest.ModelId);
         _disposed = true;
     }
 

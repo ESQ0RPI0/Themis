@@ -61,6 +61,33 @@ supported bundle. If you are using conversational inference, add `Rldc.Maf`
 only when you need the MAF adapter and configure a conversational provider
 (for example, a local Ollama server).
 
+## Logging and diagnostics
+
+Rldc emits structured events through `Microsoft.Extensions.Logging` categories
+for routing, model loading, inference-provider setup, model acquisition, and
+ModelTools commands. Events carry operational fields such as model ID,
+provider, route reason, question count, token counts, latency, and exceptions.
+Per-request details are logged at `Debug`; routine model and provider
+lifecycle events use `Information`. Fallbacks and recoverable cache/stream
+conditions use `Warning`, while failures include the exception at `Error`.
+Request state, prompts, tool arguments, and answer content are not logged.
+
+Rldc libraries depend only on logging abstractions and do not select or
+configure a logging provider. Configure sinks in the host; this keeps the same
+events available to console, Serilog, OpenTelemetry, ELK, or other providers:
+
+```csharp
+builder.Logging.AddConsole();
+builder.Services.AddRldc(options =>
+{
+    options.ModelBundleDirectory = @"C:\models\support-triage";
+});
+```
+
+Install and configure the provider package appropriate for the host when
+using a sink other than the host's defaults. Filter `Debug` events to control
+the volume of per-request diagnostics.
+
 ## NuGet releases
 
 CI builds and tests pull requests and pushes to `master`. On pushes to

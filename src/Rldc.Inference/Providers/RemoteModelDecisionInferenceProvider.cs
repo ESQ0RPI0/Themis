@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
 using Rldc.Core;
@@ -15,6 +17,8 @@ internal sealed class RemoteModelDecisionInferenceProvider :
     private readonly IModelArtifactSource _artifactSource;
     private readonly ModelArtifactReference _reference;
     private readonly IInferenceRuntimeInitializer _runtimeInitializer;
+    private readonly ILogger<RemoteModelDecisionInferenceProvider> _logger;
+    private readonly ILoggerFactory? _loggerFactory;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly InferenceArtifactBundleLoader _bundleLoader = new();
     private readonly Task _initializationTask;
@@ -26,14 +30,19 @@ internal sealed class RemoteModelDecisionInferenceProvider :
     /// <param name="artifactSource">Source used to acquire the model bundle.</param>
     /// <param name="reference">Remote model reference.</param>
     /// <param name="runtimeInitializer">Runtime initialization performed before the inference session is created.</param>
+    /// <param name="loggerFactory">Optional factory for provider-specific loggers.</param>
     public RemoteModelDecisionInferenceProvider(
         IModelArtifactSource artifactSource,
         ModelArtifactReference reference,
-        IInferenceRuntimeInitializer runtimeInitializer)
+        IInferenceRuntimeInitializer runtimeInitializer,
+        ILoggerFactory? loggerFactory = null)
     {
         _artifactSource = artifactSource ?? throw new ArgumentNullException(nameof(artifactSource));
         _reference = reference ?? throw new ArgumentNullException(nameof(reference));
         _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory?.CreateLogger<RemoteModelDecisionInferenceProvider>()
+            ?? NullLogger<RemoteModelDecisionInferenceProvider>.Instance;
         _initializationTask = EnsureInitializedAsync(CancellationToken.None);
     }
 
@@ -55,7 +64,13 @@ internal sealed class RemoteModelDecisionInferenceProvider :
             ?? throw new InvalidOperationException("The remote ONNX provider was not initialized.");
         var modelId = _modelId
             ?? throw new InvalidOperationException("The remote ONNX model identifier was not initialized.");
-        return await provider.InferAsync(request, modelId, cancellationToken).ConfigureAwait(false);
+        var response = await provider.InferAsync(request, modelId, cancellationToken).ConfigureAwait(false);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Remote ONNX inference completed for {ModelId} with {QuestionCount} questions",
+                modelId,
+                request.Questions.Count);
+        return response;
     }
 
     /// <inheritdoc />
@@ -85,6 +100,8 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         if (_provider is IDisposable disposable)
             disposable.Dispose();
         _initializationGate.Dispose();
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("Disposed remote ONNX provider for {ModelId}", _modelId);
         _disposed = true;
     }
 
@@ -100,6 +117,11 @@ internal sealed class RemoteModelDecisionInferenceProvider :
                 return;
 
             var bundlePath = await _artifactSource.ResolveAsync(_reference, cancellationToken).ConfigureAwait(false);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Resolved remote ONNX bundle for {RepositoryId} at revision {Revision}",
+                    _reference.RepositoryId,
+                    _reference.Revision);
             var bundle = _bundleLoader.Load(bundlePath);
             try
             {
@@ -107,13 +129,29 @@ internal sealed class RemoteModelDecisionInferenceProvider :
                 _provider = new OnnxDecisionInferenceProvider(
                     bundle,
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
-                    _runtimeInitializer);
+                    _runtimeInitializer,
+                    _loggerFactory);
+                if (_logger.IsEnabled(LogLevel.Information))
+                    _logger.LogInformation("Initialized remote ONNX provider for {ModelId}", _modelId);
             }
             catch
             {
                 bundle.Dispose();
                 throw;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to initialize remote ONNX model {RepositoryId} at revision {Revision}",
+                _reference.RepositoryId,
+                _reference.Revision);
+            throw;
         }
         finally
         {

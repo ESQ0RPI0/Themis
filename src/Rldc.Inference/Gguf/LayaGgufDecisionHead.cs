@@ -33,7 +33,7 @@ internal sealed class LayaGgufDecisionHead
     private const float ErfApproximationA4 = -1.453152027f;
     /// <summary>Fifth polynomial coefficient in the erf approximation used by GELU.</summary>
     private const float ErfApproximationA5 = 1.061405429f;
-    private readonly IReadOnlyDictionary<string, float[]> _weights;
+    private readonly Dictionary<string, float[]> _weights;
     private readonly int _hiddenSize;
     private readonly int _attentionHeadCount;
     private readonly int _layerCount;

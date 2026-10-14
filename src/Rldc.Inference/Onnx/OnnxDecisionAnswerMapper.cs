@@ -127,7 +127,7 @@ internal static class OnnxDecisionAnswerMapper
             var question = request.Questions[questionIds[index]];
             var optionCount = question.Type == QuestionType.Noul
                 ? LayaNoulLogitCount
-                : ExtractLayaLabels(question.Criteria).Count;
+                : ExtractLayaLabels(question.Criteria).Length;
             var calibrationTemperature = GetLayaTemperature(
                 question.Type,
                 optionCount,
@@ -186,15 +186,15 @@ internal static class OnnxDecisionAnswerMapper
     }
 
     private static ChoiceAnswer CreateChoice(
-        IReadOnlyList<string> labels,
-        IReadOnlyList<float> values,
+        string[] labels,
+        float[] values,
         bool allowExtraLogits)
     {
-        if (allowExtraLogits && values.Count < labels.Count)
+        if (allowExtraLogits && values.Length < labels.Length)
             throw new InvalidDataException("Choice logits do not contain enough values for the declared criteria.");
-        if (!allowExtraLogits && values.Count != labels.Count)
+        if (!allowExtraLogits && values.Length != labels.Length)
             throw new InvalidDataException("Choice logits do not match the declared criteria.");
-        var logits = allowExtraLogits ? values.Take(labels.Count).ToArray() : values;
+        var logits = allowExtraLogits ? values[..labels.Length] : values;
         var probabilities = Softmax(logits)
             .Select((value, index) => (labels[index], value))
             .ToDictionary(item => item.Item1, item => item.value, StringComparer.Ordinal);
@@ -203,22 +203,23 @@ internal static class OnnxDecisionAnswerMapper
     }
 
     private static ScoreAnswer CreateScore(
-        IReadOnlyList<string> labels,
-        IReadOnlyList<float> values,
+        string[] labels,
+        float[] values,
         bool allowExtraLogits)
     {
-        if (allowExtraLogits && values.Count < labels.Count)
+        if (allowExtraLogits && values.Length < labels.Length)
             throw new InvalidDataException("Score logits do not contain enough values for the declared criteria.");
-        if (!allowExtraLogits && values.Count != labels.Count)
+        if (!allowExtraLogits && values.Length != labels.Length)
             throw new InvalidDataException("Score logits do not match the declared criteria.");
-        var logits = allowExtraLogits ? values.Take(labels.Count).ToArray() : values;
+        var logits = allowExtraLogits ? values[..labels.Length] : values;
         var probabilities = Softmax(logits)
             .Select((value, index) => (labels[index], value))
             .ToDictionary(item => item.Item1, item => item.value, StringComparer.Ordinal);
         var selected = probabilities.MaxBy(item => item.Value).Key;
-        var score = Array.IndexOf(labels.ToArray(), selected);
-        // The expected score is the probability-weighted ordinal position of every declared label.
-        var expected = probabilities.Sum(item => item.Value * Array.IndexOf(labels.ToArray(), item.Key));
+        var score = Array.IndexOf(labels, selected);
+        var expected = 0d;
+        for (var index = 0; index < labels.Length; index++)
+            expected += probabilities[labels[index]] * index;
         return new ScoreAnswer(score, expected, probabilities, labels, probabilities[selected]);
     }
 
@@ -235,9 +236,9 @@ internal static class OnnxDecisionAnswerMapper
             Math.Max(probability, ProbabilityNumerator - probability));
     }
 
-    private static NoulAnswer CreateLayaNoul(IReadOnlyList<float> values)
+    private static NoulAnswer CreateLayaNoul(float[] values)
     {
-        if (values.Count != LayaNoulLogitCount)
+        if (values.Length != LayaNoulLogitCount)
             throw new InvalidDataException("Laya noul logits must contain false and true values.");
         var probabilities = Softmax(values);
         return new NoulAnswer(
@@ -248,14 +249,14 @@ internal static class OnnxDecisionAnswerMapper
                 probabilities[LayaNoulPositiveClassIndex]));
     }
 
-    private static IReadOnlyList<string> ExtractLabels(JsonElement criteria)
+    private static string[] ExtractLabels(JsonElement criteria)
     {
         if (criteria.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Choice and score criteria must be JSON objects.");
         return criteria.EnumerateObject().Select(property => property.Name).ToArray();
     }
 
-    private static IReadOnlyList<string> ExtractLayaLabels(JsonElement criteria) =>
+    private static string[] ExtractLayaLabels(JsonElement criteria) =>
         criteria.ValueKind switch
         {
             JsonValueKind.Object => criteria.EnumerateObject()
@@ -267,7 +268,7 @@ internal static class OnnxDecisionAnswerMapper
             _ => throw new InvalidDataException("Laya choice and score criteria must be an object or array.")
         };
 
-    private static double[] Softmax(IReadOnlyList<float> values)
+    private static double[] Softmax(float[] values)
     {
         // Subtract the maximum logit first; this preserves softmax probabilities while avoiding overflow.
         var maximum = values.Max();

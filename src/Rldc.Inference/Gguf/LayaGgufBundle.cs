@@ -5,6 +5,10 @@ namespace Rldc.Inference.Gguf;
 
 internal sealed class LayaGgufBundle : IDisposable
 {
+    private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
     private readonly string _rootPath;
 
     private LayaGgufBundle(string rootPath, LayaGgufModelManifest manifest)
@@ -41,7 +45,7 @@ internal sealed class LayaGgufBundle : IDisposable
         {
             manifest = JsonSerializer.Deserialize<LayaGgufModelManifest>(
                            File.ReadAllText(manifestPath),
-                           new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                           ManifestSerializerOptions)
                        ?? throw new InvalidDataException("Laya GGUF bundle manifest is empty.");
         }
         catch (JsonException exception)

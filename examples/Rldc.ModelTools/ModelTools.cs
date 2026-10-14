@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.ML.OnnxRuntime;
 using Rldc.Common;
 using Rldc.Common.Requests;
@@ -11,36 +13,70 @@ using Rldc.Inference.Providers;
 /// <summary>Dispatches user-facing model preparation, validation, and smoke-test commands.</summary>
 internal static class ModelTools
 {
+    private static readonly string[] ValidationScoreCriteria =
+    [
+        "routine",
+        "soon",
+        "urgent",
+        "critical",
+        "immediate"
+    ];
+
     /// <summary>Runs one ModelTools command and returns its process exit code.</summary>
     /// <param name="args">Command and options passed to the application.</param>
+    /// <param name="loggerFactory">Optional factory for command and quick-test loggers.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>Zero for success, one for failure, or a nonzero status for skipped/cancelled work.</returns>
-    internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default)
+    internal static async Task<int> RunAsync(
+        string[] args,
+        ILoggerFactory? loggerFactory = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(args);
+        var logger = loggerFactory?.CreateLogger(nameof(ModelTools)) ?? NullLogger.Instance;
+        var quickTestLogger = loggerFactory?.CreateLogger(nameof(QuickTestRunner)) ?? NullLogger.Instance;
+        var command = args.Length == 0 ? "interactive" : args[0].ToLowerInvariant();
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Starting ModelTools command {Command}", command);
         try
         {
+            int exitCode;
             if (args.Length == 0)
-                return await QuickTestRunner.RunInteractiveAsync(cancellationToken).ConfigureAwait(false);
-
-            if (args[0] is "--help" or "-h" or "help")
+            {
+                exitCode = await QuickTestRunner.RunInteractiveAsync(quickTestLogger, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else if (args[0] is "--help" or "-h" or "help")
             {
                 PrintUsage();
-                return 0;
+                exitCode = 0;
+            }
+            else
+            {
+                exitCode = command switch
+                {
+                    "pack" => await PackAsync(args[1..], cancellationToken).ConfigureAwait(false),
+                    "validate" => await ValidateAsync(args[1..], cancellationToken).ConfigureAwait(false),
+                    "quick-test" or "smoke" => args.Length == 1
+                        ? await QuickTestRunner.RunInteractiveAsync(quickTestLogger, cancellationToken)
+                            .ConfigureAwait(false)
+                        : await QuickTestRunner.RunAsync(args[1..], quickTestLogger, cancellationToken)
+                            .ConfigureAwait(false),
+                    _ => UnknownCommand()
+                };
             }
 
-            return args[0].ToLowerInvariant() switch
-            {
-                "pack" => await PackAsync(args[1..], cancellationToken).ConfigureAwait(false),
-                "validate" => await ValidateAsync(args[1..], cancellationToken).ConfigureAwait(false),
-                "quick-test" or "smoke" => args.Length == 1
-                    ? await QuickTestRunner.RunInteractiveAsync(cancellationToken).ConfigureAwait(false)
-                    : await QuickTestRunner.RunAsync(args[1..], cancellationToken).ConfigureAwait(false),
-                _ => UnknownCommand()
-            };
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation(
+                    "Completed ModelTools command {Command} with exit code {ExitCode}",
+                    command,
+                    exitCode);
+            return exitCode;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation(exception, "ModelTools command {Command} was canceled", command);
             Console.Error.WriteLine("Operation cancelled.");
             return 130;
         }
@@ -54,6 +90,7 @@ internal static class ModelTools
             NotSupportedException or
             OnnxRuntimeException)
         {
+            logger.LogError(exception, "ModelTools command {Command} failed", command);
             Console.Error.WriteLine($"Error: {exception.Message}");
             return 1;
         }
@@ -174,14 +211,7 @@ internal static class ModelTools
                 ["score"] = new(
                     QuestionType.Score,
                     "How urgently should the team respond?",
-                    JsonElementFactory.Create(jsonWrapper, new[]
-                    {
-                        "routine",
-                        "soon",
-                        "urgent",
-                        "critical",
-                        "immediate"
-                    })),
+                    JsonElementFactory.Create(jsonWrapper, ValidationScoreCriteria)),
                 ["noul"] = new(QuestionType.Noul, "Does the statement hold?", default)
             });
 

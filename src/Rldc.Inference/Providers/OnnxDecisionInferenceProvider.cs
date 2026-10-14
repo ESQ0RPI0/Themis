@@ -1,6 +1,8 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
@@ -26,6 +28,7 @@ public sealed class OnnxDecisionInferenceProvider :
     private static readonly ActivitySource DiagnosticActivities = new("Rldc.Inference.Onnx");
     private readonly InferenceArtifactBundle _bundle;
     private readonly OnnxInferenceSessionExecutor _sessionExecutor;
+    private readonly ILogger<OnnxDecisionInferenceProvider> _logger;
     private readonly object _lifecycleLock = new();
     private readonly BpeTokenizer? _tokenizer;
     private readonly RldcLayaTokenizer? _layaTokenizer;
@@ -41,7 +44,7 @@ public sealed class OnnxDecisionInferenceProvider :
     /// <param name="bundle">Validated artifact bundle.</param>
     /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
     public OnnxDecisionInferenceProvider(InferenceArtifactBundle bundle, RunOptions runOptions)
-        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer())
+        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer(), null)
     {
     }
 
@@ -53,8 +56,24 @@ public sealed class OnnxDecisionInferenceProvider :
         InferenceArtifactBundle bundle,
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer)
+        : this(bundle, runOptions, runtimeInitializer, null)
+    {
+    }
+
+    /// <summary>Initializes an ONNX provider and creates category-specific loggers from the supplied factory.</summary>
+    /// <param name="bundle">Validated artifact bundle.</param>
+    /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the session is created.</param>
+    /// <param name="loggerFactory">Optional factory used to create provider and session loggers.</param>
+    public OnnxDecisionInferenceProvider(
+        InferenceArtifactBundle bundle,
+        RunOptions runOptions,
+        IInferenceRuntimeInitializer runtimeInitializer,
+        ILoggerFactory? loggerFactory)
     {
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
+        _logger = loggerFactory?.CreateLogger<OnnxDecisionInferenceProvider>()
+            ?? NullLogger<OnnxDecisionInferenceProvider>.Instance;
         if (!_bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("OnnxDecisionInferenceProvider requires an onnx manifest runtime.");
         ArgumentNullException.ThrowIfNull(runOptions);
@@ -90,10 +109,22 @@ public sealed class OnnxDecisionInferenceProvider :
                 runOptions,
                 runtimeInitializer,
                 runtimeConfiguration,
-                freeDimensionOverrides);
+                freeDimensionOverrides,
+                ModelId,
+                loggerFactory?.CreateLogger<OnnxInferenceSessionExecutor>()
+                    ?? NullLogger<OnnxInferenceSessionExecutor>.Instance);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Loaded ONNX inference bundle {ModelId} with contract {ContractType}",
+                    ModelId,
+                    _bundle.Manifest.ContractType);
         }
         catch (Exception exception)
         {
+            _logger.LogError(
+                exception,
+                "Failed to load ONNX inference bundle {ModelId}",
+                _bundle.Manifest.ModelId);
             runOptions.Dispose();
             _bundle.Dispose();
 
@@ -118,7 +149,28 @@ public sealed class OnnxDecisionInferenceProvider :
         BeginInference();
         try
         {
-            return await InferCoreAsync(request, model, cancellationToken).ConfigureAwait(false);
+            var response = await InferCoreAsync(request, model, cancellationToken).ConfigureAwait(false);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "ONNX inference completed for {ModelId} with {QuestionCount} questions, {InputTokens} input tokens, and {LatencyMilliseconds} ms",
+                    model,
+                    request.Questions.Count,
+                    response.Usage.InputTokens,
+                    response.Usage.LatencyMilliseconds);
+            return response;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "ONNX inference failed for {ModelId} with {QuestionCount} questions",
+                model,
+                request.Questions.Count);
+            throw;
         }
         finally
         {

@@ -282,7 +282,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         ReadOnlySpan<byte> tensorBytes,
         string tensorName,
         IReadOnlyList<long> expectedValues,
-        IReadOnlyList<long> replacementValues)
+        long[] replacementValues)
     {
         var fields = ParseFields(tensorBytes);
         if (ReadRequiredString(fields, TensorNameField, "shape initializer") != tensorName)
@@ -310,7 +310,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
             {
                 if (!dimensionsAdded)
                 {
-                    rewrittenFields.Add(CreatePackedInt64Field(TensorDimensionsField, [replacementValues.Count]));
+                    rewrittenFields.Add(CreatePackedInt64Field(TensorDimensionsField, [replacementValues.Length]));
                     dimensionsAdded = true;
                 }
                 continue;
@@ -333,17 +333,17 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         }
 
         if (!dimensionsAdded)
-            rewrittenFields.Add(CreatePackedInt64Field(TensorDimensionsField, [replacementValues.Count]));
+            rewrittenFields.Add(CreatePackedInt64Field(TensorDimensionsField, [replacementValues.Length]));
         if (!valuesAdded)
             rewrittenFields.Add(CreatePackedInt64Field(TensorInt64DataField, replacementValues));
         return EncodeFields(rewrittenFields);
     }
 
-    private static byte[] CreateInt64Tensor(string name, IReadOnlyList<long> values)
+    private static byte[] CreateInt64Tensor(string name, long[] values)
     {
         return EncodeFields(
         [
-            CreatePackedInt64Field(TensorDimensionsField, [values.Count]),
+            CreatePackedInt64Field(TensorDimensionsField, [values.Length]),
             CreateVarintField(TensorDataTypeField, Int64DataType),
             CreatePackedInt64Field(TensorInt64DataField, values),
             CreateLengthDelimitedField(TensorNameField, Encoding.UTF8.GetBytes(name))
@@ -401,10 +401,10 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         return values;
     }
 
-    private static byte[] EncodeRawInt64Values(IReadOnlyList<long> values)
+    private static byte[] EncodeRawInt64Values(long[] values)
     {
-        var bytes = new byte[checked(values.Count * sizeof(long))];
-        for (var index = 0; index < values.Count; index++)
+        var bytes = new byte[checked(values.Length * sizeof(long))];
+        for (var index = 0; index < values.Length; index++)
             BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(index * sizeof(long), sizeof(long)), values[index]);
         return bytes;
     }
@@ -419,7 +419,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         return StrictUtf8.GetString(field.Payload);
     }
 
-    private static IReadOnlyList<string> ReadStrings(
+    private static List<string> ReadStrings(
         IReadOnlyCollection<ProtoField> fields,
         int fieldNumber)
     {

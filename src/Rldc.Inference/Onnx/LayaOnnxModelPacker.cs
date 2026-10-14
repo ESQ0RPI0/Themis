@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Core.Packing;
@@ -9,11 +11,18 @@ using Rldc.Inference.Artifacts;
 namespace Rldc.Inference.Onnx;
 
 /// <summary>Packs an ONNX repository using the Laya tensor contract.</summary>
-internal sealed class LayaOnnxModelPacker(IServiceProvider services) : IModelPacker
+internal sealed class LayaOnnxModelPacker(
+    IServiceProvider services,
+    ILogger<LayaOnnxModelPacker>? logger = null) : IModelPacker
 {
     /// <summary>The default explicit format key for Laya ONNX bundles.</summary>
     internal const string DefaultFormatKey = "laya-onnx";
+    private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
+    {
+        WriteIndented = true
+    };
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
+    private readonly ILogger<LayaOnnxModelPacker> _logger = logger ?? NullLogger<LayaOnnxModelPacker>.Instance;
 
     /// <inheritdoc />
     public string FormatKey => DefaultFormatKey;
@@ -25,6 +34,11 @@ internal sealed class LayaOnnxModelPacker(IServiceProvider services) : IModelPac
         ValidateRequest(request);
         ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
         var downloader = ModelDownloaderResolution.Resolve(_services);
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation(
+                "Packing ONNX model {ModelFile} from revision {Revision}",
+                request.ModelFile,
+                request.Revision);
         var output = ModelArtifactPath.ResolveUnderRoot(
             request.OutputDirectory,
             request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
@@ -128,8 +142,13 @@ internal sealed class LayaOnnxModelPacker(IServiceProvider services) : IModelPac
 
         await File.WriteAllTextAsync(
             Path.Combine(output, "manifest.json"),
-            JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine,
+            JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine,
             cancellationToken).ConfigureAwait(false);
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation(
+                "Packed ONNX model bundle {ModelId} with {ArtifactCount} artifacts",
+                manifest.ModelId,
+                manifest.Files.Count);
         Console.WriteLine($"Created Rldc ONNX bundle at {output}");
     }
 

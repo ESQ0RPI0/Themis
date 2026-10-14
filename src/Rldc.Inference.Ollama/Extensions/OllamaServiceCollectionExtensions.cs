@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Rldc.Core.Interfaces;
 using Rldc.Inference.Models;
@@ -27,9 +28,11 @@ public static class OllamaServiceCollectionExtensions
         services.AddHttpClient(nameof(OllamaModelCatalog), ConfigureOllamaClient);
         services.TryAddTransient(provider => new OllamaInferenceProvider(
             provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaInferenceProvider)),
-            provider.GetRequiredService<IOptions<OllamaOptions>>().Value));
+            provider.GetRequiredService<IOptions<OllamaOptions>>().Value,
+            provider.GetService<ILogger<OllamaInferenceProvider>>()));
         services.TryAddTransient(provider => new OllamaModelCatalog(
-            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaModelCatalog))));
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaModelCatalog)),
+            provider.GetService<ILogger<OllamaModelCatalog>>()));
         services.TryAddTransient<IInferenceProvider>(provider =>
             provider.GetRequiredService<OllamaInferenceProvider>());
         services.TryAddTransient<IOllamaModelCatalog>(provider =>
@@ -55,7 +58,8 @@ public static class OllamaServiceCollectionExtensions
             ConfigureOllamaClient);
         services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
             new OllamaSystemOneDecisionInferenceProvider(
-                provider.GetRequiredService<IHttpClientFactory>()));
+                provider.GetRequiredService<IHttpClientFactory>(),
+                provider.GetService<ILogger<OllamaSystemOneDecisionInferenceProvider>>()));
         return services;
     }
 
@@ -73,7 +77,7 @@ public static class OllamaServiceCollectionExtensions
         }
 
         var endpointBuilder = new UriBuilder(endpoint);
-        if (!endpointBuilder.Path.EndsWith("/", StringComparison.Ordinal))
+        if (!endpointBuilder.Path.EndsWith('/'))
             endpointBuilder.Path += "/";
         client.BaseAddress = endpointBuilder.Uri;
     }

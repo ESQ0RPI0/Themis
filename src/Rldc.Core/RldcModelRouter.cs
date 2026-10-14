@@ -5,7 +5,7 @@ namespace Rldc.Core;
 /// <summary>Resolves model identifiers to inference providers.</summary>
 internal sealed class RldcModelRouter : IModelRouter
 {
-    private readonly IReadOnlyDictionary<string, IInferenceProvider> _providers;
+    private readonly Dictionary<string, IInferenceProvider> _providers;
     private readonly IInferenceProvider _fallback;
 
     /// <summary>Creates a router with named providers and a fallback.</summary>

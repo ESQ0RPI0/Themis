@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Rldc.Common;
 using Rldc.Common.Interfaces;
@@ -49,7 +50,10 @@ public static class RldcServiceCollectionExtensions
                 AllowModelDownloads = options.AllowModelDownloads
             };
 
-            return new HuggingFaceModelArtifactSource(sourceOptions, x);
+            return new HuggingFaceModelArtifactSource(
+                sourceOptions,
+                x,
+                x.GetService<ILogger<HuggingFaceModelArtifactSource>>());
         });
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
@@ -72,7 +76,8 @@ public static class RldcServiceCollectionExtensions
                 return new OnnxDecisionInferenceProvider(
                     bundle,
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
-                    x.GetRequiredService<IInferenceRuntimeInitializer>());
+                    x.GetRequiredService<IInferenceRuntimeInitializer>(),
+                    x.GetService<ILoggerFactory>());
             }
 
             if (!string.IsNullOrWhiteSpace(options.Model))
@@ -83,7 +88,8 @@ public static class RldcServiceCollectionExtensions
                     return new RemoteModelDecisionInferenceProvider(
                         x.GetRequiredService<IModelArtifactSource>(),
                         reference,
-                        x.GetRequiredService<IInferenceRuntimeInitializer>());
+                        x.GetRequiredService<IInferenceRuntimeInitializer>(),
+                        x.GetService<ILoggerFactory>());
                 }
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
@@ -91,7 +97,8 @@ public static class RldcServiceCollectionExtensions
                 return new OnnxDecisionInferenceProvider(
                     new InferenceArtifactBundleLoader().Load(localPath),
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
-                    x.GetRequiredService<IInferenceRuntimeInitializer>());
+                    x.GetRequiredService<IInferenceRuntimeInitializer>(),
+                    x.GetService<ILoggerFactory>());
             }
 
             throw new InvalidOperationException(
@@ -127,7 +134,8 @@ public static class RldcServiceCollectionExtensions
                     options.ModelCacheCapacity)
                 {
                     RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
-                });
+                },
+                x.GetService<ILogger<RldcDecisionRouter>>());
         });
         services.TryAddScoped<RldcAgentOrchestrator>();
         return services;

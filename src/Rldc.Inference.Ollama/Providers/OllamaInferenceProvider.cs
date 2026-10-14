@@ -2,6 +2,8 @@ using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Common;
 using Rldc.Common.Requests;
 using Rldc.Common.Responses;
@@ -15,6 +17,7 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
 {
     private readonly HttpClient _httpClient;
     private readonly OllamaOptions _options;
+    private readonly ILogger<OllamaInferenceProvider> _logger;
     private static readonly InferenceProviderCapabilities ProviderCapabilities = new(
         SupportsTools: true,
         SupportsStructuredOutput: true,
@@ -23,10 +26,15 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
     /// <summary>Creates an Ollama provider using the supplied HTTP client and options.</summary>
     /// <param name="httpClient">Client configured for the Ollama API.</param>
     /// <param name="options">Ollama endpoint and default model configuration.</param>
-    public OllamaInferenceProvider(HttpClient httpClient, OllamaOptions options)
+    /// <param name="logger">Optional logger for Ollama request events.</param>
+    public OllamaInferenceProvider(
+        HttpClient httpClient,
+        OllamaOptions options,
+        ILogger<OllamaInferenceProvider>? logger = null)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _logger = logger ?? NullLogger<OllamaInferenceProvider>.Instance;
     }
 
     /// <inheritdoc />
@@ -44,16 +52,40 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
 
         var model = ResolveModel(request);
         var ollamaRequest = CreateRequest(request, model, stream: false);
-        using var response = await _httpClient.PostAsJsonAsync(
-            "api/chat",
-            ollamaRequest,
-            cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync(
+                "api/chat",
+                ollamaRequest,
+                cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
 
-        var ollamaResponse = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(
-            cancellationToken: cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidDataException("The Ollama chat response was empty.");
-        return ToInferenceResponse(ollamaResponse, model);
+            var ollamaResponse = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(
+                cancellationToken: cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidDataException("The Ollama chat response was empty.");
+            var result = ToInferenceResponse(ollamaResponse, model);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "Ollama chat completed for {ModelId} with {MessageCount} messages and {PromptTokens}/{CompletionTokens} tokens",
+                    model,
+                    request.Messages.Count,
+                    result.Usage?.PromptTokens,
+                    result.Usage?.CompletionTokens);
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Ollama chat failed for {ModelId} with {MessageCount} messages",
+                model,
+                request.Messages.Count);
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -66,15 +98,17 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
         ArgumentNullException.ThrowIfNull(request.Options);
         ValidateOptions(request.Options);
         var model = ResolveModel(request);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Starting Ollama chat stream for {ModelId} with {MessageCount} messages",
+                model,
+                request.Messages.Count);
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/chat")
         {
             Content = JsonContent.Create(CreateRequest(request, model, stream: true))
         };
-        using var response = await _httpClient.SendAsync(
-            httpRequest,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        using var response = await SendStreamingRequestAsync(httpRequest, model, request.Messages.Count, cancellationToken)
+            .ConfigureAwait(false);
 
         await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -88,8 +122,17 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
                 continue;
 
             receivedResponse = true;
-            var ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(line)
-                ?? throw new InvalidDataException("The Ollama streaming response contained an empty update.");
+            OllamaChatResponse ollamaResponse;
+            try
+            {
+                ollamaResponse = JsonSerializer.Deserialize<OllamaChatResponse>(line)
+                    ?? throw new InvalidDataException("The Ollama streaming response contained an empty update.");
+            }
+            catch (JsonException exception)
+            {
+                _logger.LogError(exception, "Ollama stream returned invalid JSON for {ModelId}", model);
+                throw;
+            }
             var text = ollamaResponse.Message?.Content;
             var usage = GetUsage(ollamaResponse);
             var isFinal = ollamaResponse.Done;
@@ -99,7 +142,7 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
             if (isFinal)
                 receivedFinalUpdate = true;
 
-            if (!string.IsNullOrEmpty(text) || toolCalls is { Count: > 0 } || usage is not null || isFinal)
+            if (!string.IsNullOrEmpty(text) || toolCalls is { Length: > 0 } || usage is not null || isFinal)
             {
                 yield return new InferenceResponseUpdate(
                     text,
@@ -111,9 +154,15 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
         }
 
         if (!receivedResponse)
+        {
+            _logger.LogWarning("Ollama stream returned no updates for {ModelId}", model);
             throw new InvalidDataException("The Ollama streaming response contained no updates.");
+        }
         if (!receivedFinalUpdate)
+        {
+            _logger.LogWarning("Ollama stream ended before its final update for {ModelId}", model);
             throw new InvalidDataException("The Ollama streaming response ended before its final update.");
+        }
     }
 
     private string ResolveModel(InferenceRequest request)
@@ -125,6 +174,39 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
             ? model
             : throw new InvalidOperationException(
                 "An Ollama model must be provided in the inference request or OllamaOptions.DefaultModel.");
+    }
+
+    private async Task<HttpResponseMessage> SendStreamingRequestAsync(
+        HttpRequestMessage request,
+        string model,
+        int messageCount,
+        CancellationToken cancellationToken)
+    {
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await _httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return response;
+        }
+        catch (OperationCanceledException)
+        {
+            response?.Dispose();
+            throw;
+        }
+        catch (Exception exception)
+        {
+            response?.Dispose();
+            _logger.LogError(
+                exception,
+                "Ollama stream request failed for {ModelId} with {MessageCount} messages",
+                model,
+                messageCount);
+            throw;
+        }
     }
 
     private static void ValidateOptions(InferenceOptions options)
@@ -181,7 +263,7 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
             ?? throw new InvalidDataException("The Ollama chat response did not contain a message.");
         var toolCalls = ConvertToolCalls(message.ToolCalls);
         var text = message.Content
-            ?? (toolCalls is { Count: > 0 }
+            ?? (toolCalls is { Length: > 0 }
                 ? string.Empty
                 : throw new InvalidDataException("The Ollama chat response did not contain message content."));
         return new InferenceResponse(
@@ -197,7 +279,7 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
             ? new TokenUsage(promptTokens, completionTokens)
             : null;
 
-    private static IReadOnlyList<InferenceToolCall>? ConvertToolCalls(
+    private static InferenceToolCall[]? ConvertToolCalls(
         IReadOnlyList<OllamaToolCallResponse>? source)
     {
         if (source is null || source.Count == 0)

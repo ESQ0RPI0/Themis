@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text.Json;
 using OllamaSharp;
 using OllamaSharp.Models;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Common;
 using Rldc.Common.Answers;
 using Rldc.Common.Requests;
@@ -18,13 +20,18 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
     private const int MaximumScoreCriteria = 10;
     private const int MaximumChoiceCriteria = 255;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILogger<OllamaSystemOneDecisionInferenceProvider> _logger;
 
     /// <summary>Creates a provider that uses the configured Ollama HTTP client factory.</summary>
     /// <param name="httpClientFactory">Factory that creates the named Ollama System One client.</param>
-    public OllamaSystemOneDecisionInferenceProvider(IHttpClientFactory httpClientFactory)
+    /// <param name="logger">Optional logger for System One request events.</param>
+    public OllamaSystemOneDecisionInferenceProvider(
+        IHttpClientFactory httpClientFactory,
+        ILogger<OllamaSystemOneDecisionInferenceProvider>? logger = null)
     {
         _httpClientFactory = httpClientFactory
             ?? throw new ArgumentNullException(nameof(httpClientFactory));
+        _logger = logger ?? NullLogger<OllamaSystemOneDecisionInferenceProvider>.Instance;
     }
 
     /// <inheritdoc />
@@ -62,26 +69,50 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
         };
 
         var stopwatch = Stopwatch.StartNew();
-        using var httpClient = _httpClientFactory.CreateClient(nameof(OllamaSystemOneDecisionInferenceProvider));
-        var ollamaClient = new OllamaApiClient(httpClient, model);
-        var response = await ollamaClient.SystemOneAsync(systemOneRequest, cancellationToken)
-            .ConfigureAwait(false);
-        var answers = MapAnswers(preparedQuestions, response.Answers);
-        var usage = response.Usage
-            ?? throw new InvalidDataException("The Ollama System One response did not contain usage data.");
-        stopwatch.Stop();
+        try
+        {
+            using var httpClient = _httpClientFactory.CreateClient(nameof(OllamaSystemOneDecisionInferenceProvider));
+            var ollamaClient = new OllamaApiClient(httpClient, model);
+            var response = await ollamaClient.SystemOneAsync(systemOneRequest, cancellationToken)
+                .ConfigureAwait(false);
+            var answers = MapAnswers(preparedQuestions, response.Answers);
+            var usage = response.Usage
+                ?? throw new InvalidDataException("The Ollama System One response did not contain usage data.");
+            stopwatch.Stop();
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "Ollama System One inference completed for {ModelId} with {QuestionCount} questions and {InputTokens}/{OutputTokens} tokens in {LatencyMilliseconds} ms",
+                    string.IsNullOrWhiteSpace(response.Model) ? model : response.Model,
+                    request.Questions.Count,
+                    usage.InputTokens,
+                    usage.OutputTokens,
+                    stopwatch.Elapsed.TotalMilliseconds);
 
-        return new DecisionResponse(
-            answers,
-            string.IsNullOrWhiteSpace(response.Model) ? model : response.Model,
-            new DecisionUsage(
-                usage.InputTokens,
-                request.Questions.Count,
-                stopwatch.Elapsed.TotalMilliseconds,
-                usage.OutputTokens));
+            return new DecisionResponse(
+                answers,
+                string.IsNullOrWhiteSpace(response.Model) ? model : response.Model,
+                new DecisionUsage(
+                    usage.InputTokens,
+                    request.Questions.Count,
+                    stopwatch.Elapsed.TotalMilliseconds,
+                    usage.OutputTokens));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Ollama System One inference failed for {ModelId} with {QuestionCount} questions",
+                model,
+                request.Questions.Count);
+            throw;
+        }
     }
 
-    private static object CreateStateEnvelope(DecisionRequest request)
+    private static Dictionary<string, object?> CreateStateEnvelope(DecisionRequest request)
     {
         var extras = new Dictionary<string, object?>(StringComparer.Ordinal);
         var rldcExtras = new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -273,7 +304,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
 
     private static Dictionary<string, DecisionAnswer> MapAnswers(
         IReadOnlyDictionary<string, PreparedQuestion> questions,
-        IReadOnlyDictionary<string, SystemOneAnswer> responseAnswers)
+        Dictionary<string, SystemOneAnswer> responseAnswers)
     {
         ArgumentNullException.ThrowIfNull(responseAnswers);
         if (responseAnswers.Count != questions.Count)
@@ -380,7 +411,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
     private static Dictionary<string, double> MapLabelProbabilities(
         string questionId,
         IReadOnlyList<string> labels,
-        IReadOnlyDictionary<string, double> responseProbabilities)
+        Dictionary<string, double> responseProbabilities)
     {
         ArgumentNullException.ThrowIfNull(responseProbabilities);
         if (responseProbabilities.Count != labels.Count)

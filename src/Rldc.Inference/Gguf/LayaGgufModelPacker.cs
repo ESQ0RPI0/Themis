@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Core;
 using Rldc.Core.Interfaces;
 using Rldc.Core.Packing;
@@ -9,7 +11,9 @@ using Rldc.Inference.Tokenizers;
 
 namespace Rldc.Inference.Gguf;
 
-internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPacker
+internal sealed class LayaGgufModelPacker(
+    IServiceProvider services,
+    ILogger<LayaGgufModelPacker>? logger = null) : IModelPacker
 {
     internal const string DefaultFormatKey = "laya-gguf";
     internal const string DefaultRepository = "fr0stbit3/laya-gguf";
@@ -19,6 +23,10 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
     internal const string DefaultTokenizerFile = "tokenizer.json";
     internal const string DefaultConfigFile = "rl_agent_config.json";
     internal const string ModelPathEnvironmentVariable = "RLDC_LAYA_GGUF_MODEL_PATH";
+    private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
+    {
+        WriteIndented = true
+    };
 
     private static readonly string[] RequiredSupportingFiles =
     [
@@ -34,6 +42,7 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
     };
 
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
+    private readonly ILogger<LayaGgufModelPacker> _logger = logger ?? NullLogger<LayaGgufModelPacker>.Instance;
 
     public string FormatKey => DefaultFormatKey;
 
@@ -44,6 +53,11 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         ArgumentException.ThrowIfNullOrWhiteSpace(request.OutputDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.TokenizerFile);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ConfigFile);
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation(
+                "Packing Laya GGUF bundle with model file {ModelFile} at revision {Revision}",
+                request.ModelFile,
+                request.Revision);
         var modelFile = string.Equals(request.ModelFile, "laya.onnx", StringComparison.Ordinal)
             ? DefaultModelFile
             : request.ModelFile;
@@ -164,9 +178,14 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         };
         await File.WriteAllTextAsync(
             Path.Combine(output, "laya-gguf-manifest.json"),
-            JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }) +
+            JsonSerializer.Serialize(manifest, ManifestSerializerOptions) +
             Environment.NewLine,
             cancellationToken).ConfigureAwait(false);
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation(
+                "Packed Laya GGUF bundle {ModelId} with {ArtifactCount} artifacts",
+                manifest.ModelId,
+                manifest.Files.Count);
     }
 
     private static string GetDefaultModelRoot() =>
@@ -281,7 +300,7 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         return result;
     }
 
-    private static IReadOnlyList<double>? ReadTemperatures(JsonElement root, string propertyName)
+    private static double[]? ReadTemperatures(JsonElement root, string propertyName)
     {
         if (!root.TryGetProperty(propertyName, out var value) || value.ValueKind is not JsonValueKind.Array)
             return null;
@@ -291,7 +310,7 @@ internal sealed class LayaGgufModelPacker(IServiceProvider services) : IModelPac
         return temperatures;
     }
 
-    private static IReadOnlyDictionary<string, double>? ReadTemperatureBuckets(
+    private static Dictionary<string, double>? ReadTemperatureBuckets(
         JsonElement root,
         string propertyName)
     {

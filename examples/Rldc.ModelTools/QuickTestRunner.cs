@@ -20,6 +20,8 @@ using Rldc.Maf;
 using Rldc.Maf.Extensions;
 using System.Text.Json;
 using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 #if WINDOWS
 using Microsoft.Windows.AI.MachineLearning;
 #endif
@@ -28,17 +30,21 @@ using Microsoft.Windows.AI.MachineLearning;
 internal static class QuickTestRunner
 {
     private const string MappingKey = "model-tools-quick-test";
+    private static readonly string[] ScoreCriteria = ["weak", "strong"];
     private static readonly IJsonWrapper _jsonWrapper = new JsonWrapper();
 
     /// <summary>Runs the selected quick-test scenarios.</summary>
     /// <param name="args">Options selecting the bundle, scenarios, and providers.</param>
+    /// <param name="logger">Optional logger for quick-test progress and failures.</param>
     /// <param name="cancellationToken">Token used to cancel the checks.</param>
     /// <returns>Zero when checks pass, one for failure, or two when checks are skipped.</returns>
     internal static async Task<int> RunAsync(
         string[] args,
+        ILogger? logger = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(args);
+        logger ??= NullLogger.Instance;
         cancellationToken.ThrowIfCancellationRequested();
         if (args.Length == 0 || args is ["--help"] or ["-h"])
         {
@@ -51,6 +57,11 @@ internal static class QuickTestRunner
 
         var scenarios = ParseScenarios(options.Get("scenario", "decision,engine"));
         var device = ParseDevice(options.Get("device", "cpu"));
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug(
+                "Running quick-test scenarios {Scenarios} with device selection {Device}",
+                string.Join(",", scenarios),
+                device);
         var bundlePath = scenarios.Any(static scenario => scenario is "decision" or "engine")
             ? ModelArtifactPath.ResolveUnderRoot(
                 options.Required("bundle"),
@@ -113,14 +124,28 @@ internal static class QuickTestRunner
             failures == 0 && skipped == 0
                 ? "Quick test complete: all requested checks passed."
                 : $"Quick test complete: {failures} failed, {skipped} skipped.");
-        return failures > 0 ? 1 : skipped > 0 ? 2 : 0;
+        var exitCode = failures > 0 ? 1 : skipped > 0 ? 2 : 0;
+        if (failures > 0)
+            logger.LogError(
+                "Quick test completed with {FailureCount} failures and {SkippedCount} skipped checks",
+                failures,
+                skipped);
+        else if (skipped > 0)
+            logger.LogWarning("Quick test completed with {SkippedCount} skipped checks", skipped);
+        else
+            logger.LogInformation("Quick test completed successfully");
+        return exitCode;
     }
 
     /// <summary>Runs a guided quick test using interactive prompts.</summary>
+    /// <param name="logger">Optional logger for quick-test progress and failures.</param>
     /// <param name="cancellationToken">Token used to cancel prompts and checks.</param>
     /// <returns>The selected quick-test command's exit code.</returns>
-    internal static async Task<int> RunInteractiveAsync(CancellationToken cancellationToken = default)
+    internal static async Task<int> RunInteractiveAsync(
+        ILogger? logger = null,
+        CancellationToken cancellationToken = default)
     {
+        logger ??= NullLogger.Instance;
         cancellationToken.ThrowIfCancellationRequested();
         if (Console.IsInputRedirected)
         {
@@ -163,12 +188,12 @@ internal static class QuickTestRunner
             arguments.Add(endpoint);
         }
 
-        return await RunAsync(arguments.ToArray(), cancellationToken).ConfigureAwait(false);
+        return await RunAsync(arguments.ToArray(), logger, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<RunResult> RunDecisionScenariosAsync(
         string bundlePath,
-        IReadOnlySet<string> scenarios,
+        HashSet<string> scenarios,
         string deviceName,
         IInferenceRuntimeInitializer? runtimeInitializer = null,
         string? profilePath = null,
@@ -239,7 +264,7 @@ internal static class QuickTestRunner
 
     private static async Task<RunResult> RunGpuDecisionScenariosAsync(
         string bundlePath,
-        IReadOnlySet<string> scenarios,
+        HashSet<string> scenarios,
         CancellationToken cancellationToken)
     {
 #if WINDOWS
@@ -396,7 +421,7 @@ internal static class QuickTestRunner
                 ["score"] = new(
                     QuestionType.Score,
                     "How strong is the evidence?",
-                    JsonElementFactory.Create(_jsonWrapper, new[] { "weak", "strong" })),
+                    JsonElementFactory.Create(_jsonWrapper, ScoreCriteria)),
                 ["noul"] = new(QuestionType.Noul, "Does the statement hold?", default)
             },
             modelId);

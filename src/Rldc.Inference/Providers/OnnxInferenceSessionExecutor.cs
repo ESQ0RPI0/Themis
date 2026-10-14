@@ -1,4 +1,5 @@
 using Microsoft.ML.OnnxRuntime;
+using Microsoft.Extensions.Logging;
 using Rldc.Core.Interfaces;
 using System.Diagnostics;
 
@@ -14,10 +15,13 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
     private readonly InferenceRuntimeConfiguration _runtimeConfiguration;
     private readonly IReadOnlyDictionary<string, long> _freeDimensionOverrides;
     private readonly RunOptions _runOptions;
+    private readonly string _modelId;
+    private readonly ILogger<OnnxInferenceSessionExecutor> _logger;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly SemaphoreSlim _directMlRunGate = new(1, 1);
     private InferenceSession? _session;
     private bool _usesDirectMl;
+    private string _executionProviderName = "RuntimeDefault";
     private bool _disposed;
 
     /// <summary>Initializes a session executor for a validated model path.</summary>
@@ -26,18 +30,26 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
     /// <param name="runtimeInitializer">Runtime initialization performed before creating the session.</param>
     /// <param name="runtimeConfiguration">Device-selection and profiling configuration.</param>
     /// <param name="freeDimensionOverrides">Optional named dimensions fixed for DirectML session creation.</param>
+    /// <param name="modelId">Identifier used for structured runtime events.</param>
+    /// <param name="logger">Logger for session lifecycle and execution events.</param>
     public OnnxInferenceSessionExecutor(
         string modelPath,
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer,
         InferenceRuntimeConfiguration runtimeConfiguration,
-        IReadOnlyDictionary<string, long>? freeDimensionOverrides = null)
+        IReadOnlyDictionary<string, long>? freeDimensionOverrides,
+        string modelId,
+        ILogger<OnnxInferenceSessionExecutor> logger)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         _modelPath = modelPath;
         _runOptions = runOptions ?? throw new ArgumentNullException(nameof(runOptions));
         _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
         _runtimeConfiguration = runtimeConfiguration ?? throw new ArgumentNullException(nameof(runtimeConfiguration));
+        _modelId = string.IsNullOrWhiteSpace(modelId)
+            ? throw new ArgumentException("A model identifier is required.", nameof(modelId))
+            : modelId;
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _freeDimensionOverrides = freeDimensionOverrides is null
             ? new Dictionary<string, long>(StringComparer.Ordinal)
             : new Dictionary<string, long>(freeDimensionOverrides, StringComparer.Ordinal);
@@ -77,7 +89,26 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             session = CreateSession();
             Volatile.Write(ref _session, session);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Created ONNX inference session for {ModelId} using {ExecutionProvider} with preference {ExecutionPreference}",
+                    _modelId,
+                    _executionProviderName,
+                    _runtimeConfiguration.ExecutionPreference);
             return session;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to create ONNX inference session for {ModelId} with preference {ExecutionPreference}",
+                _modelId,
+                _runtimeConfiguration.ExecutionPreference);
+            throw;
         }
         finally
         {
@@ -211,7 +242,12 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         if (selectedDevice is null)
         {
             if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.PreferAccelerator)
+            {
+                _logger.LogWarning(
+                    "No accelerator was available for {ModelId}; using the runtime-default execution provider",
+                    _modelId);
                 return new InferenceSession(_modelPath, sessionOptions);
+            }
 
             throw new InvalidOperationException(
                 $"The inference runtime requires an accelerator, but no execution provider is available for " +
@@ -237,10 +273,11 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
             new Dictionary<string, string>());
         var session = new InferenceSession(_modelPath, sessionOptions);
         _usesDirectMl = usesDirectMl;
+        _executionProviderName = selectedDevice.EpName;
         return session;
     }
 
-    private IDisposableReadOnlyCollection<DisposableNamedOnnxValue> RunAndCollect(
+    private static IDisposableReadOnlyCollection<DisposableNamedOnnxValue> RunAndCollect(
         InferenceSession session,
         IReadOnlyCollection<NamedOnnxValue> inputs)
     {

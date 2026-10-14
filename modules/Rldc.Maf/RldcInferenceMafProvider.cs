@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using Rldc.Common;
@@ -13,10 +15,13 @@ namespace Rldc.Maf;
 /// <summary>Uses the configured Rldc conversational provider as a MAF backend.</summary>
 internal sealed class RldcInferenceMafProvider(
     IInferenceProvider provider,
-    IOptions<RldcMafOptions> options) : IRldcMafProvider
+    IOptions<RldcMafOptions> options,
+    ILogger<RldcInferenceMafProvider>? logger = null) : IRldcMafProvider
 {
     private readonly IInferenceProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
     private readonly RldcMafOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+    private readonly ILogger<RldcInferenceMafProvider> _logger =
+        logger ?? NullLogger<RldcInferenceMafProvider>.Instance;
 
     /// <inheritdoc />
     public async Task<ChatResponse> GetResponseAsync(
@@ -26,7 +31,18 @@ internal sealed class RldcInferenceMafProvider(
     {
         ArgumentNullException.ThrowIfNull(messages);
         var request = CreateRequest(messages, options);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Forwarding MAF chat request to {ModelId} with {MessageCount} messages and {ToolCount} tools",
+                request.Model,
+                request.Messages.Count,
+                request.Tools?.Count ?? 0);
         var response = await _provider.CompleteAsync(request, cancellationToken).ConfigureAwait(false);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Completed MAF chat request through {ModelId} with {ToolCallCount} tool calls",
+                response.Model,
+                response.ToolCalls?.Count ?? 0);
         return ToChatResponse(response);
     }
 
@@ -50,6 +66,12 @@ internal sealed class RldcInferenceMafProvider(
                 $"Streaming is enabled, but inference provider '{_provider.GetType().Name}' does not support it.");
 
         var request = CreateRequest(messages, options);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Starting MAF chat stream through {ModelId} with {MessageCount} messages and {ToolCount} tools",
+                request.Model,
+                request.Messages.Count,
+                request.Tools?.Count ?? 0);
         await foreach (var providerUpdate in _provider.StreamAsync(request, cancellationToken)
             .ConfigureAwait(false))
         {
@@ -151,7 +173,7 @@ internal sealed class RldcInferenceMafProvider(
         };
     }
 
-    private IReadOnlyList<InferenceTool>? CreateTools(ChatOptions? options)
+    private InferenceTool[]? CreateTools(ChatOptions? options)
     {
         if (options?.ToolMode is { } toolMode &&
             toolMode is not AutoChatToolMode and not NoneChatToolMode)

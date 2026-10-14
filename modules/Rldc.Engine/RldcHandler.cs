@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rldc.Common;
 using Rldc.Engine.Interfaces;
 
@@ -6,10 +8,13 @@ namespace Rldc.Engine;
 
 /// <summary>Queues input data and coordinates its mapping and inference lifecycle.</summary>
 /// <param name="scopeFactory">Factory used to create an isolated command-processing scope per call.</param>
-internal sealed class RldcHandler(IServiceScopeFactory scopeFactory) : IRldcHandler
+internal sealed class RldcHandler(
+    IServiceScopeFactory scopeFactory,
+    ILogger<RldcHandler>? logger = null) : IRldcHandler
 {
     private readonly IServiceScopeFactory _scopeFactory =
         scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+    private readonly ILogger<RldcHandler> _logger = logger ?? NullLogger<RldcHandler>.Instance;
 
     /// <inheritdoc />
     public Task<IEnumerable<DecisionAnswer>> HandleAsync<TInput>(
@@ -82,11 +87,36 @@ internal sealed class RldcHandler(IServiceScopeFactory scopeFactory) : IRldcHand
         string? key,
         CancellationToken cancellationToken)
     {
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Starting engine handling for input type {InputType}; has key: {HasKey}",
+                typeof(TInput).Name,
+                key is not null);
         await using var scope = _scopeFactory.CreateAsyncScope();
         var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<TInput>>();
         var processor = scope.ServiceProvider.GetRequiredService<IRldcProcessor<TInput>>();
 
-        await queue.EnqueueAsync(request, key, cancellationToken).ConfigureAwait(false);
-        return await processor.ProcessDetailedAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await queue.EnqueueAsync(request, key, cancellationToken).ConfigureAwait(false);
+            var result = await processor.ProcessDetailedAsync(cancellationToken).ConfigureAwait(false);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "Completed engine handling for input type {InputType} with {MappedDecisionCount} mapped decisions",
+                    typeof(TInput).Name,
+                    result.Mappings.Count);
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Canceled engine handling for input type {InputType}", typeof(TInput).Name);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Engine handling failed for input type {InputType}", typeof(TInput).Name);
+            throw;
+        }
     }
 }

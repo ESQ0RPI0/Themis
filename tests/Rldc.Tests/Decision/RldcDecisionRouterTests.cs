@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Rldc.Common;
 using Rldc.Common.Answers;
 using Rldc.Common.Responses;
@@ -226,6 +227,28 @@ public sealed class RldcDecisionRouterTests
     }
 
     [TestMethod]
+    public async Task PredictBatchAsync_WhenInferenceFails_EmitsStructuredErrorLog()
+    {
+        // Arrange
+        var provider = new BatchTestDecisionInferenceProvider(
+            (_, _, _) => throw new InvalidOperationException("request-specific failure"));
+        var logger = new RecordingLogger<RldcDecisionRouter>();
+        var router = new RldcDecisionRouter(provider, logger: logger);
+
+        // Act
+        var results = await router.PredictBatchAsync(
+            [CreateRequest(1)],
+            cancellationToken: CancellationToken.None);
+
+        // Assert
+        Assert.IsFalse(results[0].IsSuccess);
+        var entry = logger.Entries.Single(entry => entry.Level == LogLevel.Error);
+        Assert.AreEqual(LogLevel.Error, entry.Level);
+        Assert.AreEqual("Decision batch item 0 failed for model batch-model", entry.Message);
+        Assert.IsInstanceOfType<InvalidOperationException>(entry.Exception);
+    }
+
+    [TestMethod]
     public async Task PredictBatchAsync_WhenSharedProviderInitializationFails_ThrowsBeforeInference()
     {
         // Arrange
@@ -301,4 +324,23 @@ public sealed class RldcDecisionRouterTests
         }
         while (Interlocked.CompareExchange(ref maximum, candidate, current) != current);
     }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<LogEntry> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        void ILogger.Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Entries.Add(new LogEntry(logLevel, formatter(state, exception), exception));
+    }
+
+    private sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
 }

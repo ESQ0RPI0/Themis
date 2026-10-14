@@ -156,7 +156,7 @@ internal static class LayaOnnxInputBuilder
             });
     }
 
-    private static IReadOnlyList<string> RenderOptions(QuestionDefinition question) =>
+    private static string[] RenderOptions(QuestionDefinition question) =>
         question.Type switch
         {
             QuestionType.Choice => question.Criteria.EnumerateObject()
