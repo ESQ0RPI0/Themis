@@ -37,6 +37,8 @@ jobs:
           python-version: '3.13'
       - name: Test release version calculation
         run: python -m unittest discover -s .ci -p 'test_*.py' -v
+      - name: Check framework support policy
+        run: python .ci/check_support_policy.py
       - name: Process version and changelog directives
         id: version
         run: python .ci/release.py process

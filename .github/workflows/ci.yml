@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Check framework support policy
+        run: python .ci/check_support_policy.py
       - name: Build solution
         run: dotnet build ./Rldc.slnx --configuration Release --artifacts-path ./artifacts
       - name: Run model-independent tests

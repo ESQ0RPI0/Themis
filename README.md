@@ -138,6 +138,22 @@ IDs and allow publishing new packages and versions. Restrict the GitHub
 `release` environment to `master`; configure environment approvals if releases
 should require manual approval.
 
+## Framework and dependency support
+
+Rldc currently targets `net10.0`; Windows-specific packages and tools target
+`net10.0-windows10.0.18362.0`. The supported framework/SDK matrix and its
+validation are maintained in
+[the framework support policy](docs/versioning-and-compatibility.md) and
+`.ci/support-policy.json`. Rldc does not currently declare a `net11.0` target;
+that line remains a candidate until its projects, dependencies, CI, package
+assets, and consumer scenarios are assessed and validated.
+
+Dependency upgrades must preserve supported framework lines unless a deliberate
+support-policy decision approves a minimum-framework change. Review dependency
+requirements, package assets, security advisories, behavior changes, and
+consumer migration impact before upgrading. See the support policy for the
+framework adoption gates and local validation commands.
+
 ## Run tests
 
 From the repository root, run the model-independent test suite. This stores
