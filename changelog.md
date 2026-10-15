@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- #patch: Authors section fixed <!-- commit:0e0fc1ec45821875e7351eda36a639489b91f3b4 -->
+- #patch: Add Rlcd background to the project <!-- commit:57c8cbbf264084105be0a0932be7b6b9674dc3d2 -->
+
 - [RELEASE] #major: Renaming of the project complete, all parts updated to move forward <!-- commit:1847dfe994eafca88d357133ee4ab0f7e7a3c4ca -->
 
 - #major: Rename the project, public .NET API, and packages to Themis; see `docs/migrating-from-rldc.md` for breaking consumer migration steps.
