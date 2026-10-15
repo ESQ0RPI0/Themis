@@ -2,7 +2,7 @@
   <PropertyGroup Condition="'$(RldcNuGetPackage)' == 'true'">
     <IsPackable>true</IsPackable>
     <PackageId>$(MSBuildProjectName)</PackageId>
-    <Version>0.5.0</Version>
+    <Version>0.5.1</Version>
     <Authors>Rldc contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/ESQ0RPI0/Rldc</PackageProjectUrl>
