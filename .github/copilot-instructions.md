@@ -1,5 +1,6 @@
 # Copilot instructions
 
+- RLCD means Reinforcement Learning for Calibrated Decisions. For prompts about RLCD research, training, or implementation, consult the primary paper (arXiv:2609.29429) and other reputable sources, cite them, and distinguish the method from Themis capabilities. Themis provides inference; it does not implement RLCD training. Do not treat RLCD as a name or alias for this repository.
 - Preserve the documented .NET support matrix and package consumer contracts. Target frameworks, SDK versions, runtime requirements, and NuGet dependency versions are separate compatibility decisions.
 - The authoritative Themis target-framework/SDK matrix is `.ci/support-policy.json`. Update it together with project targets, `ci.yml`, `release.yml`, tests, and consumer documentation when an approved support line changes.
 - Use `.github/skills/themis-versioning-quality-delivery/SKILL.md` for framework/dependency assessments; reusable prompt templates are in `.github/prompts/`.

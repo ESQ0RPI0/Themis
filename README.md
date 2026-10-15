@@ -16,6 +16,11 @@ server. Conversational inference is a separate path and can use a local Ollama
 server. Themis does not train models or include model weights in its NuGet
 packages; model files and their licenses remain separate.
 
+**RLCD** (Reinforcement Learning for Calibrated Decisions) is a model-training
+approach for calibrated decisions, separate from Themis. Themis provides
+inference and does not implement RLCD training. See the
+[RLCD paper](https://arxiv.org/abs/2609.29429) for the method.
+
 ## Choose a package
 
 Most applications can start with `Themis`; its dependencies are resolved
@@ -36,14 +41,13 @@ repository also contains `Themis.Engine` (application-input mapping and queued
 command handling) and `Themis.ModelTools` (model packing and local diagnostics).
 Those projects are not published as NuGet packages.
 
-## Migrating from Rldc
+## Legacy package migration
 
-This is a consumer-breaking rename: NuGet package IDs, .NET namespaces and
-public symbols, project paths, and model-path environment variables have new
-names. The previously published `Rldc.*` packages remain separate NuGet
-packages; they are not renamed or replaced in place. See
-[the migration guide](docs/migrating-from-rldc.md) for package and
-environment-variable mappings. The serialized `extras.rldc` namespace,
+Package IDs, .NET namespaces, public symbols, and model-path environment
+variables differ between earlier releases and the current packages. Previously
+published package IDs remain separate NuGet packages. See
+[the migration guide](docs/legacy-package-migration.md) for mappings. The
+serialized `extras.rldc` namespace,
 `rldc.usage` chat-usage property, and existing local GGUF artifact directory
 are intentionally retained to preserve data and wire compatibility.
 
