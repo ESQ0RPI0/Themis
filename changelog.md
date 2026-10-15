@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- #major: Introduce Themis package IDs and public .NET APIs; see `docs/legacy-package-migration.md` for breaking consumer migration steps.
+- [RELEASE] #major: Renaming of the project complete, all parts updated to move forward <!-- commit:1847dfe994eafca88d357133ee4ab0f7e7a3c4ca -->
+
+- #major: Rename the project, public .NET API, and packages to Themis; see `docs/migrating-from-rldc.md` for breaking consumer migration steps.
 
 - #patch : CI, CD and AI Infrastructure and Governance settings established <!-- commit:0fbd63752ce8226b7a392004989f442cfcf9dbe6 -->
 
