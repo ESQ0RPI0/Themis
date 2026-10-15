@@ -1,4 +1,4 @@
-namespace Rldc.Common.Attributes;
+namespace Themis.Common.Attributes;
 
 /// <summary>Base for attributes that make a target available to Engine mapping rules.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = true, Inherited = true)]

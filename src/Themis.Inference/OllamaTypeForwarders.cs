@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
-using Rldc.Inference.Models;
-using Rldc.Inference.Providers;
+using Themis.Inference.Models;
+using Themis.Inference.Providers;
 
 [assembly: TypeForwardedTo(typeof(IOllamaModelCatalog))]
 [assembly: TypeForwardedTo(typeof(OllamaOptions))]

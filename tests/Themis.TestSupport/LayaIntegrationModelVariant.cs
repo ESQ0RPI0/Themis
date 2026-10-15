@@ -1,4 +1,4 @@
-namespace Rldc.TestSupport;
+namespace Themis.TestSupport;
 
 /// <summary>Identifies the public Laya ONNX model variant used by integration tests.</summary>
 public enum LayaIntegrationModelVariant

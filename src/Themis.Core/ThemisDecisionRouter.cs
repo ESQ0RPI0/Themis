@@ -2,20 +2,20 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Core;
+namespace Themis.Core;
 
 /// <summary>Routes decision requests and manages loaded decision agents.</summary>
-public sealed class RldcDecisionRouter
+public sealed class ThemisDecisionRouter
 {
     private readonly IDecisionInferenceProvider _provider;
     private readonly DecisionRouterOptions _options;
-    private readonly ILogger<RldcDecisionRouter> _logger;
-    private readonly ConcurrentDictionary<string, RldcDecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ILogger<ThemisDecisionRouter> _logger;
+    private readonly ConcurrentDictionary<string, ThemisDecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _usage = [];
     private readonly SemaphoreSlim _cacheSemaphore = new(1, 1);
     private int _maxLoaded;
@@ -24,14 +24,14 @@ public sealed class RldcDecisionRouter
     /// <param name="provider">Provider used to create decision agents.</param>
     /// <param name="options">Optional routing and cache settings.</param>
     /// <param name="logger">Optional logger for routing, cache, and inference events.</param>
-    public RldcDecisionRouter(
+    public ThemisDecisionRouter(
         IDecisionInferenceProvider provider,
         DecisionRouterOptions? options = null,
-        ILogger<RldcDecisionRouter>? logger = null)
+        ILogger<ThemisDecisionRouter>? logger = null)
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _options = options ?? new();
-        _logger = logger ?? NullLogger<RldcDecisionRouter>.Instance;
+        _logger = logger ?? NullLogger<ThemisDecisionRouter>.Instance;
         if (_options.MaxLoaded <= 0) throw new ArgumentOutOfRangeException(nameof(options));
         _maxLoaded = _options.MaxLoaded;
     }
@@ -56,7 +56,7 @@ public sealed class RldcDecisionRouter
     /// <summary>Loads or reuses an agent for a model.</summary>
     /// <param name="model">Model identifier or alias.</param>
     /// <returns>The loaded decision agent.</returns>
-    public RldcDecisionAgent Load(string model)
+    public ThemisDecisionAgent Load(string model)
     {
         var canonical = _options.RouteUnspecifiedRequestsToDefaultModel
             ? model.Trim()
@@ -65,7 +65,7 @@ public sealed class RldcDecisionRouter
         try
         {
             var isNewAgent = !_agents.ContainsKey(canonical);
-            var agent = _agents.GetOrAdd(canonical, value => new RldcDecisionAgent(value, _provider));
+            var agent = _agents.GetOrAdd(canonical, value => new ThemisDecisionAgent(value, _provider));
             if (isNewAgent && _logger.IsEnabled(LogLevel.Information))
                 _logger.LogInformation("Loaded decision agent for model {ModelId}", canonical);
             Touch(canonical);
@@ -80,12 +80,12 @@ public sealed class RldcDecisionRouter
     /// <summary>Loads a set of models and returns their agents.</summary>
     /// <param name="models">Models to load, or the configured default model for a single-model provider and standard set otherwise.</param>
     /// <returns>The loaded agents in requested order.</returns>
-    public IReadOnlyList<RldcDecisionAgent> Preload(IEnumerable<string>? models = null)
+    public IReadOnlyList<ThemisDecisionAgent> Preload(IEnumerable<string>? models = null)
     {
         var selected = models?.ToArray() ??
             (_options.RouteUnspecifiedRequestsToDefaultModel
                 ? [_options.DefaultModel]
-                : ["english", "multilingual", "typed-decisions"]);
+                : ["english", "multilingual", "themis"]);
         _cacheSemaphore.Wait();
         try
         {
@@ -102,7 +102,7 @@ public sealed class RldcDecisionRouter
     /// <summary>Associates an existing agent with a model.</summary>
     /// <param name="model">Model identifier or alias.</param>
     /// <param name="agent">Agent to attach.</param>
-    public void Attach(string model, RldcDecisionAgent agent)
+    public void Attach(string model, ThemisDecisionAgent agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
         var canonical = CanonicalModel(model);
@@ -268,12 +268,13 @@ public sealed class RldcDecisionRouter
         if (_options.RouteUnspecifiedRequestsToDefaultModel)
             return new(_options.DefaultModel, "single-model provider", request.Language);
 
-        if (string.Equals(request.Task, "typed_decisions", StringComparison.OrdinalIgnoreCase) || string.Equals(request.Task, "typed-decisions", StringComparison.OrdinalIgnoreCase)) 
-            return new("typed-decisions", "explicit task", request.Language);
+        if (string.Equals(request.Task, "typed_decisions", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(request.Task, "themis", StringComparison.OrdinalIgnoreCase))
+            return new("themis", "explicit task", request.Language);
 
         var workflow = MatchTypedWorkflow(request);
         if (_options.AutoTaskDetection && workflow is not null) 
-            return new("typed-decisions", $"exact typed-workflow detection: {workflow}", request.Language, Workflow: workflow);
+            return new("themis", $"exact typed-workflow detection: {workflow}", request.Language, Workflow: workflow);
 
         if (!string.IsNullOrWhiteSpace(request.Language)) 
             return RouteLanguage(request.Language, "explicit language");
@@ -379,7 +380,7 @@ public sealed class RldcDecisionRouter
         {
             "en" or "laya" or "base" or "default" => "english",
             "multi" or "ml" or "multilingual" or "laya-multilingual" => "multilingual",
-            "typed" or "typed_decisions" or "typed-decisions" or "decisions" or "laya-typed-decisions" => "typed-decisions",
+            "typed" or "typed_decisions" or "themis" or "decisions" or "laya-themis" => "themis",
             var value => value
         };
     }

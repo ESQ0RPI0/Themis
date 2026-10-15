@@ -1,18 +1,18 @@
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Core;
+namespace Themis.Core;
 
 /// <summary>Runs decision inference against a configured model.</summary>
-public sealed class RldcDecisionAgent
+public sealed class ThemisDecisionAgent
 {
     private readonly IDecisionInferenceProvider _provider;
 
     /// <summary>Creates an agent for a model and inference provider.</summary>
     /// <param name="model">Model identifier used for inference.</param>
     /// <param name="provider">Provider used to evaluate decision requests.</param>
-    public RldcDecisionAgent(string model, IDecisionInferenceProvider provider)
+    public ThemisDecisionAgent(string model, IDecisionInferenceProvider provider)
     {
         Model = string.IsNullOrWhiteSpace(model)
             ? throw new ArgumentException("A model is required.", nameof(model))

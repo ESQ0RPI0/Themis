@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Models;
+namespace Themis.Inference.Models;
 
 /// <summary>Configures access to an Ollama conversational inference server.</summary>
 public sealed class OllamaOptions

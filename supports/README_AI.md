@@ -1,7 +1,7 @@
-﻿# AI support assets
+# AI support assets
 
 This folder contains reusable prompts and agent skills that help maintainers
-and end users perform specialized work in Rldc. Read the matching
+and end users perform specialized work in Themis. Read the matching
 `SKILL.md` before acting on a task it covers; the skill defines the workflow,
 contract checks, implementation rules, and expected validation.
 

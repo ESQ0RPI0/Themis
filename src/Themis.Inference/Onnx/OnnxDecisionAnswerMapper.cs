@@ -1,9 +1,9 @@
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Requests;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
 using System.Text.Json;
 
-namespace Rldc.Inference.Onnx;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Maps ONNX logits into the typed decision answers declared by each model contract.</summary>
 internal static class OnnxDecisionAnswerMapper

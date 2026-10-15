@@ -3,13 +3,13 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Models;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Inference.Models;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
-/// <summary>Downloads and validates prepared Rldc ONNX bundles from Hugging Face Hub.</summary>
+/// <summary>Downloads and validates prepared Themis ONNX bundles from Hugging Face Hub.</summary>
 internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 {
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
@@ -166,7 +166,7 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         catch (JsonException exception)
         {
             throw new InvalidDataException(
-                "The downloaded model must provide a valid Rldc manifest.json.",
+                "The downloaded model must provide a valid Themis manifest.json.",
                 exception);
         }
     }

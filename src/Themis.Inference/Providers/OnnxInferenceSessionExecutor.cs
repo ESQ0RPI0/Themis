@@ -1,15 +1,15 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.Extensions.Logging;
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 using System.Diagnostics;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
 /// <summary>Creates and executes an ONNX session using the configured runtime provider.</summary>
 internal sealed class OnnxInferenceSessionExecutor : IDisposable
 {
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
-    private static readonly ActivitySource DiagnosticActivities = new("Rldc.Inference.Onnx");
+    private static readonly ActivitySource DiagnosticActivities = new("Themis.Inference.Onnx");
     private readonly string _modelPath;
     private readonly IInferenceRuntimeInitializer _runtimeInitializer;
     private readonly InferenceRuntimeConfiguration _runtimeConfiguration;

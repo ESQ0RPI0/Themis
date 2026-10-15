@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.ML.Tokenizers;
 
-namespace Rldc.Inference.Tokenizers;
+namespace Themis.Inference.Tokenizers;
 
 /// <summary>Creates BPE tokenizers from Hugging Face tokenizer JSON.</summary>
 internal static class BpeTokenizerLoader

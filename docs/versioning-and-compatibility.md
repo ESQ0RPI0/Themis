@@ -1,6 +1,6 @@
 # Framework Support and Dependency Compatibility
 
-## Current Rldc support matrix
+## Current Themis support matrix
 
 The machine-readable support matrix is `.ci/support-policy.json`. It currently approves:
 
@@ -9,14 +9,14 @@ The machine-readable support matrix is `.ci/support-policy.json`. It currently a
 | `net10.0` | Supported | .NET 10 SDK |
 | `net10.0-windows10.0.18362.0` | Supported for Windows-specific components | .NET 10 SDK |
 
-Rldc does not currently declare or claim a `net11.0` target. A later .NET runtime may be able to consume a package built for an earlier target, but that is not a substitute for Rldc validating and documenting the consumer scenario. Treat `net11.0` as a candidate until the compatibility assessment and acceptance gates below are complete.
+Themis does not currently declare or claim a `net11.0` target. A later .NET runtime may be able to consume a package built for an earlier target, but that is not a substitute for Themis validating and documenting the consumer scenario. Treat `net11.0` as a candidate until the compatibility assessment and acceptance gates below are complete.
 
 ## Support policy
 
 - Support only stable .NET releases that have been deliberately assessed and recorded in the matrix. Preview and release-candidate builds are evaluation evidence, not a stable support commitment.
-- Keep an existing supported target while it remains within the upstream support period and Rldc can maintain compatible dependencies and quality coverage. Review exceptions explicitly when upstream support or customer constraints require a different lifecycle.
+- Keep an existing supported target while it remains within the upstream support period and Themis can maintain compatible dependencies and quality coverage. Review exceptions explicitly when upstream support or customer constraints require a different lifecycle.
 - Do not raise the minimum target framework of a supported package merely because a newer dependency release requires it. First investigate compatible dependency versions or alternatives; if the minimum must change, record the decision, migration impact, and transition plan before release.
-- Keep target framework support, SDK selection, NuGet dependency versions, and Rldc's shared package release version distinct. A package version bump does not itself change the support matrix.
+- Keep target framework support, SDK selection, NuGet dependency versions, and Themis' shared package release version distinct. A package version bump does not itself change the support matrix.
 - Make dependency updates evidence-driven. Review package release notes and advisories, package target assets, transitive requirements, API/behavior changes, and impact on every supported line. Expedite security fixes while making any compatibility trade-off explicit.
 
 ## Adding a support line

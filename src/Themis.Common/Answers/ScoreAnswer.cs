@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common.Answers;
+namespace Themis.Common.Answers;
 
 /// <summary>Represents a numeric answer with an expected score and probabilities.</summary>
 /// <param name="Score">Selected score index.</param>

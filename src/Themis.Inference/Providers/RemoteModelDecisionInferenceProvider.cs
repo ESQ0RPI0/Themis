@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Artifacts;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Inference.Artifacts;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
 /// <summary>Acquires a remote ONNX model and delegates inference to it.</summary>
 internal sealed class RemoteModelDecisionInferenceProvider :

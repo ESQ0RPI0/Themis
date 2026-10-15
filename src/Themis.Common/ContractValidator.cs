@@ -1,4 +1,4 @@
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Validates inference option values before they reach a provider.</summary>
 public static class ContractValidator

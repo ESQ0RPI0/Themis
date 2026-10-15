@@ -1,10 +1,10 @@
 ---
-description: Review Rldc's compatibility, quality, package, and documentation evidence before release.
+description: Review Themis' compatibility, quality, package, and documentation evidence before release.
 ---
 
-# Review Rldc Release Readiness
+# Review Themis Release Readiness
 
-Review the pending Rldc release, dependency upgrade, or compatibility announcement.
+Review the pending Themis release, dependency upgrade, or compatibility announcement.
 
 ## Work
 

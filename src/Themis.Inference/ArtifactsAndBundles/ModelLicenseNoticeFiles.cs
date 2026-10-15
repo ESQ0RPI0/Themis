@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 /// <summary>Selects repository-root files that commonly carry model license or notice text.</summary>
 internal static class ModelLicenseNoticeFiles

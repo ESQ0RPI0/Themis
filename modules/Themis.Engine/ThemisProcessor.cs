@@ -1,28 +1,28 @@
-using Rldc.Common;
-using Rldc.Core;
-using Rldc.Engine.Interfaces;
-using Rldc.Engine.Mapping;
+using Themis.Common;
+using Themis.Core;
+using Themis.Engine.Interfaces;
+using Themis.Engine.Mapping;
 
-namespace Rldc.Engine;
+namespace Themis.Engine;
 
-/// <summary>Executes queued input sequences through mapping profiles and RLDC inference.</summary>
+/// <summary>Executes queued input sequences through mapping profiles and Themis inference.</summary>
 /// <param name="router">Decision router used for model inference.</param>
 /// <param name="commandQueue">FIFO source of input commands.</param>
 /// <param name="mapper">Mappings for the input type.</param>
 /// <param name="commandService">Service that evaluates mapping checks.</param>
 /// <param name="serviceProvider">Provider for the active processing scope.</param>
-internal sealed class RldcProcessor<TInput>(
-    RldcDecisionRouter router,
-    IRldcCommandQueue<TInput> commandQueue,
-    IRldcMapper<TInput> mapper,
-    IRldcCommandService<TInput> commandService,
-    IServiceProvider serviceProvider) : IRldcProcessor<TInput>
+internal sealed class ThemisProcessor<TInput>(
+    ThemisDecisionRouter router,
+    IThemisCommandQueue<TInput> commandQueue,
+    IThemisMapper<TInput> mapper,
+    IThemisCommandService<TInput> commandService,
+    IServiceProvider serviceProvider) : IThemisProcessor<TInput>
 {
-    private readonly RldcDecisionRouter _router = router ?? throw new ArgumentNullException(nameof(router));
-    private readonly IRldcCommandQueue<TInput> _commandQueue =
+    private readonly ThemisDecisionRouter _router = router ?? throw new ArgumentNullException(nameof(router));
+    private readonly IThemisCommandQueue<TInput> _commandQueue =
         commandQueue ?? throw new ArgumentNullException(nameof(commandQueue));
-    private readonly IRldcMapper<TInput> _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
-    private readonly IRldcCommandService<TInput> _commandService =
+    private readonly IThemisMapper<TInput> _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+    private readonly IThemisCommandService<TInput> _commandService =
         commandService ?? throw new ArgumentNullException(nameof(commandService));
     private readonly IServiceProvider _serviceProvider =
         serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
@@ -35,9 +35,9 @@ internal sealed class RldcProcessor<TInput>(
     }
 
     /// <inheritdoc />
-    public async Task<RldcHandlerResult<TInput>> ProcessDetailedAsync(CancellationToken cancellationToken = default)
+    public async Task<ThemisHandlerResult<TInput>> ProcessDetailedAsync(CancellationToken cancellationToken = default)
     {
-        var mappedResults = new List<RldcMappingResult<TInput>>();
+        var mappedResults = new List<ThemisMappingResult<TInput>>();
         var answerHistory = new List<DecisionAnswer>();
 
         while (_commandQueue.TryDequeue(out var command))
@@ -77,7 +77,7 @@ internal sealed class RldcProcessor<TInput>(
                     var repetitionCount = _commandService.GetRepetitionCount(decision);
                     var historyStart = answerHistory.Count;
                     var answers = new List<DecisionAnswer>(repetitionCount);
-                    RldcMappingResult<TInput>? finalResult = null;
+                    ThemisMappingResult<TInput>? finalResult = null;
                     for (var index = 0; index < repetitionCount; index++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -87,7 +87,7 @@ internal sealed class RldcProcessor<TInput>(
                             ?? throw new InvalidOperationException("A mapping answer selector returned null.");
                         answers.Add(answer);
                         answerHistory.Add(answer);
-                        finalResult = new RldcMappingResult<TInput>(
+                        finalResult = new ThemisMappingResult<TInput>(
                             input,
                             decision.Member,
                             response,
@@ -100,7 +100,7 @@ internal sealed class RldcProcessor<TInput>(
                             _serviceProvider,
                             answerHistory,
                             cancellationToken).ConfigureAwait(false);
-                        if (directive == RldcCommandDirective.BreakCurrentSequence)
+                        if (directive == ThemisCommandDirective.BreakCurrentSequence)
                         {
                             command.BreakCurrentSequence();
                             shouldBreak = true;
@@ -129,6 +129,6 @@ internal sealed class RldcProcessor<TInput>(
             }
         }
 
-        return new RldcHandlerResult<TInput>(mappedResults);
+        return new ThemisHandlerResult<TInput>(mappedResults);
     }
 }

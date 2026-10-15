@@ -1,6 +1,6 @@
-using Rldc.Common.Attributes;
+using Themis.Common.Attributes;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class MappingAttributeInspectorTests
@@ -96,12 +96,12 @@ public sealed class MappingAttributeInspectorTests
         public string Name { get; } = name;
     }
 
-    [Rldc.Common.Attributes.Ignore]
+    [Themis.Common.Attributes.Ignore]
     private sealed class IgnoredInput;
 
     private sealed class IgnoredMemberInput
     {
-        [Rldc.Common.Attributes.Ignore]
+        [Themis.Common.Attributes.Ignore]
         public string Value { get; init; } = string.Empty;
     }
 }

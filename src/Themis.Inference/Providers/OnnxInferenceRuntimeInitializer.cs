@@ -1,6 +1,6 @@
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
 /// <summary>Uses the ONNX Runtime CPU execution provider without additional setup.</summary>
 internal sealed class OnnxInferenceRuntimeInitializer : IInferenceRuntimeInitializer

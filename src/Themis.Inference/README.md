@@ -1,18 +1,18 @@
-# Rldc.Inference
+# Themis.Inference
 
-`Rldc.Inference` validates prepared ONNX and Laya GGUF bundles, runs typed
-inference, and provides keyed model packers. `Rldc.Inference.Ollama` provides
+`Themis.Inference` validates prepared ONNX and Laya GGUF bundles, runs typed
+inference, and provides keyed model packers. `Themis.Inference.Ollama` provides
 separate optional chat and System One decision integrations without depending
 on ONNX Runtime or tokenizers.
 
 The package targets `net10.0` and provides the default ONNX Runtime path.
-Windows applications can add the optional `Rldc.Inference.WinML` package and
-call `AddRldcWinML()` from `Rldc.Inference.Extensions` to enable Windows ML
+Windows applications can add the optional `Themis.Inference.WinML` package and
+call `AddThemisWinML()` from `Themis.Inference.Extensions` to enable Windows ML
 execution-provider discovery.
 
-For compatibility, the Rldc composition root continues to expose
-`AddRldcOllama()`. Chat-only applications can reference
-`Rldc.Inference.Ollama` directly and call `AddRldcOllamaChat()` to register an
+For compatibility, the Themis composition root continues to expose
+`AddThemisOllama()`. Chat-only applications can reference
+`Themis.Inference.Ollama` directly and call `AddThemisOllamaChat()` to register an
 `IInferenceProvider` and `IOllamaModelCatalog` without registering decision
 inference. Configure the endpoint and optional default model through
 `OllamaOptions`; this does not replace ONNX decision inference.
@@ -20,9 +20,9 @@ inference. Configure the endpoint and optional default model through
 ## Hugging Face downloads
 
 All Hugging Face artifact downloads are disabled by default. Runtime
-acquisition requires both `RldcOptions.AllowModelDownloads = true` and an
+acquisition requires both `ThemisOptions.AllowModelDownloads = true` and an
 explicit `IModelDownloader` registration through
-`Rldc.Inference.Artifacts.AddRldcHuggingFaceModelDownloader()`. A cache hit
+`Themis.Inference.Artifacts.AddThemisHuggingFaceModelDownloader()`. A cache hit
 remains usable without network access. If a remote cache miss is not permitted
 or the downloader is not registered, inference fails with an actionable
 message explaining the required opt-in or local model setup.
@@ -35,29 +35,29 @@ directory.
 
 ## Laya GGUF decisions
 
-`AddRldcLayaGgufDecisionInference()` registers a typed decision provider for
+`AddThemisLayaGgufDecisionInference()` registers a typed decision provider for
 the separate ModernBERT GGUF backbone and Laya safetensors head. It sends
 token IDs to an externally managed llama.cpp `/embedding` endpoint and runs
 the two-layer decision head in the .NET process. It neither starts llama.cpp
 nor serves chat completions. For an Ollama-served System One model, register
-the separate `AddRldcOllamaSystemOneDecisionInference()` provider; for Ollama
-chat, use `AddRldcOllama()`.
-The `RLDC_LAYA_GGUF_MODEL_PATH` environment variable identifies the packed
+the separate `AddThemisOllamaSystemOneDecisionInference()` provider; for Ollama
+chat, use `AddThemisOllama()`.
+The `THEMIS_LAYA_GGUF_MODEL_PATH` environment variable identifies the packed
 bundle directory; when unset, the default is
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`.
 
 ## Ollama System One decisions
 
-`AddRldcOllamaSystemOneDecisionInference()` adapts Ollama's `/v1/systemone`
+`AddThemisOllamaSystemOneDecisionInference()` adapts Ollama's `/v1/systemone`
 endpoint to `IDecisionInferenceProvider`. It is separate from both the
 Ollama chat provider and the llama.cpp-backed Laya GGUF provider. Ollama must
 be version 0.35.0 or later, and the selected local model must be trained for
 System One. Ollama-compatible GGUF support does not imply that an arbitrary
 GGUF model implements System One.
 
-The provider maps choice, score, and noul results to Rldc's typed answers. It
+The provider maps choice, score, and noul results to Themis' typed answers. It
 uses the shared decision request's state, questions, and namespaced extras.
-Rldc-owned model context is placed under `extras.rldc`, including the central
+Themis-owned model context is placed under `extras.rldc`, including the central
 question and any attribute-driven `currentResults`; application extras remain
 in their own namespaces. The Ollama adapter sends this context in a versioned
 System One `state` envelope. `Task` and `Language` are routing hints rather
@@ -72,8 +72,8 @@ existing input.
 ## Conversational inference and tool calling
 
 `OllamaInferenceProvider` is an optional conversational integration for chat
-models served by Ollama, including use through the `Rldc.Maf` adapter. It is
-not needed for Rldc's typed decision inference, and registering it does not
+models served by Ollama, including use through the `Themis.Maf` adapter. It is
+not needed for Themis' typed decision inference, and registering it does not
 make the decision models conversational.
 
 The built-in ONNX contracts produce typed decision logits, and the Laya GGUF
@@ -83,7 +83,7 @@ tool calls. The shared tool-call response types and MAF adapter only transport
 tool calls produced by a compatible chat model; they do not add that ability to
 a decision model.
 
-To support tool calling with an RLDC model, Rldc would first need a
+To support tool calling with a Themis model, Themis would first need a
 chat-capable model contract and inference runtime that can generate response
 tokens and represent tool-call outputs, plus a conversational provider that
 implements `IInferenceProvider` and advertises only the capabilities it
@@ -99,10 +99,10 @@ and answer mapping, while using the contract's single logits output. Keeping
 that route in a private method separates contract-specific work without
 duplicating service registration or native-session ownership.
 
-Set `RLDC_MODEL_PATH` to an absolute model-data directory when resolving a
+Set `THEMIS_MODEL_PATH` to an absolute model-data directory when resolving a
 bundle by local name or caching downloads. Direct local `ModelBundleDirectory`
 configuration does not need that variable. Hugging Face credentials are read
-only from `HF_TOKEN`; downloaded bundles are cached beneath `RLDC_MODEL_PATH`.
+only from `HF_TOKEN`; downloaded bundles are cached beneath `THEMIS_MODEL_PATH`.
 
 ## Runtime memory
 
@@ -114,14 +114,14 @@ private bytes and working set with managed heap measurements.
 
 ## Implementing custom model support
 
-Rldc's built-in ONNX provider is not a universal ONNX graph runner. ONNX
+Themis' built-in ONNX provider is not a universal ONNX graph runner. ONNX
 manifest schema version 1 accepts these contracts:
 
 - `typed-heads`: BPE tokenizer, token IDs and attention mask (optional token
   type IDs), fixed sequence length, and separate choice, score, and noul logits.
 - `transformers-sequence-classification-v1`: BPE tokenizer, token IDs and
   attention mask (optional token type IDs), fixed sequence length, label count,
-  and one logits output. Rldc maps the declared labels to typed answers.
+  and one logits output. Themis maps the declared labels to typed answers.
 - `laya-v1`: token IDs, attention mask, marker positions/mask, question type,
   decision/action logits, sequence length, and maximum option count.
 
@@ -135,7 +135,7 @@ The built-in answer mapping is part of these contracts: choice logits become
 softmax probabilities; score logits become a probability distribution and an
 expected ordinal score; scalar noul logits use a sigmoid, while Laya's
 two-class noul logits use softmax. Laya bundles may provide temperature
-calibration by question type or question type and option-count bucket. Rldc
+calibration by question type or question type and option-count bucket. Themis
 does not infer these semantics from arbitrary graph outputs. The built-in
 packers package/copy model artifacts and write manifests; they do not train or
 convert arbitrary models.
@@ -153,13 +153,13 @@ For a model that fits one of the supported contracts, an author can implement
 an `IModelPacker` and register it by format key with the Core packer registry.
 For a different tokenizer, graph contract, preprocessing rule, or answer
 mathematics, implement an `IDecisionInferenceProvider` and its own bundle
-reader/validator as needed. Register custom services through the `AddRldc`
-`configureServices` callback; set `RldcOptions.DefaultModel` to the model ID
+reader/validator as needed. Register custom services through the `AddThemis`
+`configureServices` callback; set `ThemisOptions.DefaultModel` to the model ID
 your provider expects. Existing abstractions are extension points, not a
 promise that the built-in manifest loader will accept arbitrary fields.
 
 ```csharp
-services.AddRldc(
+services.AddThemis(
     options =>
     {
         options.DefaultModel = "vendor-model-v1";
@@ -168,7 +168,7 @@ services.AddRldc(
     configureServices: registrations =>
         registrations.AddSingleton<IDecisionInferenceProvider, VendorDecisionProvider>());
 
-services.AddRldcModelPackers();
+services.AddThemisModelPackers();
 services.AddKeyedSingleton<IModelPacker, VendorModelPacker>("vendor-format-v1");
 ```
 
@@ -180,7 +180,7 @@ the associated bundle.
 
 An author may use a Builder pattern in their own package or tool to compose
 source discovery, model-specific packing, calibration, manifest writing, and
-provider registration. Rldc does not require a generic Builder: its current
+provider registration. Themis does not require a generic Builder: its current
 extension seams are `IModelPacker`, `IDecisionInferenceProvider`, and
 `IServiceCollection`. A custom packer can receive additional author-specific
 options from DI rather than expanding the shared `ModelPackRequest` for
@@ -188,9 +188,9 @@ unrelated model families.
 
 ## License and model notices
 
-The Rldc inference code is licensed under MIT, and the NuGet package includes
-the Rldc license text. Model weights and tokenizers are separate assets with
-their own terms; they are not relicensed by Rldc or included in this NuGet
+The Themis inference code is licensed under MIT, and the NuGet package includes
+the Themis license text. Model weights and tokenizers are separate assets with
+their own terms; they are not relicensed by Themis or included in this NuGet
 package. The built-in packers copy root-level `LICENSE`, `LICENCE`, `NOTICE`,
 `COPYING`, and `COPYRIGHT` files from a source repository when present
 (including common extensions and suffixes). Check the upstream terms yourself

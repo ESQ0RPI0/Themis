@@ -1,11 +1,11 @@
 using Microsoft.Extensions.AI;
 
-namespace Rldc.Maf;
+namespace Themis.Maf;
 
-/// <summary>Adapts Rldc conversational inference to the standard chat-client contract.</summary>
-internal sealed class RldcMafChatClient(IRldcMafProvider provider) : IChatClient
+/// <summary>Adapts Themis conversational inference to the standard chat-client contract.</summary>
+internal sealed class ThemisMafChatClient(IThemisMafProvider provider) : IChatClient
 {
-    private readonly IRldcMafProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+    private readonly IThemisMafProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
 
     /// <inheritdoc />
     public Task<ChatResponse> GetResponseAsync(
@@ -31,7 +31,7 @@ internal sealed class RldcMafChatClient(IRldcMafProvider provider) : IChatClient
     public object? GetService(Type serviceType, object? serviceKey = null)
     {
         ArgumentNullException.ThrowIfNull(serviceType);
-        return serviceType == typeof(IRldcMafProvider) ? _provider : null;
+        return serviceType == typeof(IThemisMafProvider) ? _provider : null;
     }
 
     /// <inheritdoc />

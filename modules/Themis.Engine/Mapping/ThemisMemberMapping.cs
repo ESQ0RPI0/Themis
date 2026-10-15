@@ -1,14 +1,14 @@
 using System.Reflection;
 
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Maps one input model into a typed decision contract.</summary>
 /// <typeparam name="TInput">Input model type.</typeparam>
-internal sealed class RldcMemberMapping<TInput>(
+internal sealed class ThemisMemberMapping<TInput>(
     MemberInfo member,
-    Func<TInput, RldcMappingContext, IServiceProvider, RldcMappedDecision<TInput>> map)
+    Func<TInput, ThemisMappingContext, IServiceProvider, ThemisMappedDecision<TInput>> map)
 {
     public MemberInfo Member { get; } = member;
 
-    public Func<TInput, RldcMappingContext, IServiceProvider, RldcMappedDecision<TInput>> Map { get; } = map;
+    public Func<TInput, ThemisMappingContext, IServiceProvider, ThemisMappedDecision<TInput>> Map { get; } = map;
 }

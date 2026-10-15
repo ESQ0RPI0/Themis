@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Rldc.Common;
-using Rldc.Common.Requests;
+using Themis.Common;
+using Themis.Common.Requests;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class DecisionRequestTests
@@ -20,7 +20,7 @@ public sealed class DecisionRequestTests
     }
 
     [TestMethod]
-    public void Constructor_WhenRldcExtrasNamespaceIsNotAnObject_ThrowsArgumentException()
+    public void Constructor_WhenThemisExtrasNamespaceIsNotAnObject_ThrowsArgumentException()
     {
         using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
         using var extras = JsonDocument.Parse("""{"rldc":["invalid"]}""");

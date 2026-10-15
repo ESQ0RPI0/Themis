@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 /// <summary>Registers the built-in Hugging Face model downloader.</summary>
 public static class HuggingFaceModelDownloaderServiceCollectionExtensions
@@ -10,7 +10,7 @@ public static class HuggingFaceModelDownloaderServiceCollectionExtensions
     /// <summary>Adds the downloader used by opted-in model acquisition and packing operations.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcHuggingFaceModelDownloader(this IServiceCollection services)
+    public static IServiceCollection AddThemisHuggingFaceModelDownloader(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddHttpClient<HuggingFaceModelDownloader>(client =>

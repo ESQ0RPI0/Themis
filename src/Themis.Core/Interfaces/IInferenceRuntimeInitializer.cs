@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Initializes runtime services required before inference sessions are created.</summary>
 public interface IInferenceRuntimeInitializer

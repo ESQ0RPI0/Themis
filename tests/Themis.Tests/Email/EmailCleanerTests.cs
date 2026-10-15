@@ -1,6 +1,6 @@
-using Rldc.Tests.Fixtures;
+using Themis.Tests.Fixtures;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class EmailCleanerTests

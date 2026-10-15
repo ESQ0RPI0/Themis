@@ -1,13 +1,13 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Inference.Models;
-using Rldc.Inference.Providers;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Inference.Models;
+using Themis.Inference.Providers;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class OllamaInferenceProviderTests

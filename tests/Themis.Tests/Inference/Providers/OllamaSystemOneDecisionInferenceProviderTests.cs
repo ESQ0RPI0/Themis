@@ -2,13 +2,13 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using OllamaSharp.Models.Exceptions;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Inference.Providers;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Inference.Providers;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class OllamaSystemOneDecisionInferenceProviderTests

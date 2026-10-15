@@ -17,8 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Rldc.Inference.WinML\Rldc.Inference.WinML.csproj" />
-    <ProjectReference Include="..\Rldc.TestSupport\Rldc.TestSupport.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.WinML\Themis.Inference.WinML.csproj" />
+    <ProjectReference Include="..\Themis.TestSupport\Themis.TestSupport.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

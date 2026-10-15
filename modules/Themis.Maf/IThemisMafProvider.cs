@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 
-namespace Rldc.Maf;
+namespace Themis.Maf;
 
-/// <summary>Abstracts chat response generation for the Rldc MAF adapter.</summary>
-public interface IRldcMafProvider
+/// <summary>Abstracts chat response generation for the Themis MAF adapter.</summary>
+public interface IThemisMafProvider
 {
     /// <summary>Generates a chat response.</summary>
     /// <param name="messages">Messages to complete.</param>

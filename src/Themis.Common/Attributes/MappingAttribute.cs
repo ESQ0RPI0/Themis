@@ -1,4 +1,4 @@
-namespace Rldc.Common.Attributes;
+namespace Themis.Common.Attributes;
 
 /// <summary>Makes a type or member available to direct Engine mapping.</summary>
 public sealed class MappingAttribute : PermissiveAttribute

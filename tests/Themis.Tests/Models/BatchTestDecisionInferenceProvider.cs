@@ -1,8 +1,8 @@
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Tests.Models;
+namespace Themis.Tests.Models;
 
 /// <summary>Exercises bounded decision batches and shared-provider initialization failures.</summary>
 internal sealed class BatchTestDecisionInferenceProvider(

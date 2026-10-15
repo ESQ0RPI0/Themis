@@ -1,12 +1,12 @@
 ---
-name: rldc-versioning-quality-delivery
-description: Assess and evolve Rldc's .NET framework support, dependency versions, quality gates, releases, and consumer compatibility without silently dropping supported lines.
+name: themis-versioning-quality-delivery
+description: Assess and evolve Themis' .NET framework support, dependency versions, quality gates, releases, and consumer compatibility without silently dropping supported lines.
 user-invocable: true
 ---
 
 ## Purpose
 
-Use this skill for Rldc changes involving target frameworks, NuGet dependency upgrades, CI quality gates, package releases, compatibility claims, or consumer-facing migration guidance. Keep Rldc's existing consumer support intact unless an explicit policy decision approves a change.
+Use this skill for Themis changes involving target frameworks, NuGet dependency upgrades, CI quality gates, package releases, compatibility claims, or consumer-facing migration guidance. Keep Themis' existing consumer support intact unless an explicit policy decision approves a change.
 
 ## Input Contract
 
@@ -16,7 +16,7 @@ Inspect the actual project files, `.ci/support-policy.json`, `.github/workflows`
 
 Return the current and proposed support matrix, compatibility evidence, risks and consumer impact, exact validation results, and the minimal related changes to project targets, automation, and documentation.
 
-## Rldc Support Baseline
+## Themis Support Baseline
 
 - The currently approved target frameworks are `net10.0` and `net10.0-windows10.0.18362.0`, as recorded in `.ci/support-policy.json`.
 - The CI and release workflows currently install the .NET 10 SDK. The Windows-specific target must continue to build on a Windows runner.

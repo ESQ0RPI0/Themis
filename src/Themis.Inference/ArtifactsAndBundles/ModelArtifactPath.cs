@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 /// <summary>Restricts model artifact input and output paths to the configured model-data root.</summary>
 internal static class ModelArtifactPath
@@ -11,7 +11,7 @@ internal static class ModelArtifactPath
     internal static string ResolveUnderRoot(
         string path,
         string? modelRoot,
-        string modelRootEnvironmentVariable = "RLDC_MODEL_PATH")
+        string modelRootEnvironmentVariable = "THEMIS_MODEL_PATH")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (string.IsNullOrWhiteSpace(modelRoot))

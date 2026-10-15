@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #major: Rename the project, public .NET API, and packages to Themis; see `docs/migrating-from-rldc.md` for breaking consumer migration steps.
+
 - #patch : Upgrade for package versions, establishing strict upgrade rules for future upgrades <!-- commit:0d19f694f47a8b8c0ecf6aeea8c88563e89e19cb -->
 
 - [RELEASE] #minor: Logging added <!-- commit:2ab62c9e2e045fa1aa3558982eb5a8e222b76457 -->

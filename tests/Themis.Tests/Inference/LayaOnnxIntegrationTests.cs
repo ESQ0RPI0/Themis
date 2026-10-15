@@ -1,13 +1,13 @@
 using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Core;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Providers;
-using Rldc.TestSupport;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Core;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Providers;
+using Themis.TestSupport;
 
-namespace Rldc.Tests.Inference;
+namespace Themis.Tests.Inference;
 
 [TestClass]
 [TestCategory("ModelIntegration")]
@@ -26,7 +26,7 @@ public sealed class LayaOnnxIntegrationTests
         using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
         var disposeTaskSource = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         var disposalRequested = 0;
-        using var activityTrace = ActivityTrace.Listen("Rldc.Inference.Onnx", operationName =>
+        using var activityTrace = ActivityTrace.Listen("Themis.Inference.Onnx", operationName =>
         {
             if (operationName == "InferenceSession.Run" &&
                 Interlocked.Exchange(ref disposalRequested, 1) == 0)
@@ -74,7 +74,7 @@ public sealed class LayaOnnxIntegrationTests
         var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         var modelId = bundle.Manifest.ModelId;
         using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
-        var router = new RldcDecisionRouter(
+        var router = new ThemisDecisionRouter(
             provider,
             new DecisionRouterOptions(modelId)
             {

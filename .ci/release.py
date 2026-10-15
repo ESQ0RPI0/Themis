@@ -23,13 +23,13 @@ BUMP_PATTERN = re.compile(
 BUMP_RANKS = {"patch": 1, "minor": 2, "major": 3}
 MAX_INT64 = 2**63 - 1
 PACKAGES = (
-    ("src/Rldc.Common/Rldc.Common.csproj", "Rldc.Common"),
-    ("src/Rldc.Core/Rldc.Core.csproj", "Rldc.Core"),
-    ("src/Rldc.Inference/Rldc.Inference.csproj", "Rldc.Inference"),
-    ("src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj", "Rldc.Inference.Ollama"),
-    ("src/Rldc/Rldc.csproj", "Rldc"),
-    ("modules/Rldc.Maf/Rldc.Maf.csproj", "Rldc.Maf"),
-    ("src/Rldc.Inference.WinML/Rldc.Inference.WinML.csproj", "Rldc.Inference.WinML"),
+    ("src/Themis.Common/Themis.Common.csproj", "Themis.Common"),
+    ("src/Themis.Core/Themis.Core.csproj", "Themis.Core"),
+    ("src/Themis.Inference/Themis.Inference.csproj", "Themis.Inference"),
+    ("src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj", "Themis.Inference.Ollama"),
+    ("src/Themis/Themis.csproj", "Themis"),
+    ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),
+    ("src/Themis.Inference.WinML/Themis.Inference.WinML.csproj", "Themis.Inference.WinML"),
 )
 
 
@@ -151,7 +151,7 @@ def _read_package_version(repository_root: Path) -> str:
         (
             group
             for group in build_targets.findall("PropertyGroup")
-            if group.get("Condition") == "'$(RldcNuGetPackage)' == 'true'"
+            if group.get("Condition") == "'$(ThemisNuGetPackage)' == 'true'"
         ),
         None,
     )
@@ -248,7 +248,7 @@ def _update_package_version(repository_root: Path, version: str) -> None:
         (
             group
             for group in root.findall("PropertyGroup")
-            if group.get("Condition") == "'$(RldcNuGetPackage)' == 'true'"
+            if group.get("Condition") == "'$(ThemisNuGetPackage)' == 'true'"
         ),
         None,
     )
@@ -461,7 +461,7 @@ def create_release_command() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rldc CI and release helpers.")
+    parser = argparse.ArgumentParser(description="Themis CI and release helpers.")
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("plan", help="Calculate the release version and outputs.")
     subparsers.add_parser(

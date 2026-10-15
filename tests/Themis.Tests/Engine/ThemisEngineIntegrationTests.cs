@@ -1,27 +1,27 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Rldc;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Attributes;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
-using Rldc.Engine;
-using Rldc.Engine.Extensions;
-using Rldc.Engine.Interfaces;
-using Rldc.Engine.Mapping;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Providers;
-using Rldc.TestSupport;
+using Themis;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Attributes;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
+using Themis.Engine;
+using Themis.Engine.Extensions;
+using Themis.Engine.Interfaces;
+using Themis.Engine.Mapping;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Providers;
+using Themis.TestSupport;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 [TestCategory("EngineIntegration")]
 [TestCategory("ModelIntegration")]
 [DoNotParallelize]
-public sealed class RldcEngineIntegrationTests
+public sealed class ThemisEngineIntegrationTests
 {
     private static readonly string[] ChoiceOptions = ["email", "phone call", "phone_call"];
     private static ServiceProvider? _serviceProvider;
@@ -36,8 +36,8 @@ public sealed class RldcEngineIntegrationTests
         _modelId = new InferenceArtifactBundleLoader().Load(bundlePath).Manifest.ModelId;
 
         var services = new ServiceCollection();
-        services.AddRldc(options => options.ModelBundleDirectory = bundlePath);
-        services.AddRldcEngine();
+        services.AddThemis(options => options.ModelBundleDirectory = bundlePath);
+        services.AddThemisEngine();
         _serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
@@ -56,7 +56,7 @@ public sealed class RldcEngineIntegrationTests
     {
         var provider = GetServiceProvider();
         var input = new BillingRequest("Mina", "billing update");
-        provider.GetRequiredService<IRldcMapper<BillingRequest>>()
+        provider.GetRequiredService<IThemisMapper<BillingRequest>>()
             .CreateMap("engine-onnx-single")
             .ForMember(request => request.Issue)
             .Map((request, issue, _) => CreateChoiceContract<BillingRequest>(new
@@ -83,7 +83,7 @@ public sealed class RldcEngineIntegrationTests
     {
         var provider = GetServiceProvider();
         var currentAnswerCounts = new List<int>();
-        var mapper = provider.GetRequiredService<IRldcMapper<CustomerCase>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<CustomerCase>>();
         var builder = mapper.CreateMap("engine-onnx-history");
         builder.ForMember(input => input.InitialReview)
             .Map((input, value, context) =>
@@ -126,7 +126,7 @@ public sealed class RldcEngineIntegrationTests
     public async Task ProcessDetailedAsync_WhenPostHandlingBreaksASequence_ContinuesWithNextQueuedCommand()
     {
         var provider = GetServiceProvider();
-        provider.GetRequiredService<IRldcMapper<QueuedInput>>()
+        provider.GetRequiredService<IThemisMapper<QueuedInput>>()
             .CreateMap("engine-onnx-queue")
             .ForMember(input => input.Description)
             .Map((input, description, _) => CreateChoiceContract<QueuedInput>(new
@@ -136,12 +136,12 @@ public sealed class RldcEngineIntegrationTests
             }))
             .PostHandling((result, _, _, _) => ValueTask.FromResult(
                 ((QueuedInput)result.Input).Sequence == 1
-                    ? RldcCommandDirective.BreakCurrentSequence
-                    : RldcCommandDirective.Continue))
+                    ? ThemisCommandDirective.BreakCurrentSequence
+                    : ThemisCommandDirective.Continue))
             .Complete();
 
         await using var scope = provider.CreateAsyncScope();
-        var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<QueuedInput>>();
+        var queue = scope.ServiceProvider.GetRequiredService<IThemisCommandQueue<QueuedInput>>();
         await queue.EnqueueAsync(
             [new QueuedInput(1, "email the customer"), new QueuedInput(2, "call the customer")],
             "engine-onnx-queue",
@@ -151,7 +151,7 @@ public sealed class RldcEngineIntegrationTests
             "engine-onnx-queue",
             CancellationToken.None);
 
-        var result = await scope.ServiceProvider.GetRequiredService<IRldcProcessor<QueuedInput>>()
+        var result = await scope.ServiceProvider.GetRequiredService<IThemisProcessor<QueuedInput>>()
             .ProcessDetailedAsync(CancellationToken.None);
 
         CollectionAssert.AreEqual(
@@ -168,13 +168,13 @@ public sealed class RldcEngineIntegrationTests
 
     private static async Task<T> InHandlerScopeAsync<T>(
         ServiceProvider provider,
-        Func<IRldcHandler, Task<T>> operation)
+        Func<IThemisHandler, Task<T>> operation)
     {
         await using var scope = provider.CreateAsyncScope();
-        return await operation(scope.ServiceProvider.GetRequiredService<IRldcHandler>()).ConfigureAwait(false);
+        return await operation(scope.ServiceProvider.GetRequiredService<IThemisHandler>()).ConfigureAwait(false);
     }
 
-    private static RldcMappingContract<TInput> CreateChoiceContract<TInput>(object state)
+    private static ThemisMappingContract<TInput> CreateChoiceContract<TInput>(object state)
     {
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(state),
@@ -190,7 +190,7 @@ public sealed class RldcEngineIntegrationTests
                         phone_call = "phone call"
                     }))
             });
-        return new RldcMappingContract<TInput>(request, "answer");
+        return new ThemisMappingContract<TInput>(request, "answer");
     }
 
     [Mapping]

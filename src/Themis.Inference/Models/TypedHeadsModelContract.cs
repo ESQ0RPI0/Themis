@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Inference.Models;
+namespace Themis.Inference.Models;
 
 /// <summary>Describes the typed-head ONNX inputs and logit outputs.</summary>
 public sealed record TypedHeadsModelContract

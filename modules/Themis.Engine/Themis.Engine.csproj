@@ -4,14 +4,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Decision routing and provider abstractions for applications built on Rldc.</Description>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\Rldc.Common\Rldc.Common.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
   </ItemGroup>
 
 </Project>

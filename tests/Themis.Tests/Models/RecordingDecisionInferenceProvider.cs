@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Tests.Models;
+namespace Themis.Tests.Models;
 
 internal sealed class RecordingDecisionInferenceProvider(
     Func<DecisionRequest, int, DecisionAnswer> answerFactory) : IDecisionInferenceProvider

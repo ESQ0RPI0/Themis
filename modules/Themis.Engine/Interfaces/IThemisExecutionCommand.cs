@@ -1,8 +1,8 @@
-namespace Rldc.Engine.Interfaces;
+namespace Themis.Engine.Interfaces;
 
 /// <summary>Provides the input sequence and mapping context consumed by a processor.</summary>
 /// <typeparam name="TInput">Input object type.</typeparam>
-internal interface IRldcExecutionCommand<TInput>
+internal interface IThemisExecutionCommand<TInput>
 {
     /// <summary>Gets the input sequence consumed by the processor.</summary>
     IEnumerable<TInput> Inputs { get; }

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 /// <summary>Describes one file required by a local model bundle.</summary>
 public sealed record InferenceArtifactFile

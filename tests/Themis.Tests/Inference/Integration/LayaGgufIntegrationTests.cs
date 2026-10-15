@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Inference.Gguf;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Inference.Gguf;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class LayaGgufIntegrationTests
@@ -15,7 +15,7 @@ public sealed class LayaGgufIntegrationTests
     [TestCategory("LayaGgufIntegration")]
     public async Task InferAsync_WhenBundleAndLlamaCppEndpointAreAvailable_ReturnsTypedAnswers()
     {
-        var bundleDirectory = Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_MODEL_PATH") ??
+        var bundleDirectory = Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH") ??
                               Path.Combine(
                                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                   "Rldc",
@@ -27,7 +27,7 @@ public sealed class LayaGgufIntegrationTests
                 $"No Laya GGUF bundle is present at '{bundleDirectory}'. Pack or provide the bundle before running this integration.");
         }
 
-        var endpoint = Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_ENDPOINT") ??
+        var endpoint = Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_ENDPOINT") ??
                        "http://localhost:8080/embedding";
         using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         try
@@ -81,7 +81,7 @@ public sealed class LayaGgufIntegrationTests
 
             // Assert
             Assert.HasCount(1, response.Answers);
-            Assert.IsTrue(response.Answers["department"] is Rldc.Common.Answers.ChoiceAnswer);
+            Assert.IsTrue(response.Answers["department"] is Themis.Common.Answers.ChoiceAnswer);
             Assert.IsGreaterThan(0, response.Usage.InputTokens);
         }
         catch (Exception exception)

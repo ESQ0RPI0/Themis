@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Tests.Fixtures;
+namespace Themis.Tests.Fixtures;
 
 public sealed record EmailState(
     [property: JsonPropertyName("cleanedText")] string CleanedText,

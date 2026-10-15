@@ -1,7 +1,7 @@
-using Rldc.Common;
-using Rldc.Common.Responses;
+using Themis.Common;
+using Themis.Common.Responses;
 
-namespace Rldc.Core;
+namespace Themis.Core;
 
 /// <summary>Contains the outcome for one item in a decision inference batch.</summary>
 public sealed record DecisionInferenceBatchItemResult

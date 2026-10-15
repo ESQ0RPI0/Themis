@@ -1,9 +1,9 @@
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Core;
+namespace Themis.Core;
 
 /// <summary>Resolves model identifiers to inference providers.</summary>
-internal sealed class RldcModelRouter : IModelRouter
+internal sealed class ThemisModelRouter : IModelRouter
 {
     private readonly Dictionary<string, IInferenceProvider> _providers;
     private readonly IInferenceProvider _fallback;
@@ -11,7 +11,7 @@ internal sealed class RldcModelRouter : IModelRouter
     /// <summary>Creates a router with named providers and a fallback.</summary>
     /// <param name="providers">Provider mappings keyed by model identifier.</param>
     /// <param name="fallback">Provider used when no mapping exists.</param>
-    public RldcModelRouter(IEnumerable<KeyValuePair<string, IInferenceProvider>> providers, IInferenceProvider fallback)
+    public ThemisModelRouter(IEnumerable<KeyValuePair<string, IInferenceProvider>> providers, IInferenceProvider fallback)
     {
         ArgumentNullException.ThrowIfNull(providers);
         _providers = providers.ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);

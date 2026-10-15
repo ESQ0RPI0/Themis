@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Defines one typed question and its optional answer criteria.</summary>
 public sealed record QuestionDefinition

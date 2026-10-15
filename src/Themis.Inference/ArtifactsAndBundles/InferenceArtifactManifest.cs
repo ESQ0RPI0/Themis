@@ -1,8 +1,8 @@
-using Rldc.Inference.Models;
-using Rldc.Inference.Onnx;
+using Themis.Inference.Models;
+using Themis.Inference.Onnx;
 using System.Text.Json.Serialization;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 /// <summary>Defines the compatibility contract for a local ONNX model bundle.</summary>
 public sealed record InferenceArtifactManifest

@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Rldc.Tests")]
+[assembly: InternalsVisibleTo("Themis.Tests")]

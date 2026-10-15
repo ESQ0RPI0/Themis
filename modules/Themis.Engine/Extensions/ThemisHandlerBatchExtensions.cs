@@ -1,9 +1,9 @@
-using Rldc.Engine.Interfaces;
+using Themis.Engine.Interfaces;
 
-namespace Rldc.Engine.Extensions;
+namespace Themis.Engine.Extensions;
 
 /// <summary>Provides bounded batch processing for independent Engine inputs.</summary>
-public static class RldcHandlerBatchExtensions
+public static class ThemisHandlerBatchExtensions
 {
     /// <summary>Processes independent inputs concurrently with a separate scope and answer history per input.</summary>
     /// <typeparam name="TInput">Input object type.</typeparam>
@@ -13,8 +13,8 @@ public static class RldcHandlerBatchExtensions
     /// <param name="maxConcurrency">Maximum number of inputs processed at once; defaults to one.</param>
     /// <param name="cancellationToken">Token used to cancel the batch.</param>
     /// <returns>One ordered outcome for each input, including item-specific processing errors.</returns>
-    public static async Task<IReadOnlyList<RldcHandlerBatchItemResult<TInput>>> HandleIndependentBatchAsync<TInput>(
-        this IRldcHandler handler,
+    public static async Task<IReadOnlyList<ThemisHandlerBatchItemResult<TInput>>> HandleIndependentBatchAsync<TInput>(
+        this IThemisHandler handler,
         IEnumerable<TInput> requests,
         string? key = null,
         int maxConcurrency = 1,
@@ -42,8 +42,8 @@ public static class RldcHandlerBatchExtensions
         return await Task.WhenAll(tasks).ConfigureAwait(false);
     }
 
-    private static async Task<RldcHandlerBatchItemResult<TInput>> ProcessIndependentInputAsync<TInput>(
-        IRldcHandler handler,
+    private static async Task<ThemisHandlerBatchItemResult<TInput>> ProcessIndependentInputAsync<TInput>(
+        IThemisHandler handler,
         TInput input,
         int index,
         string? key,
@@ -56,7 +56,7 @@ public static class RldcHandlerBatchExtensions
             try
             {
                 var result = await handler.HandleOneDetailedAsync(input, key, cancellationToken).ConfigureAwait(false);
-                return new RldcHandlerBatchItemResult<TInput>(index, input, result, null);
+                return new ThemisHandlerBatchItemResult<TInput>(index, input, result, null);
             }
             catch (OperationCanceledException)
             {
@@ -64,7 +64,7 @@ public static class RldcHandlerBatchExtensions
             }
             catch (Exception exception) when (!IsFatal(exception))
             {
-                return new RldcHandlerBatchItemResult<TInput>(index, input, null, exception);
+                return new ThemisHandlerBatchItemResult<TInput>(index, input, null, exception);
             }
         }
         finally

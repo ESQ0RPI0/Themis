@@ -1,18 +1,18 @@
 using System.Reflection;
 using System.Collections.Concurrent;
 
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Stores completed member mappings for one input model and scenario.</summary>
 /// <typeparam name="TInput">Input model type.</typeparam>
-internal sealed class RldcMappingProfile<TInput> : IRldcMappingProfile
+internal sealed class ThemisMappingProfile<TInput> : IThemisMappingProfile
 {
     private readonly ConcurrentDictionary<MemberInfo, byte> _members = new();
-    private readonly ConcurrentQueue<RldcMemberMapping<TInput>> _mappings = new();
+    private readonly ConcurrentQueue<ThemisMemberMapping<TInput>> _mappings = new();
 
-    public IReadOnlyList<RldcMemberMapping<TInput>> Mappings => _mappings.ToArray();
+    public IReadOnlyList<ThemisMemberMapping<TInput>> Mappings => _mappings.ToArray();
 
-    public void Register(RldcMemberMapping<TInput> mapping)
+    public void Register(ThemisMemberMapping<TInput> mapping)
     {
         ArgumentNullException.ThrowIfNull(mapping);
         if (!_members.TryAdd(mapping.Member, 0))

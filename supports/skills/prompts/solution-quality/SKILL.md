@@ -1,13 +1,13 @@
 ---
 name: solution-quality
-description: Apply SOLID, KISS, DRY, and YAGNI with discoverable C# file layout and readable, business-focused tests when reviewing or changing the Rldc solution.
+description: Apply SOLID, KISS, DRY, and YAGNI with discoverable C# file layout and readable, business-focused tests when reviewing or changing the Themis solution.
 ---
 
 # Solution Quality
 
 ## Purpose
 
-Keep Rldc code straightforward to navigate and maintain, and make tests communicate the behavior that users and callers rely on.
+Keep Themis code straightforward to navigate and maintain, and make tests communicate the behavior that users and callers rely on.
 
 ## Input Contract
 
@@ -28,5 +28,5 @@ Keep Rldc code straightforward to navigate and maintain, and make tests communic
 4. Make Engine-based scenarios read as user-facing tasks or decisions. Use descriptive test and helper names so the behavior is understandable without tracing low-level setup.
 5. Structure each test using Arrange, Act, and Assert, with a blank line between sections. Keep telemetry, metrics, activity listeners, and repetitive infrastructure setup behind small, readable test-support helpers where that improves clarity.
 6. Avoid abstractions that hide the behavior under test or make a local scenario harder to understand. Reuse test support only when it provides a clear shared vocabulary or removes noisy mechanics.
-7. When renaming types for discoverability, use names that identify their Rldc domain and responsibility, update all references and documentation, and call out any public API compatibility impact.
+7. When renaming types for discoverability, use names that identify their Themis domain and responsibility, update all references and documentation, and call out any public API compatibility impact.
 8. Run the narrowest relevant tests first, then broader solution validation when cross-project changes warrant it. Fix regressions introduced by the change; do not expand scope to unrelated findings without direction.

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common.Responses;
+namespace Themis.Common.Responses;
 
 /// <summary>Represents a partial or final update from a streaming inference provider.</summary>
 /// <param name="Text">Text delta for this update.</param>

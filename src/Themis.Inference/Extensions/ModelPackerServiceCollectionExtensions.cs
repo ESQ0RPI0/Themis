@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Rldc.Core.Packing;
-using Rldc.Inference.Gguf;
-using Rldc.Inference.Onnx;
+using Themis.Core.Packing;
+using Themis.Inference.Gguf;
+using Themis.Inference.Onnx;
 
-namespace Rldc.Inference.Extensions;
+namespace Themis.Inference.Extensions;
 
 /// <summary>Registers ONNX model packers with the generic Core registry.</summary>
 public static class ModelPackerServiceCollectionExtensions
@@ -18,10 +18,10 @@ public static class ModelPackerServiceCollectionExtensions
     /// <summary>Adds the built-in Laya ONNX packer.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <returns>The same service collection.</returns>
-    public static IServiceCollection AddRldcOnnxModelPackers(this IServiceCollection services)
+    public static IServiceCollection AddThemisOnnxModelPackers(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddRldcModelPackers();
+        services.AddThemisModelPackers();
         services.TryAddKeyedSingleton<IModelPacker, LayaOnnxModelPacker>(LayaOnnxFormatKey);
         return services;
     }
@@ -29,10 +29,10 @@ public static class ModelPackerServiceCollectionExtensions
     /// <summary>Adds the built-in Laya GGUF packer.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcLayaGgufModelPacker(this IServiceCollection services)
+    public static IServiceCollection AddThemisLayaGgufModelPacker(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddRldcModelPackers();
+        services.AddThemisModelPackers();
         services.TryAddKeyedSingleton<IModelPacker, LayaGgufModelPacker>(LayaGgufFormatKey);
         return services;
     }

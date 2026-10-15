@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Onnx;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Contains the Laya model's flattened batch inputs and their ONNX tensor shapes.</summary>
 /// <param name="Ids">Flattened token IDs.</param>

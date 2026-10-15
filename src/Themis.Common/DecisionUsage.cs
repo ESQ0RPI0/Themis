@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Reports measurements for a decision inference operation.</summary>
 /// <param name="InputTokens">Number of input tokens processed.</param>

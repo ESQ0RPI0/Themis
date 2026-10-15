@@ -1,16 +1,16 @@
 using System.Text.Json;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Inference.Tokenizers;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Inference.Tokenizers;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 internal static class LayaGgufInputBuilder
 {
     public static IReadOnlyList<LayaGgufInputRow> CreateRows(
         DecisionRequest request,
         LayaGgufModelManifest manifest,
-        RldcLayaTokenizer tokenizer,
+        ThemisLayaTokenizer tokenizer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -35,7 +35,7 @@ internal static class LayaGgufInputBuilder
         string state,
         QuestionDefinition question,
         LayaGgufModelManifest manifest,
-        RldcLayaTokenizer tokenizer)
+        ThemisLayaTokenizer tokenizer)
     {
         var options = RenderOptions(question);
         var instructions = question.Instructions.Replace("[MASK]", " ", StringComparison.Ordinal);

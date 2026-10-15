@@ -1,8 +1,8 @@
-namespace Rldc.Engine.Interfaces;
+namespace Themis.Engine.Interfaces;
 
 /// <summary>Queues ordered input sequences for an Engine processor.</summary>
 /// <typeparam name="TInput">Input object type.</typeparam>
-internal interface IRldcCommandQueue<TInput>
+internal interface IThemisCommandQueue<TInput>
 {
     /// <summary>Queues one input object using the default mapping.</summary>
     /// <param name="command">Input object to process.</param>
@@ -33,11 +33,11 @@ internal interface IRldcCommandQueue<TInput>
     /// <summary>Removes the next queued command in FIFO order.</summary>
     /// <param name="command">Receives the command when one is available.</param>
     /// <returns><see langword="true"/> when a command was removed.</returns>
-    bool TryDequeue(out IRldcExecutionCommand<TInput>? command);
+    bool TryDequeue(out IThemisExecutionCommand<TInput>? command);
 
     /// <summary>Queues an already configured command.</summary>
     /// <param name="command">Command to process.</param>
     /// <param name="cancellationToken">Token used to cancel enqueueing.</param>
     /// <returns>A task that completes when the command is queued.</returns>
-    Task EnqueueAsync(IRldcExecutionCommand<TInput> command, CancellationToken cancellationToken = default);
+    Task EnqueueAsync(IThemisExecutionCommand<TInput> command, CancellationToken cancellationToken = default);
 }

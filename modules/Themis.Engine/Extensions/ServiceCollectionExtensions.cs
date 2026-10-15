@@ -1,30 +1,30 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Rldc.Common;
-using Rldc.Common.Attributes;
-using Rldc.Common.Interfaces;
-using Rldc.Engine.Interfaces;
-using Rldc.Engine.Mapping;
+using Themis.Common;
+using Themis.Common.Attributes;
+using Themis.Common.Interfaces;
+using Themis.Engine.Interfaces;
+using Themis.Engine.Mapping;
 
-namespace Rldc.Engine.Extensions;
+namespace Themis.Engine.Extensions;
 
-/// <summary>Registers RLDC Engine orchestration, mappings, and command services.</summary>
+/// <summary>Registers Themis Engine orchestration, mappings, and command services.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registers Engine services over the decision router already registered by RLDC.</summary>
+    /// <summary>Registers Engine services over the decision router already registered by Themis.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcEngine(this IServiceCollection services)
+    public static IServiceCollection AddThemisEngine(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
-        services.TryAddSingleton<RldcMappingRegistry>();
+        services.TryAddSingleton<ThemisMappingRegistry>();
         services.TryAddSingleton<MappingAttributeInspector>();
-        services.TryAddScoped<IRldcHandler, RldcHandler>();
-        services.TryAddSingleton(typeof(IRldcMapper<>), typeof(RldcMapper<>));
-        services.TryAddScoped(typeof(IRldcCommandQueue<>), typeof(RldcCommandQueue<>));
-        services.TryAddScoped(typeof(IRldcCommandService<>), typeof(RldcCommandService<>));
-        services.TryAddScoped(typeof(IRldcProcessor<>), typeof(RldcProcessor<>));
+        services.TryAddScoped<IThemisHandler, ThemisHandler>();
+        services.TryAddSingleton(typeof(IThemisMapper<>), typeof(ThemisMapper<>));
+        services.TryAddScoped(typeof(IThemisCommandQueue<>), typeof(ThemisCommandQueue<>));
+        services.TryAddScoped(typeof(IThemisCommandService<>), typeof(ThemisCommandService<>));
+        services.TryAddScoped(typeof(IThemisProcessor<>), typeof(ThemisProcessor<>));
         return services;
     }
 }

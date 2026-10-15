@@ -1,10 +1,10 @@
-using Rldc.Common;
-using Rldc.Engine;
+using Themis.Common;
+using Themis.Engine;
 
-namespace Rldc.Engine.Interfaces;
+namespace Themis.Engine.Interfaces;
 
 /// <summary>Orchestrates queueing, mapping, and inference for input requests.</summary>
-public interface IRldcHandler
+public interface IThemisHandler
 {
     /// <summary>Handles one input object using the default mapping.</summary>
     /// <typeparam name="TInput">Input object type.</typeparam>
@@ -64,7 +64,7 @@ public interface IRldcHandler
     /// <param name="key">Optional mapping scenario key.</param>
     /// <param name="cancellationToken">Token used to cancel processing.</param>
     /// <returns>Mapped answers and responses associated with <typeparamref name="TInput"/>.</returns>
-    Task<RldcHandlerResult<TInput>> HandleOneDetailedAsync<TInput>(
+    Task<ThemisHandlerResult<TInput>> HandleOneDetailedAsync<TInput>(
         TInput request,
         string? key = null,
         CancellationToken cancellationToken = default);
@@ -75,7 +75,7 @@ public interface IRldcHandler
     /// <param name="key">Optional mapping scenario key.</param>
     /// <param name="cancellationToken">Token used to cancel processing.</param>
     /// <returns>Mapped answers and responses associated with <typeparamref name="TInput"/>.</returns>
-    Task<RldcHandlerResult<TInput>> HandleDetailedAsync<TInput>(
+    Task<ThemisHandlerResult<TInput>> HandleDetailedAsync<TInput>(
         IEnumerable<TInput> request,
         string? key = null,
         CancellationToken cancellationToken = default);

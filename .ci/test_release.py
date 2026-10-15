@@ -19,8 +19,8 @@ class ReleasePlanTests(unittest.TestCase):
     def test_ollama_provider_package_is_published(self) -> None:
         self.assertIn(
             (
-                "src/Rldc.Inference.Ollama/Rldc.Inference.Ollama.csproj",
-                "Rldc.Inference.Ollama",
+                "src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj",
+                "Themis.Inference.Ollama",
             ),
             PACKAGES,
         )
@@ -152,7 +152,7 @@ class VersionAndChangelogTests(unittest.TestCase):
             root = Path(directory)
             (root / "Directory.Build.targets").write_text(
                 "<Project>\n"
-                "  <PropertyGroup Condition=\"'$(RldcNuGetPackage)' == 'true'\">\n"
+                "  <PropertyGroup Condition=\"'$(ThemisNuGetPackage)' == 'true'\">\n"
                 "    <Version>1.2.3</Version>\n"
                 "  </PropertyGroup>\n"
                 "</Project>\n",
@@ -166,7 +166,7 @@ class VersionAndChangelogTests(unittest.TestCase):
             root = Path(directory)
             (root / "Directory.Build.targets").write_text(
                 "<Project>\n"
-                "  <PropertyGroup Condition=\"'$(RldcNuGetPackage)' == 'true'\">\n"
+                "  <PropertyGroup Condition=\"'$(ThemisNuGetPackage)' == 'true'\">\n"
                 "    <Version>1.2.3</Version>\n"
                 "  </PropertyGroup>\n"
                 "</Project>\n",
@@ -194,7 +194,7 @@ class VersionAndChangelogTests(unittest.TestCase):
             targets = root / "Directory.Build.targets"
             targets.write_text(
                 "<Project>\n"
-                "  <PropertyGroup Condition=\"'$(RldcNuGetPackage)' == 'true'\">\n"
+                "  <PropertyGroup Condition=\"'$(ThemisNuGetPackage)' == 'true'\">\n"
                 "    <Version>1.2.3</Version>\n"
                 "  </PropertyGroup>\n"
                 "</Project>\n",

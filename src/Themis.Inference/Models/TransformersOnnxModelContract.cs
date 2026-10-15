@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Inference.Models;
+namespace Themis.Inference.Models;
 
 /// <summary>Describes a standard Transformers sequence-classification ONNX contract.</summary>
 public sealed record TransformersOnnxModelContract

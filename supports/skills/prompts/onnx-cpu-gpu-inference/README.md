@@ -2,7 +2,7 @@
 
 This transferable Copilot skill guides diagnosis, implementation, and validation
 of .NET ONNX inference on CPU and GPU execution providers. It describes the
-current Rldc runtime/session boundaries and test strategy as a repository
+current Themis runtime/session boundaries and test strategy as a repository
 reference, while requiring every model-specific detail to be verified before
 reuse.
 

@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Rldc")]
-[assembly: InternalsVisibleTo("Rldc.Tests")]
-[assembly: InternalsVisibleTo("Rldc.ModelTools")]
-[assembly: InternalsVisibleTo("Rldc.ModelTools.WinML")]
-[assembly: InternalsVisibleTo("Rldc.TestSupport")]
+[assembly: InternalsVisibleTo("Themis")]
+[assembly: InternalsVisibleTo("Themis.Tests")]
+[assembly: InternalsVisibleTo("Themis.ModelTools")]
+[assembly: InternalsVisibleTo("Themis.ModelTools.WinML")]
+[assembly: InternalsVisibleTo("Themis.TestSupport")]

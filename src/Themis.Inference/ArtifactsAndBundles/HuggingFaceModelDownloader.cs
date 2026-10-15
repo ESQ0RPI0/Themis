@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text.Json;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
+using Themis.Core;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 /// <summary>Lists and downloads model files from Hugging Face Hub.</summary>
 public sealed class HuggingFaceModelDownloader(HttpClient httpClient) : IModelDownloader

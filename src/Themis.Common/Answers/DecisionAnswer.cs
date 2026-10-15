@@ -1,6 +1,6 @@
-using Rldc.Common.Answers;
+using Themis.Common.Answers;
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Provides the common base type for typed decision answers.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]

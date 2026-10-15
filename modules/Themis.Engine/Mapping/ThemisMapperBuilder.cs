@@ -1,20 +1,20 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Rldc.Common;
-using Rldc.Common.Attributes;
+using Themis.Common;
+using Themis.Common.Attributes;
 
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Builds and incrementally registers member mappings for a named input scenario.</summary>
 /// <typeparam name="TInput">Input model type.</typeparam>
-public sealed class RldcMapperBuilder<TInput>
+public sealed class ThemisMapperBuilder<TInput>
 {
-    private readonly RldcMappingRegistry _registry;
+    private readonly ThemisMappingRegistry _registry;
     private readonly string _key;
     private readonly MappingAttributeInspector _inspector;
 
-    internal RldcMapperBuilder(
-        RldcMappingRegistry registry,
+    internal ThemisMapperBuilder(
+        ThemisMappingRegistry registry,
         string key,
         MappingAttributeInspector inspector)
     {
@@ -30,13 +30,13 @@ public sealed class RldcMapperBuilder<TInput>
     /// <typeparam name="TMember">The selected member's value type.</typeparam>
     /// <param name="selector">Expression selecting a direct property or field.</param>
     /// <returns>A builder for the selected member's mapping scenario and checks.</returns>
-    public RldcMemberMappingBuilder<TInput, TMember> ForMember<TMember>(
+    public ThemisMemberMappingBuilder<TInput, TMember> ForMember<TMember>(
         Expression<Func<TInput, TMember>> selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
         var member = GetMember(selector.Body);
         _inspector.GetAttributes(typeof(TInput), member);
-        return new RldcMemberMappingBuilder<TInput, TMember>(
+        return new ThemisMemberMappingBuilder<TInput, TMember>(
             this,
             member,
             selector.Compile());
@@ -45,11 +45,11 @@ public sealed class RldcMapperBuilder<TInput>
     internal void Complete<TMember>(
         MemberInfo member,
         Func<TInput, TMember> getValue,
-        Func<TInput, TMember, RldcMappingContext, IServiceProvider, RldcMappingContract<TInput>> map,
-        Func<TInput, TMember, RldcMappingContext, Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>>>? preHandling,
-        Func<TInput, TMember, RldcMappingContext, Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>>>? postHandling)
+        Func<TInput, TMember, ThemisMappingContext, IServiceProvider, ThemisMappingContract<TInput>> map,
+        Func<TInput, TMember, ThemisMappingContext, Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>>>? preHandling,
+        Func<TInput, TMember, ThemisMappingContext, Func<ThemisMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<ThemisCommandDirective>>>? postHandling)
     {
-        var mapping = new RldcMemberMapping<TInput>(
+        var mapping = new ThemisMemberMapping<TInput>(
             member,
             (input, context, serviceProvider) =>
             {
@@ -60,7 +60,7 @@ public sealed class RldcMapperBuilder<TInput>
                     ?? (preHandling is null ? null : throw new InvalidOperationException("A pre-handling factory returned null."));
                 var resolvedPostHandling = postHandling?.Invoke(input, value, context)
                     ?? (postHandling is null ? null : throw new InvalidOperationException("A post-handling factory returned null."));
-                return new RldcMappedDecision<TInput>(contract.WithHandling(
+                return new ThemisMappedDecision<TInput>(contract.WithHandling(
                     resolvedPreHandling,
                     resolvedPostHandling).BindTargetMember(member));
             });

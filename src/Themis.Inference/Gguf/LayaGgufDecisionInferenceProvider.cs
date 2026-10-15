@@ -4,22 +4,22 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Onnx;
-using Rldc.Inference.Tokenizers;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
+using Themis.Inference.Onnx;
+using Themis.Inference.Tokenizers;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
-/// <summary>Runs Laya typed decisions with a GGUF backbone served by an external llama.cpp process.</summary>
+/// <summary>Runs Laya themis with a GGUF backbone served by an external llama.cpp process.</summary>
 public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDisposable
 {
     private readonly HttpClient _httpClient;
     private readonly Uri _embeddingsEndpoint;
     private readonly LayaGgufBundle _bundle;
-    private readonly RldcLayaTokenizer _tokenizer;
+    private readonly ThemisLayaTokenizer _tokenizer;
     private readonly LayaGgufDecisionHead _head;
     private readonly ILogger<LayaGgufDecisionInferenceProvider> _logger;
     private bool _disposed;
@@ -51,7 +51,7 @@ public sealed class LayaGgufDecisionInferenceProvider : IDecisionInferenceProvid
         try
         {
             _bundle = LayaGgufBundle.Load(bundleDirectory);
-            _tokenizer = RldcLayaTokenizer.Load(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
+            _tokenizer = ThemisLayaTokenizer.Load(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
             _head = new LayaGgufDecisionHead(
                 _bundle.GetArtifactPath(_bundle.Manifest.HeadFile),
                 _bundle.Manifest.HiddenSize,

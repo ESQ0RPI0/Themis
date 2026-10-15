@@ -1,9 +1,9 @@
 using Microsoft.Windows.AI.MachineLearning;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Extensions;
+namespace Themis.Inference.Extensions;
 
 /// <summary>Registers certified Windows ML execution providers before creating inference sessions.</summary>
 internal sealed class WinMlInferenceRuntimeInitializer : IInferenceRuntimeInitializer

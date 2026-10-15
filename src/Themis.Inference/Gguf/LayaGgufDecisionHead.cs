@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 /// <summary>Evaluates Laya's transformer decision head from its serialized weight tensors.</summary>
 internal sealed class LayaGgufDecisionHead

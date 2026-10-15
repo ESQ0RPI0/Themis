@@ -4,24 +4,24 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
-namespace Rldc.Maf;
+namespace Themis.Maf;
 
-/// <summary>Uses the configured Rldc conversational provider as a MAF backend.</summary>
-internal sealed class RldcInferenceMafProvider(
+/// <summary>Uses the configured Themis conversational provider as a MAF backend.</summary>
+internal sealed class ThemisInferenceMafProvider(
     IInferenceProvider provider,
-    IOptions<RldcMafOptions> options,
-    ILogger<RldcInferenceMafProvider>? logger = null) : IRldcMafProvider
+    IOptions<ThemisMafOptions> options,
+    ILogger<ThemisInferenceMafProvider>? logger = null) : IThemisMafProvider
 {
     private readonly IInferenceProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
-    private readonly RldcMafOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
-    private readonly ILogger<RldcInferenceMafProvider> _logger =
-        logger ?? NullLogger<RldcInferenceMafProvider>.Instance;
+    private readonly ThemisMafOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+    private readonly ILogger<ThemisInferenceMafProvider> _logger =
+        logger ?? NullLogger<ThemisInferenceMafProvider>.Instance;
 
     /// <inheritdoc />
     public async Task<ChatResponse> GetResponseAsync(
@@ -126,7 +126,7 @@ internal sealed class RldcInferenceMafProvider(
             content is not TextContent and not FunctionCallContent and not FunctionResultContent);
         if (unsupportedContent is not null)
             throw new NotSupportedException(
-                $"Rldc.Maf cannot map chat content of type '{unsupportedContent.GetType().Name}'.");
+                $"Themis.Maf cannot map chat content of type '{unsupportedContent.GetType().Name}'.");
 
         var results = message.Contents.OfType<FunctionResultContent>().ToArray();
         var calls = message.Contents.OfType<FunctionCallContent>()
@@ -179,14 +179,14 @@ internal sealed class RldcInferenceMafProvider(
             toolMode is not AutoChatToolMode and not NoneChatToolMode)
         {
             throw new NotSupportedException(
-                $"Rldc.Maf does not support tool mode '{toolMode.GetType().Name}'. Use ChatToolMode.Auto or ChatToolMode.None.");
+                $"Themis.Maf does not support tool mode '{toolMode.GetType().Name}'. Use ChatToolMode.Auto or ChatToolMode.None.");
         }
 
         if (options?.ToolMode is NoneChatToolMode || options?.Tools is not { Count: > 0 } configuredTools)
             return null;
         if (!_options.EnableToolCalls)
             throw new NotSupportedException(
-                "Tool calls were requested, but RldcMafOptions.EnableToolCalls is disabled.");
+                "Tool calls were requested, but ThemisMafOptions.EnableToolCalls is disabled.");
         if (!_provider.Capabilities.SupportsTools)
             throw new NotSupportedException(
                 $"Tool calls were requested, but inference provider '{_provider.GetType().Name}' does not support them.");
@@ -195,7 +195,7 @@ internal sealed class RldcInferenceMafProvider(
         {
             if (tool is not AIFunctionDeclaration declaration)
                 throw new NotSupportedException(
-                    $"Rldc.Maf can expose only function-declaration tools; '{tool.GetType().Name}' is unsupported.");
+                    $"Themis.Maf can expose only function-declaration tools; '{tool.GetType().Name}' is unsupported.");
             return new InferenceTool(
                 declaration.Name,
                 declaration.Description,
@@ -209,10 +209,10 @@ internal sealed class RldcInferenceMafProvider(
             return null;
         if (responseFormat is not ChatResponseFormatJson jsonFormat)
             throw new NotSupportedException(
-                $"Rldc.Maf does not support response format '{responseFormat.GetType().Name}'.");
+                $"Themis.Maf does not support response format '{responseFormat.GetType().Name}'.");
         if (!_options.EnableStructuredOutput)
             throw new NotSupportedException(
-                "Structured output was requested, but RldcMafOptions.EnableStructuredOutput is disabled.");
+                "Structured output was requested, but ThemisMafOptions.EnableStructuredOutput is disabled.");
         if (!_provider.Capabilities.SupportsStructuredOutput)
             throw new NotSupportedException(
                 $"Structured output was requested, but inference provider '{_provider.GetType().Name}' does not support it.");

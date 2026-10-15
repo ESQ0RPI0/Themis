@@ -3,18 +3,18 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Onnx;
-using Rldc.Inference.Tokenizers;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Onnx;
+using Themis.Inference.Tokenizers;
 using System.Diagnostics;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
-/// <summary>Runs typed decisions against a validated ONNX model bundle.</summary>
+/// <summary>Runs themis against a validated ONNX model bundle.</summary>
 /// <remarks>
 /// The provider owns its artifact bundle and delegates session lifecycle and execution to a session executor.
 /// Transformers sequence-classification is a private contract path that shares the ONNX runtime and BPE components.
@@ -25,13 +25,13 @@ public sealed class OnnxDecisionInferenceProvider :
     IDisposable
 {
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
-    private static readonly ActivitySource DiagnosticActivities = new("Rldc.Inference.Onnx");
+    private static readonly ActivitySource DiagnosticActivities = new("Themis.Inference.Onnx");
     private readonly InferenceArtifactBundle _bundle;
     private readonly OnnxInferenceSessionExecutor _sessionExecutor;
     private readonly ILogger<OnnxDecisionInferenceProvider> _logger;
     private readonly object _lifecycleLock = new();
     private readonly BpeTokenizer? _tokenizer;
-    private readonly RldcLayaTokenizer? _layaTokenizer;
+    private readonly ThemisLayaTokenizer? _layaTokenizer;
 
     private int _activeInferenceCount;
     private bool _disposeStarted;
@@ -96,7 +96,7 @@ public sealed class OnnxDecisionInferenceProvider :
             if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
             {
                 _tokenizer = null;
-                _layaTokenizer = RldcLayaTokenizer.Load(tokenizerPath);
+                _layaTokenizer = ThemisLayaTokenizer.Load(tokenizerPath);
             }
             else
             {

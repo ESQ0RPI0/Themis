@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Represents InferenceOptions data exchanged by the library.</summary>
 /// <param name="Temperature">Gets the Temperature value.</param>

@@ -1,16 +1,16 @@
-# Rldc.ModelTools
+# Themis.ModelTools
 
-`Rldc.ModelTools` is the guided, cross-platform CLI for quick CPU checks,
+`Themis.ModelTools` is the guided, cross-platform CLI for quick CPU checks,
 prepared-model validation, and packing the Laya ONNX/GGUF distributions for
-Rldc. It does not export arbitrary SafeTensors or Transformers checkpoints.
+Themis. It does not export arbitrary SafeTensors or Transformers checkpoints.
 The CLI remains a repository tool and is not a NuGet package.
 
 Run it without arguments to start the quick-test wizard. For repeatable runs,
 the `quick-test` command accepts a bundle and selected checks:
 
 ```powershell
-$env:RLDC_MODEL_PATH = 'C:\models'
-dotnet run --project .\examples\Rldc.ModelTools -- quick-test `
+$env:THEMIS_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Themis.ModelTools -- quick-test `
   --bundle laya-production --scenario decision,engine --device cpu
 ```
 
@@ -20,7 +20,7 @@ a local Ollama model. Ollama controls its own CPU/GPU placement; ModelTools
 reports MAF as provider-managed rather than asserting a device:
 
 ```powershell
-dotnet run --project .\examples\Rldc.ModelTools -- quick-test `
+dotnet run --project .\examples\Themis.ModelTools -- quick-test `
   --bundle laya-production --scenario all --device cpu `
   --chat-model qwen2.5:latest --ollama-endpoint http://localhost:11434/
 ```
@@ -30,14 +30,14 @@ companion CLI. It requires a registered Windows ML GPU and verifies actual GPU
 node execution; a missing GPU is reported as skipped, not as a CPU fallback:
 
 ```powershell
-dotnet run --project .\examples\Rldc.ModelTools.WinML -- quick-test `
+dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
   --bundle laya-production --scenario decision,engine --device both
 ```
 
 Use `--scenario decision`, `--scenario engine`, or `--scenario maf` for an
 individual check. Decision and Engine checks require an ONNX bundle; MAF uses
 the configured Ollama endpoint and can run on its own without a decision model.
-The Windows companion project is `examples/Rldc.ModelTools.WinML`.
+The Windows companion project is `examples/Themis.ModelTools.WinML`.
 
 ## Download permission
 
@@ -53,12 +53,12 @@ Set the absolute model-data root before running either command. The CLI
 rejects output and bundle paths outside this directory.
 
 ```powershell
-$env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
-dotnet run --project .\examples\Rldc.ModelTools -- pack `
+$env:THEMIS_MODEL_PATH = 'E:\HuggingFaceModels'
+dotnet run --project .\examples\Themis.ModelTools -- pack `
   --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
   --model-file laya.onnx `
   --tokenizer-file tokenizer.json `
-  --output "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx" `
+  --output "$env:THEMIS_MODEL_PATH\mattepiu-laya-onnx" `
   --allow-download true `
   --sequence-length 512 `
   --max-options 32
@@ -66,13 +66,13 @@ dotnet run --project .\examples\Rldc.ModelTools -- pack `
 
 The command downloads the graph, tokenizer, external ONNX data, and optional
 `laya_config.json`, validates the five Laya inputs, discovers graph outputs,
-calculates artifact hashes, and writes an Rldc `manifest.json`.
+calculates artifact hashes, and writes a Themis `manifest.json`.
 The `--format laya-onnx` option selects the built-in keyed packer. Applications
-can reference `Rldc.Core` for the packing contracts and `Rldc.Inference` for
+can reference `Themis.Core` for the packing contracts and `Themis.Inference` for
 the ONNX packers, then register another `IModelPacker` under a different
 format key and invoke it through `IModelPackerRegistry`.
 
-## Package Laya GGUF for typed decisions
+## Package Laya GGUF for themis
 
 `fr0stbit3/laya-gguf` contains a ModernBERT GGUF embedding backbone plus a
 separate `laya-head.safetensors` decision head, tokenizer, and
@@ -83,8 +83,8 @@ Use `--model-file laya-F16.gguf`, `laya-Q6_K.gguf`, or `laya-Q4_K_M.gguf` to
 select another published quantization.
 
 ```powershell
-$env:RLDC_LAYA_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
-dotnet run --project .\examples\Rldc.ModelTools -- pack `
+$env:THEMIS_LAYA_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
+dotnet run --project .\examples\Themis.ModelTools -- pack `
   --format laya-gguf `
   --output . `
   --allow-download true
@@ -96,19 +96,19 @@ For offline packing, download/provision the five required source files
 pass that directory as `--source` and omit `--allow-download`:
 
 ```powershell
-dotnet run --project .\examples\Rldc.ModelTools -- pack `
+dotnet run --project .\examples\Themis.ModelTools -- pack `
   --format laya-gguf `
   --source 'E:\ModelFiles\laya-gguf' `
   --output .
 ```
 
-The GGUF bundle is separate from `RLDC_MODEL_PATH` and Ollama's private model
-store. Its path is `RLDC_LAYA_GGUF_MODEL_PATH`, or
+The GGUF bundle is separate from `THEMIS_MODEL_PATH` and Ollama's private model
+store. Its path is `THEMIS_LAYA_GGUF_MODEL_PATH`, or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf` when unset. Validate the bundle without
 running inference:
 
 ```powershell
-dotnet run --project .\examples\Rldc.ModelTools -- validate `
+dotnet run --project .\examples\Themis.ModelTools -- validate `
   --format laya-gguf `
   --bundle .
 ```
@@ -117,33 +117,33 @@ The GGUF is not a chat model. Run an external llama.cpp server with embedding
 output enabled and pooling disabled:
 
 ```powershell
-llama-server -m "$env:RLDC_LAYA_GGUF_MODEL_PATH\laya-Q8_0.gguf" `
+llama-server -m "$env:THEMIS_LAYA_GGUF_MODEL_PATH\laya-Q8_0.gguf" `
   --embeddings --pooling none -c 2048 -ub 2048 -b 2048 --port 8080
 ```
 
-Register the typed-decision provider through Rldc's service callback; set the
+Register the typed-decision provider through Themis' service callback; set the
 router's default model to the bundle's `rl-agent` model identifier:
 
 ```csharp
-using Rldc.Inference.Gguf;
+using Themis.Inference.Gguf;
 
-services.AddRldc(
+services.AddThemis(
     options => options.DefaultModel = "rl-agent",
     configureServices: registrations =>
-        registrations.AddRldcLayaGgufDecisionInference(options =>
+        registrations.AddThemisLayaGgufDecisionInference(options =>
         {
-            options.BundleDirectory = Environment.GetEnvironmentVariable("RLDC_LAYA_GGUF_MODEL_PATH");
+            options.BundleDirectory = Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH");
             options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
         }));
 ```
 
-Rldc does not start or configure llama.cpp. The server must use the same GGUF
+Themis does not start or configure llama.cpp. The server must use the same GGUF
 backbone as the packed bundle; `LayaGgufDecisionInferenceProvider` sends token
 IDs to its `/embedding` endpoint and runs the separate decision head locally.
 This provider is independent of the Ollama chat provider.
 
 ```csharp
-services.AddRldcModelPackers();
+services.AddThemisModelPackers();
 services.AddKeyedSingleton<IModelPacker, MyReceptronPacker>("receptron-v1");
 var packer = services.BuildServiceProvider()
     .GetRequiredService<IModelPackerRegistry>()
@@ -153,14 +153,14 @@ var packer = services.BuildServiceProvider()
 ## Validate a bundle
 
 ```powershell
-dotnet run --project .\examples\Rldc.ModelTools -- validate `
-  --bundle "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx"
+dotnet run --project .\examples\Themis.ModelTools -- validate `
+  --bundle "$env:THEMIS_MODEL_PATH\mattepiu-laya-onnx"
 ```
 
 The real-model integration tests automatically prepare pinned public bundles
 from `Mattepiu/laya-onnx` at revision
 `a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`. They cache under
-`RLDC_MODEL_PATH` when configured, or under
+`THEMIS_MODEL_PATH` when configured, or under
 `%LOCALAPPDATA%\Rldc\test-models` otherwise. The default full-precision model
 includes a large external-data file; the INT8 integration case uses the
 smaller `int8/laya_int8.onnx` variant. These tests require network access on
@@ -173,10 +173,10 @@ comparison, select the integration category in the separate Windows-targeted
 test project. No environment-variable switch is required:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
   --filter "TestCategory=WinMLIntegration"
 
-dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
   --filter "TestCategory=DirectMLIntegration"
 ```
 
@@ -184,12 +184,12 @@ The GPU test requires Windows ML to expose a GPU execution provider, verifies
 actual GPU node execution from the ONNX Runtime profile, and reports provider
 setup plus GPU first/warm latency measurements. Compare these with the CPU
 first/warm measurements reported by `LayaOnnxIntegrationTests` in
-`Rldc.Tests`; both use the same pinned model and typed request. The DirectML
+`Themis.Tests`; both use the same pinned model and typed request. The DirectML
 test is inconclusive when DirectML is not available.
 
 ## Model licenses and notices
 
-ModelTools is an Rldc repository tool and is not a NuGet package. Its built-in
+ModelTools is a Themis repository tool and is not a NuGet package. Its built-in
 packers copy root-level `LICENSE`, `LICENCE`, `NOTICE`, `COPYING`, and
 `COPYRIGHT` files from the model source when present (including common
 extensions and suffixes) so they travel with the prepared bundle. This does

@@ -1,17 +1,17 @@
 using System.Reflection;
-using Rldc.Common;
-using Rldc.Common.Responses;
+using Themis.Common;
+using Themis.Common.Responses;
 
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Contains the typed input, answer, response, and checks for a mapped request.</summary>
 /// <typeparam name="TInput">Input model type associated with the result.</typeparam>
-public sealed record RldcMappingResult<TInput>
+public sealed record ThemisMappingResult<TInput>
 {
     private static readonly Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>>
         DefaultPreHandling = static (_, _, _) => ValueTask.FromResult(true);
-    private static readonly Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>>
-        DefaultPostHandling = static (_, _, _, _) => ValueTask.FromResult(RldcCommandDirective.Continue);
+    private static readonly Func<ThemisMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<ThemisCommandDirective>>
+        DefaultPostHandling = static (_, _, _, _) => ValueTask.FromResult(ThemisCommandDirective.Continue);
 
     /// <summary>Creates a result for one mapped model request.</summary>
     /// <param name="input">Input object that produced the request.</param>
@@ -20,13 +20,13 @@ public sealed record RldcMappingResult<TInput>
     /// <param name="answer">Typed answer selected from the response.</param>
     /// <param name="preHandling">Check that decided whether the mapped request should be handled.</param>
     /// <param name="postHandling">Check invoked after each answer is produced.</param>
-    public RldcMappingResult(
+    public ThemisMappingResult(
         TInput input,
         MemberInfo member,
         DecisionResponse response,
         DecisionAnswer answer,
         Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>>? preHandling = null,
-        Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>>? postHandling = null)
+        Func<ThemisMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<ThemisCommandDirective>>? postHandling = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         Input = input;
@@ -53,6 +53,6 @@ public sealed record RldcMappingResult<TInput>
     public Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>> PreHandling { get; init; }
 
     /// <summary>Gets the check invoked after each answer is produced.</summary>
-    public Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>> PostHandling { get; init; }
+    public Func<ThemisMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<ThemisCommandDirective>> PostHandling { get; init; }
 
 }

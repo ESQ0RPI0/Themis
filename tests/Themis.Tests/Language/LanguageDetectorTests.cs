@@ -1,6 +1,6 @@
-using Rldc.Common;
+using Themis.Common;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class LanguageDetectorTests

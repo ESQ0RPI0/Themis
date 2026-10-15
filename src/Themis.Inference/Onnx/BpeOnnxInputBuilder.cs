@@ -1,7 +1,7 @@
 using Microsoft.ML.Tokenizers;
-using Rldc.Common.Requests;
+using Themis.Common.Requests;
 
-namespace Rldc.Inference.Onnx;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Builds shared token ID and attention-mask inputs for BPE-based ONNX contracts.</summary>
 internal static class BpeOnnxInputBuilder

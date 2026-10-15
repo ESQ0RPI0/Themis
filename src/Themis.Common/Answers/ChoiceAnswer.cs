@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common.Answers;
+namespace Themis.Common.Answers;
 
 /// <summary>Represents a categorical answer with label probabilities.</summary>
 /// <param name="Choice">Selected answer label.</param>

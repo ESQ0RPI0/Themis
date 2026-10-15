@@ -5,13 +5,13 @@ using OllamaSharp;
 using OllamaSharp.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
 /// <summary>Runs typed decision inference through Ollama's System One API.</summary>
 public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenceProvider
@@ -115,7 +115,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
     private static Dictionary<string, object?> CreateStateEnvelope(DecisionRequest request)
     {
         var extras = new Dictionary<string, object?>(StringComparer.Ordinal);
-        var rldcExtras = new Dictionary<string, object?>(StringComparer.Ordinal)
+        var themisExtras = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["schemaVersion"] = 1,
             ["centralQuestion"] = request.CentralQuestion
@@ -127,15 +127,15 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
             {
                 if (property.NameEquals("rldc"))
                 {
-                    foreach (var rldcProperty in property.Value.EnumerateObject())
+                    foreach (var themisProperty in property.Value.EnumerateObject())
                     {
-                        if (rldcProperty.NameEquals("centralQuestion") ||
-                            rldcProperty.NameEquals("schemaVersion"))
+                        if (themisProperty.NameEquals("centralQuestion") ||
+                            themisProperty.NameEquals("schemaVersion"))
                         {
                             continue;
                         }
 
-                        rldcExtras[rldcProperty.Name] = rldcProperty.Value.Clone();
+                        themisExtras[themisProperty.Name] = themisProperty.Value.Clone();
                     }
 
                     continue;
@@ -145,7 +145,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
             }
         }
 
-        extras["rldc"] = rldcExtras;
+        extras["rldc"] = themisExtras;
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["state"] = request.State,

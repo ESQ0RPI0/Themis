@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 internal sealed class SafeTensorFile
 {

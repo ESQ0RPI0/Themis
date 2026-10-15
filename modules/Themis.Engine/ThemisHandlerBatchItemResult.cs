@@ -1,13 +1,13 @@
-namespace Rldc.Engine;
+namespace Themis.Engine;
 
 /// <summary>Contains the processing outcome for one independent Engine batch item.</summary>
 /// <typeparam name="TInput">Input type processed by the handler.</typeparam>
-public sealed record RldcHandlerBatchItemResult<TInput>
+public sealed record ThemisHandlerBatchItemResult<TInput>
 {
-    internal RldcHandlerBatchItemResult(
+    internal ThemisHandlerBatchItemResult(
         int index,
         TInput input,
-        RldcHandlerResult<TInput>? result,
+        ThemisHandlerResult<TInput>? result,
         Exception? error)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -28,7 +28,7 @@ public sealed record RldcHandlerBatchItemResult<TInput>
     public TInput Input { get; }
 
     /// <summary>Gets the detailed result when processing succeeded.</summary>
-    public RldcHandlerResult<TInput>? Result { get; }
+    public ThemisHandlerResult<TInput>? Result { get; }
 
     /// <summary>Gets the item-specific error when processing failed.</summary>
     public Exception? Error { get; }

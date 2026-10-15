@@ -1,4 +1,4 @@
-namespace Rldc.Common.Attributes;
+namespace Themis.Common.Attributes;
 
 /// <summary>Repeats a mapped member request and averages its numeric score answers.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = true)]

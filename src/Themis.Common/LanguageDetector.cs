@@ -1,4 +1,4 @@
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Detects an approximate language and script from a text sample.</summary>
 public static class LanguageDetector

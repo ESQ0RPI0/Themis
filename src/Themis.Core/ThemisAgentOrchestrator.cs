@@ -1,13 +1,13 @@
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Core;
+namespace Themis.Core;
 
 /// <summary>Coordinates inference requests through the model router.</summary>
 /// <param name="router">Router used to select providers.</param>
-internal sealed class RldcAgentOrchestrator(IModelRouter router)
+internal sealed class ThemisAgentOrchestrator(IModelRouter router)
 {
     private readonly IModelRouter _router = router ?? throw new ArgumentNullException(nameof(router));
 

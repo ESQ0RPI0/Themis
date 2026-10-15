@@ -4,17 +4,20 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Ollama chat and System One inference without ONNX runtime dependencies.</Description>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <Description>Prepared ONNX and Laya GGUF inference, bundle validation, and model packing for Themis.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Rldc.Core\Rldc.Core.csproj" />
+    <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\Themis.Inference.Ollama\Themis.Inference.Ollama.csproj" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.13" />
-    <PackageReference Include="OllamaSharp" Version="5.5.0" />
   </ItemGroup>
 
 </Project>

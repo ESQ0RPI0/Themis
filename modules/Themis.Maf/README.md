@@ -1,19 +1,19 @@
-# Rldc.Maf
+# Themis.Maf
 
-Use `Rldc.Maf` when an application already uses Microsoft Agent Framework or
+Use `Themis.Maf` when an application already uses Microsoft Agent Framework or
 `Microsoft.Extensions.AI` and wants to connect that conversational flow to
-Rldc. The package adapts a registered `IInferenceProvider` into an
+Themis. The package adapts a registered `IInferenceProvider` into an
 `IChatClient` and agent factory; it does not turn typed decision inference
 into chat or provide a model by itself.
 
-The package targets .NET 10. `AddRldcMaf` registers Rldc services and the
+The package targets .NET 10. `AddThemisMaf` registers Themis services and the
 adapter; provide a conversational inference provider and its model separately.
-The separate `Rldc.Inference.Ollama` package implements chat without its own
-ONNX Runtime or tokenizer dependency. The legacy `Rldc.Maf` registration still
-depends on `Rldc` to preserve existing `AddRldcMaf` behavior.
+The separate `Themis.Inference.Ollama` package implements chat without its own
+ONNX Runtime or tokenizer dependency. The legacy `Themis.Maf` registration still
+depends on `Themis` to preserve existing `AddThemisMaf` behavior.
 
 ```csharp
-services.AddRldcMaf(
+services.AddThemisMaf(
     configure: maf =>
     {
         maf.Model = "chat-model";
@@ -28,17 +28,17 @@ services.AddRldcMaf(
         registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>());
 ```
 
-The package registers `IChatClient`, `IRldcMafProvider`, and
-`RldcMafAgentFactory`. The provider abstraction keeps the adapter independent
+The package registers `IChatClient`, `IThemisMafProvider`, and
+`ThemisMafAgentFactory`. The provider abstraction keeps the adapter independent
 from a specific remote chat vendor; applications can replace
-`IRldcMafProvider` or `IChatClient` through `configureServices`. The MAF
+`IThemisMafProvider` or `IChatClient` through `configureServices`. The MAF
 options supply default generation settings; per-request `ChatOptions.ModelId`,
 temperature, maximum output tokens, top-p, stop sequences, and seed take
 precedence. `IInferenceProvider` must be registered for conversational
-inference, while Rldc options and other service implementations can be
+inference, while Themis options and other service implementations can be
 configured through the same registration call.
 Tool calls, JSON response formats, and true provider streaming are disabled by
-default. Enable them explicitly with the corresponding `RldcMafOptions`
+default. Enable them explicitly with the corresponding `ThemisMafOptions`
 properties; the Ollama provider supports these capabilities. Unsupported
 content or provider capabilities fail with an informative
 `NotSupportedException` rather than being ignored. The adapter also forwards
@@ -54,17 +54,17 @@ Use the factory's callback to configure the chat-backed agent:
 
 ```csharp
 var agent = serviceProvider
-    .GetRequiredService<RldcMafAgentFactory>()
+    .GetRequiredService<ThemisMafAgentFactory>()
     .Create(static _ => { });
 ```
 
-Typed application-input mapping is provided by the separate `Rldc.Engine`
+Typed application-input mapping is provided by the separate `Themis.Engine`
 project; see the root README for its attributes, runtime criteria, and keyed
 mapping examples.
 
 ## License
 
-Rldc's adapter code is licensed under MIT, and the NuGet package includes the
-Rldc license text. Its Microsoft Agent Framework and `Microsoft.Extensions.AI`
+Themis' adapter code is licensed under MIT, and the NuGet package includes the
+Themis license text. Its Microsoft Agent Framework and `Microsoft.Extensions.AI`
 dependencies retain their own terms; model assets and providers are also
 separately licensed.

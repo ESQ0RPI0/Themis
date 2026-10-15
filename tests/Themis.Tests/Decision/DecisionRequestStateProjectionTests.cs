@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Rldc.Common;
-using Rldc.Common.Requests;
+using Themis.Common;
+using Themis.Common.Requests;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class DecisionRequestStateProjectionTests

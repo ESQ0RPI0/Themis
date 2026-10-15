@@ -4,17 +4,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <Description>Decision routing and provider abstractions for applications built on Themis.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
-
   <ItemGroup>
+    <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\Rldc.Common\Rldc.Common.csproj" />
-    <ProjectReference Include="..\..\src\Rldc.Core\Rldc.Core.csproj" />
   </ItemGroup>
 
 </Project>

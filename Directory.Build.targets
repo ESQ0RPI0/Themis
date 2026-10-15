@@ -1,22 +1,22 @@
 <Project>
-  <PropertyGroup Condition="'$(RldcNuGetPackage)' == 'true'">
+  <PropertyGroup Condition="'$(ThemisNuGetPackage)' == 'true'">
     <IsPackable>true</IsPackable>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <Version>0.5.1</Version>
-    <Authors>Rldc contributors</Authors>
+    <Authors>Themis contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ESQ0RPI0/Rldc</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/ESQ0RPI0/Rldc</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/ESQ0RPI0/Themis</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ESQ0RPI0/Themis</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageTags>rldc;typed-decisions;onnx;inference;dotnet</PackageTags>
+    <PackageTags>themis;decision-inference;onnx;inference;dotnet</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
-  <ItemGroup Condition="'$(RldcNuGetPackage)' == 'true'">
+  <ItemGroup Condition="'$(ThemisNuGetPackage)' == 'true'">
     <Content Include="README.md" Pack="true" PackagePath="\" />
     <Content Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>

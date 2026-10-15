@@ -1,16 +1,16 @@
-namespace Rldc;
+namespace Themis;
 
-/// <summary>Configures the default Rldc services.</summary>
-public sealed class RldcOptions
+/// <summary>Configures the default Themis services.</summary>
+public sealed class ThemisOptions
 {
     /// <summary>Gets or sets the local model name or Hugging Face model URL.</summary>
     public string? Model { get; set; }
 
     /// <summary>Gets or sets the absolute path to a prepared local ONNX bundle directory.</summary>
-    /// <remarks>This is mutually exclusive with <see cref="Model"/> and does not require <c>RLDC_MODEL_PATH</c>.</remarks>
+    /// <remarks>This is mutually exclusive with <see cref="Model"/> and does not require <c>THEMIS_MODEL_PATH</c>.</remarks>
     public string? ModelBundleDirectory { get; set; }
 
-    /// <summary>Gets or sets an optional path that must match the required <c>RLDC_MODEL_PATH</c> environment variable.</summary>
+    /// <summary>Gets or sets an optional path that must match the required <c>THEMIS_MODEL_PATH</c> environment variable.</summary>
     public string? ModelStorageDirectory { get; set; }
 
     /// <summary>Gets or sets the default router model identifier.</summary>

@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Models;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Core.Interfaces;
+using Themis.Inference.Models;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 [TestCategory("OllamaIntegration")]
@@ -17,7 +17,7 @@ public sealed class OllamaIntegrationTests
     public async Task CompleteAsync_WhenLocalModelsAreAvailable_UsesDiscoveredModel()
     {
         var services = new ServiceCollection();
-        services.AddRldcOllama();
+        services.AddThemisOllama();
         using var serviceProvider = services.BuildServiceProvider();
         var catalog = serviceProvider.GetRequiredService<IOllamaModelCatalog>();
         IReadOnlyList<string> models;

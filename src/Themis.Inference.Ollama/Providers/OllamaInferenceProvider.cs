@@ -4,13 +4,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Models;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
+using Themis.Inference.Models;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
 /// <summary>Runs conversational inference through the Ollama chat API.</summary>
 public sealed class OllamaInferenceProvider : IInferenceProvider

@@ -2,11 +2,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Models;
-using Rldc.Inference.Providers;
+using Themis.Core.Interfaces;
+using Themis.Inference.Models;
+using Themis.Inference.Providers;
 
-namespace Rldc.Inference.Ollama.Extensions;
+namespace Themis.Inference.Ollama.Extensions;
 
 /// <summary>Registers Ollama conversational inference services.</summary>
 public static class OllamaServiceCollectionExtensions
@@ -15,7 +15,7 @@ public static class OllamaServiceCollectionExtensions
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional Ollama endpoint and default-model configuration.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcOllamaChat(
+    public static IServiceCollection AddThemisOllamaChat(
         this IServiceCollection services,
         Action<OllamaOptions>? configure = null)
     {
@@ -44,7 +44,7 @@ public static class OllamaServiceCollectionExtensions
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional Ollama endpoint configuration.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcOllamaSystemOneDecisionInference(
+    public static IServiceCollection AddThemisOllamaSystemOneDecisionInference(
         this IServiceCollection services,
         Action<OllamaOptions>? configure = null)
     {

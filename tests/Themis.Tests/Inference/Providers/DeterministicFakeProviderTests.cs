@@ -1,7 +1,7 @@
-using Rldc.Common;
-using Rldc.Tests.Models;
+using Themis.Common;
+using Themis.Tests.Models;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class DeterministicFakeProviderTests

@@ -1,25 +1,25 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Attributes;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
-using Rldc.Core;
-using Rldc.Engine;
-using Rldc.Engine.Extensions;
-using Rldc.Engine.Interfaces;
-using Rldc.Engine.Mapping;
-using Rldc;
-using Rldc.Tests.Models;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Attributes;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
+using Themis.Core;
+using Themis.Engine;
+using Themis.Engine.Extensions;
+using Themis.Engine.Interfaces;
+using Themis.Engine.Mapping;
+using Themis;
+using Themis.Tests.Models;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 [TestCategory("EngineUnit")]
-public sealed class RldcEngineUnitTests
+public sealed class ThemisEngineUnitTests
 {
     [TestMethod]
     public async Task HandleOneDetailedAsync_WhenMappingAndChecksUseScopedServices_SharesAndDisposesScope()
@@ -28,7 +28,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("suv", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
         var checksUsedMappingScopeAndAnswers = false;
         ScopedProbe? mappingProbe = null;
         mapper.CreateMap("caller-key")
@@ -54,7 +54,7 @@ public sealed class RldcEngineUnitTests
                 var postProbe = postServices.GetRequiredService<ScopedProbe>();
                 checksUsedMappingScopeAndAnswers &=
                     mappingProbe is { IsDisposed: false } && ReferenceEquals(mappingProbe, postProbe) && answers.Count == 1;
-                return ValueTask.FromResult(RldcCommandDirective.Continue);
+                return ValueTask.FromResult(ThemisCommandDirective.Continue);
             })
             .Complete();
 
@@ -85,7 +85,7 @@ public sealed class RldcEngineUnitTests
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
         var historyCounts = new ConcurrentDictionary<int, ConcurrentQueue<int>>();
-        var mapper = provider.GetRequiredService<IRldcMapper<IndependentBatchInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<IndependentBatchInput>>();
         var builder = mapper.CreateMap("independent-batch");
         builder.ForMember(input => input.First)
             .Map((input, value, context) =>
@@ -138,7 +138,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        provider.GetRequiredService<IRldcMapper<VehicleInput>>()
+        provider.GetRequiredService<IThemisMapper<VehicleInput>>()
             .CreateMap("independent-failure")
             .ForMember(input => input.Name)
             .Map((input, value, _) =>
@@ -196,7 +196,7 @@ public sealed class RldcEngineUnitTests
             }
         });
         using var provider = CreateServiceProvider(inference);
-        provider.GetRequiredService<IRldcMapper<VehicleInput>>()
+        provider.GetRequiredService<IThemisMapper<VehicleInput>>()
             .CreateMap("engine-independent-batch")
             .ForMember(input => input.Name)
             .Map((_, value, _) => CreateContract<VehicleInput>(
@@ -251,9 +251,9 @@ public sealed class RldcEngineUnitTests
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
 
         // Act
-        var vehicleMapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
-        var sameVehicleMapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
-        var sequenceMapper = provider.GetRequiredService<IRldcMapper<SequenceInput>>();
+        var vehicleMapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
+        var sameVehicleMapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
+        var sequenceMapper = provider.GetRequiredService<IThemisMapper<SequenceInput>>();
 
         // Assert
         Assert.AreSame(vehicleMapper, sameVehicleMapper);
@@ -266,7 +266,7 @@ public sealed class RldcEngineUnitTests
         // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
-        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
 
         // Act
         Action act = () => mapper.CreateMap(" ");
@@ -281,7 +281,7 @@ public sealed class RldcEngineUnitTests
         // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
-        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
 
         // Act
         Action act = () => mapper.CreateMap("missing-scenario")
@@ -316,7 +316,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("sedan", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
         foreach (var key in new[] { "vehicle-body-style", "vehicle-ownership" })
         {
             mapper.CreateMap(key)
@@ -343,7 +343,7 @@ public sealed class RldcEngineUnitTests
         // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("sedan", new Dictionary<string, double>(), 1)));
-        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
         var map = mapper.CreateMap("vehicle-profile");
         map.ForMember(input => input.Name)
             .Map((_, _, _) => CreateContract<VehicleInput>(
@@ -371,7 +371,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((request, _) =>
             new ChoiceAnswer(GetStateValue(request), new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<VehicleInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<VehicleInput>>();
         mapper.CreateMap("attribute-key")
             .ForMember(input => input.Name)
             .Map((_, _, _) => CreateContract<VehicleInput>(
@@ -407,7 +407,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("approve", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<CustomerCaseInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<CustomerCaseInput>>();
         var contextCounts = new List<int>();
         var builder = mapper.CreateMap("customer-case");
         builder.ForMember(input => input.InitialReview)
@@ -483,7 +483,7 @@ public sealed class RldcEngineUnitTests
                 new[] { "very low", "low", "moderate", "high", "very high" },
                 0.5));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<RepeatedInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<RepeatedInput>>();
         mapper.CreateMap("repeat-call-key")
             .ForMember(input => input.Score)
             .Map((_, value, _) => CreateContract<RepeatedInput>(
@@ -509,7 +509,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<SequenceInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<SequenceInput>>();
         var postAnswerCounts = new List<int>();
         mapper.CreateMap("sequence")
             .ForMember(input => input.Value)
@@ -522,18 +522,18 @@ public sealed class RldcEngineUnitTests
                 postAnswerCounts.Add(answers.Count);
                 return ValueTask.FromResult(
                     ((SequenceInput)result.Input).Value == 1
-                        ? RldcCommandDirective.BreakCurrentSequence
-                        : RldcCommandDirective.Continue);
+                        ? ThemisCommandDirective.BreakCurrentSequence
+                        : ThemisCommandDirective.Continue);
             })
             .Complete();
 
         // Act
         await using var scope = provider.CreateAsyncScope();
-        var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<SequenceInput>>();
+        var queue = scope.ServiceProvider.GetRequiredService<IThemisCommandQueue<SequenceInput>>();
         await queue.EnqueueAsync([new SequenceInput(1), new SequenceInput(2)], null, CancellationToken.None);
         await queue.EnqueueAsync([new SequenceInput(3)], null, CancellationToken.None);
 
-        var result = await scope.ServiceProvider.GetRequiredService<IRldcProcessor<SequenceInput>>()
+        var result = await scope.ServiceProvider.GetRequiredService<IThemisProcessor<SequenceInput>>()
             .ProcessDetailedAsync(CancellationToken.None);
 
         CollectionAssert.AreEqual(new[] { 1, 3 }, result.Mappings.Select(mapping => ((SequenceInput)mapping.Input).Value).ToArray());
@@ -548,7 +548,7 @@ public sealed class RldcEngineUnitTests
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1));
         using var provider = CreateServiceProvider(inference);
-        var mapper = provider.GetRequiredService<IRldcMapper<SequenceInput>>();
+        var mapper = provider.GetRequiredService<IThemisMapper<SequenceInput>>();
         var preAnswerCounts = new List<int>();
         var postAnswerCounts = new List<int>();
         var probes = new Dictionary<int, ScopedProbe>();
@@ -574,8 +574,8 @@ public sealed class RldcEngineUnitTests
                 var probe = services.GetRequiredService<ScopedProbe>();
                 checksUsedLiveScope &= !probe.IsDisposed && ReferenceEquals(probes[input.Value], probe);
                 return ValueTask.FromResult(input.Value == 3
-                    ? RldcCommandDirective.BreakCurrentSequence
-                    : RldcCommandDirective.Continue);
+                    ? ThemisCommandDirective.BreakCurrentSequence
+                    : ThemisCommandDirective.Continue);
             })
             .Complete();
 
@@ -605,7 +605,7 @@ public sealed class RldcEngineUnitTests
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
             new ChoiceAnswer("done", new Dictionary<string, double>(), 1)));
         await using var scope = provider.CreateAsyncScope();
-        var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<int>>();
+        var queue = scope.ServiceProvider.GetRequiredService<IThemisCommandQueue<int>>();
 
         // Act
         await Parallel.ForEachAsync(
@@ -675,10 +675,10 @@ public sealed class RldcEngineUnitTests
 
     private static async Task<T> InHandlerScopeAsync<T>(
         ServiceProvider provider,
-        Func<IRldcHandler, Task<T>> operation)
+        Func<IThemisHandler, Task<T>> operation)
     {
         await using var scope = provider.CreateAsyncScope();
-        return await operation(scope.ServiceProvider.GetRequiredService<IRldcHandler>()).ConfigureAwait(false);
+        return await operation(scope.ServiceProvider.GetRequiredService<IThemisHandler>()).ConfigureAwait(false);
     }
 
     private static ServiceProvider CreateServiceProvider(IDecisionInferenceProvider inference)
@@ -687,9 +687,9 @@ public sealed class RldcEngineUnitTests
         services.AddSingleton<ScopeLedger>();
         services.AddScoped<ScopedProbe>();
         services.AddScoped(_ => new VehicleMappingOptions(["sedan", "suv", "pickup", "minivan"]));
-        services.AddRldc(configureServices: registrations =>
+        services.AddThemis(configureServices: registrations =>
             registrations.AddSingleton<IDecisionInferenceProvider>(inference));
-        services.AddRldcEngine();
+        services.AddThemisEngine();
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
@@ -711,7 +711,7 @@ public sealed class RldcEngineUnitTests
 
     private static void RegisterSequenceMapping(ServiceProvider provider)
     {
-        provider.GetRequiredService<IRldcMapper<SequenceInput>>()
+        provider.GetRequiredService<IThemisMapper<SequenceInput>>()
             .CreateMap("sequence")
             .ForMember(input => input.Value)
             .Map((_, value, _) => CreateContract<SequenceInput>(
@@ -721,12 +721,12 @@ public sealed class RldcEngineUnitTests
             .Complete();
     }
 
-    private static RldcMappingContract<TInput> CreateContract<TInput>(
+    private static ThemisMappingContract<TInput> CreateContract<TInput>(
         object state,
         QuestionType type,
         JsonElement criteria,
         Func<IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<bool>>? preHandling = null,
-        Func<RldcMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<RldcCommandDirective>>? postHandling = null,
+        Func<ThemisMappingResult<TInput>, IServiceProvider, IReadOnlyList<DecisionAnswer>, CancellationToken, ValueTask<ThemisCommandDirective>>? postHandling = null,
         JsonElement? extras = null)
     {
         var request = new DecisionRequest(
@@ -740,7 +740,7 @@ public sealed class RldcEngineUnitTests
                     criteria)
             },
             extras: extras);
-        return new RldcMappingContract<TInput>(
+        return new ThemisMappingContract<TInput>(
             request,
             "answer",
             preHandling: preHandling,

@@ -1,38 +1,38 @@
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
-public sealed class RldcModelStorageTests
+public sealed class ThemisModelStorageTests
 {
     [TestMethod]
     public void ResolveRequiredRoot_WhenEnvironmentDirectoryIsMissing_ThrowsInvalidOperationException()
     {
         Assert.ThrowsExactly<InvalidOperationException>(
-            () => RldcModelStorage.ResolveRequiredRoot(null, null));
+            () => ThemisModelStorage.ResolveRequiredRoot(null, null));
     }
 
     [TestMethod]
     public void ResolveRequiredRoot_WhenEnvironmentDirectoryIsRelative_ThrowsInvalidOperationException()
     {
         Assert.ThrowsExactly<InvalidOperationException>(
-            () => RldcModelStorage.ResolveRequiredRoot("models", null));
+            () => ThemisModelStorage.ResolveRequiredRoot("models", null));
     }
 
     [TestMethod]
     public void ResolveRequiredRoot_WhenConfiguredDirectoryDiffers_ThrowsInvalidOperationException()
     {
-        var environmentPath = Path.Combine(Path.GetTempPath(), "rldc-models");
+        var environmentPath = Path.Combine(Path.GetTempPath(), "themis-models");
         var configuredPath = Path.Combine(Path.GetTempPath(), "other-models");
 
         Assert.ThrowsExactly<InvalidOperationException>(
-            () => RldcModelStorage.ResolveRequiredRoot(environmentPath, configuredPath));
+            () => ThemisModelStorage.ResolveRequiredRoot(environmentPath, configuredPath));
     }
 
     [TestMethod]
     public void ResolveRequiredRoot_WhenConfiguredDirectoryMatches_ReturnsAbsolutePath()
     {
-        var environmentPath = Path.Combine(Path.GetTempPath(), "rldc-models");
+        var environmentPath = Path.Combine(Path.GetTempPath(), "themis-models");
 
-        var result = RldcModelStorage.ResolveRequiredRoot(environmentPath, environmentPath);
+        var result = ThemisModelStorage.ResolveRequiredRoot(environmentPath, environmentPath);
 
         Assert.AreEqual(Path.GetFullPath(environmentPath), result);
     }
@@ -40,22 +40,22 @@ public sealed class RldcModelStorageTests
     [TestMethod]
     public void ResolveCacheDirectory_WhenConfiguredOutsideRoot_ThrowsArgumentException()
     {
-        var storagePath = Path.Combine(Path.GetTempPath(), "rldc-models");
+        var storagePath = Path.Combine(Path.GetTempPath(), "themis-models");
         var cachePath = Path.Combine(Path.GetTempPath(), "outside-cache");
 
         Assert.ThrowsExactly<ArgumentException>(
-            () => RldcModelStorage.ResolveCacheDirectory(storagePath, cachePath));
+            () => ThemisModelStorage.ResolveCacheDirectory(storagePath, cachePath));
     }
 
     [TestMethod]
     public void ResolveCacheDirectory_WhenNotConfigured_UsesCacheUnderRoot()
     {
-        var storagePath = Path.Combine(Path.GetTempPath(), "rldc-models");
+        var storagePath = Path.Combine(Path.GetTempPath(), "themis-models");
 
-        var result = RldcModelStorage.ResolveCacheDirectory(storagePath, null);
+        var result = ThemisModelStorage.ResolveCacheDirectory(storagePath, null);
 
         Assert.AreEqual(
-            Path.Combine(Path.GetFullPath(storagePath), RldcModelStorage.CacheDirectoryName),
+            Path.Combine(Path.GetFullPath(storagePath), ThemisModelStorage.CacheDirectoryName),
             result);
     }
 }

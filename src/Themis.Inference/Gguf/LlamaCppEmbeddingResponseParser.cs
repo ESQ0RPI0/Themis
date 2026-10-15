@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 internal static class LlamaCppEmbeddingResponseParser
 {

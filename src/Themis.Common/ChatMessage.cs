@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Represents ChatMessage data exchanged by the library.</summary>
 /// <param name="Role">Gets the Role value.</param>

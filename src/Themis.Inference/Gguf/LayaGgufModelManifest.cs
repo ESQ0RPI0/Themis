@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using Rldc.Inference.Artifacts;
+using Themis.Inference.Artifacts;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 /// <summary>Describes the separate GGUF backbone and typed Laya decision head.</summary>
 public sealed record LayaGgufModelManifest

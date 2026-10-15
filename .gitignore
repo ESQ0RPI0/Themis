@@ -255,6 +255,7 @@ Generated_Code/
 /models/
 /HuggingFaceModels/
 /rldc-model-cache/
+/themis-model-cache/
 *.onnx
 *.safetensors
 

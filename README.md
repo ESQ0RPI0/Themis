@@ -1,69 +1,80 @@
-# Rldc
+# Themis
 
 An application often needs a decision it can act on—not another paragraph of
 model-generated text. It may need to route a support ticket, choose an option,
 or score a result, then pass that answer through ordinary .NET code.
 
-Rldc is a .NET 10 library for that boundary: your application sends context and
+Themis is a .NET 10 library for that boundary: your application sends context and
 typed questions to an inference provider, and receives structured answers
-instead of having to parse free-form text. Rldc handles decision contracts,
+instead of having to parse free-form text. Themis handles decision contracts,
 routing, and model execution; your application keeps control of its data,
 business rules, and next steps.
 
-For decisions, Rldc runs a prepared, compatible ONNX model by default. It also
+For decisions, Themis runs a prepared, compatible ONNX model by default. It also
 supports an optional Laya GGUF bundle through an external llama.cpp embeddings
 server. Conversational inference is a separate path and can use a local Ollama
-server. Rldc does not train models or include model weights in its NuGet
+server. Themis does not train models or include model weights in its NuGet
 packages; model files and their licenses remain separate.
 
 ## Choose a package
 
-Most applications can start with `Rldc`; its dependencies are resolved
+Most applications can start with `Themis`; its dependencies are resolved
 transitively. Add another package only when you need that integration:
 
 | Package | Add it when you need |
 | --- | --- |
-| `Rldc` | The usual starting point: dependency-injection registration and default runtime configuration. |
-| `Rldc.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
-| `Rldc.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
-| `Rldc.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
-| `Rldc.Inference` | Direct access to inference providers, artifact handling, and model packers. |
-| `Rldc.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
-| `Rldc.Common` | Shared request, response, and typed-answer contracts. |
+| `Themis` | The usual starting point: dependency-injection registration and default runtime configuration. |
+| `Themis.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
+| `Themis.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
+| `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
+| `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
+| `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
+| `Themis.Common` | Shared request, response, and typed-answer contracts. |
 
-The packages target .NET 10; `Rldc.Inference.WinML` targets Windows. The
-repository also contains `Rldc.Engine` (application-input mapping and queued
-command handling) and `Rldc.ModelTools` (model packing and local diagnostics).
+The packages target .NET 10; `Themis.Inference.WinML` targets Windows. The
+repository also contains `Themis.Engine` (application-input mapping and queued
+command handling) and `Themis.ModelTools` (model packing and local diagnostics).
 Those projects are not published as NuGet packages.
+
+## Migrating from Rldc
+
+This is a consumer-breaking rename: NuGet package IDs, .NET namespaces and
+public symbols, project paths, and model-path environment variables have new
+names. The previously published `Rldc.*` packages remain separate NuGet
+packages; they are not renamed or replaced in place. See
+[the migration guide](docs/migrating-from-rldc.md) for package and
+environment-variable mappings. The serialized `extras.rldc` namespace,
+`rldc.usage` chat-usage property, and existing local GGUF artifact directory
+are intentionally retained to preserve data and wire compatibility.
 
 ## Get started
 
 Install the main package:
 
 ```powershell
-dotnet add package Rldc
+dotnet add package Themis
 ```
 
-Then point the service registration at a prepared Rldc-compatible ONNX bundle:
+Then point the service registration at a prepared Themis-compatible ONNX bundle:
 
 ```csharp
-services.AddRldc(options =>
+services.AddThemis(options =>
 {
     options.ModelBundleDirectory = @"C:\models\support-triage";
 });
 ```
 
-The bundle must already contain the model, tokenizer, and Rldc manifest; Rldc
+The bundle must already contain the model, tokenizer, and Themis manifest; Themis
 does not download or prepare a model in this configuration. See
 [Configure a model](#configure-a-model) for local paths and download options,
-or the [ModelTools guide](examples/Rldc.ModelTools/README.md) to prepare a
-supported bundle. If you are using conversational inference, add `Rldc.Maf`
+or the [ModelTools guide](examples/Themis.ModelTools/README.md) to prepare a
+supported bundle. If you are using conversational inference, add `Themis.Maf`
 only when you need the MAF adapter and configure a conversational provider
 (for example, a local Ollama server).
 
 ## Logging and diagnostics
 
-Rldc emits structured events through `Microsoft.Extensions.Logging` categories
+Themis emits structured events through `Microsoft.Extensions.Logging` categories
 for routing, model loading, inference-provider setup, model acquisition, and
 ModelTools commands. Events carry operational fields such as model ID,
 provider, route reason, question count, token counts, latency, and exceptions.
@@ -72,13 +83,13 @@ lifecycle events use `Information`. Fallbacks and recoverable cache/stream
 conditions use `Warning`, while failures include the exception at `Error`.
 Request state, prompts, tool arguments, and answer content are not logged.
 
-Rldc libraries depend only on logging abstractions and do not select or
+Themis libraries depend only on logging abstractions and do not select or
 configure a logging provider. Configure sinks in the host; this keeps the same
 events available to console, Serilog, OpenTelemetry, ELK, or other providers:
 
 ```csharp
 builder.Logging.AddConsole();
-builder.Services.AddRldc(options =>
+builder.Services.AddThemis(options =>
 {
     options.ModelBundleDirectory = @"C:\models\support-triage";
 });
@@ -128,23 +139,23 @@ matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
-`ESQ0RPI0`, repository `Rldc`, workflow file `release.yml`, and GitHub
+`ESQ0RPI0`, repository `Themis`, workflow file `release.yml`, and GitHub
 environment `release`. Add the NuGet.org profile username as the repository
 secret `NUGET_USER`; no long-lived NuGet API key is stored in GitHub. Protect
 the `master` branch and allow the GitHub Actions bot to push the workflow's
 version/changelog updates. Restrict release permissions so only reviewed
-commits can request publication. Scope the NuGet policy to the Rldc package
+commits can request publication. Scope the NuGet policy to the Themis package
 IDs and allow publishing new packages and versions. Restrict the GitHub
 `release` environment to `master`; configure environment approvals if releases
 should require manual approval.
 
 ## Framework and dependency support
 
-Rldc currently targets `net10.0`; Windows-specific packages and tools target
+Themis currently targets `net10.0`; Windows-specific packages and tools target
 `net10.0-windows10.0.18362.0`. The supported framework/SDK matrix and its
 validation are maintained in
 [the framework support policy](docs/versioning-and-compatibility.md) and
-`.ci/support-policy.json`. Rldc does not currently declare a `net11.0` target;
+`.ci/support-policy.json`. Themis does not currently declare a `net11.0` target;
 that line remains a candidate until its projects, dependencies, CI, package
 assets, and consumer scenarios are assessed and validated.
 
@@ -160,7 +171,7 @@ From the repository root, run the model-independent test suite. This stores
 generated build files under the ignored `artifacts` directory:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
 ```
@@ -170,7 +181,7 @@ space are available. They download pinned full-precision and INT8 bundles on
 first use:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=ModelIntegration"
 ```
@@ -180,7 +191,7 @@ inference registration. They are also categorized as `EngineIntegration`; run
 only those tests with:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=EngineIntegration"
 ```
@@ -188,7 +199,7 @@ dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
 Deterministic Engine behavior tests that do not require model inference remain
 in the `EngineUnit` category and run with the model-independent suite.
 
-The ONNX integrations cache under `RLDC_MODEL_PATH` when it is set, or under
+The ONNX integrations cache under `THEMIS_MODEL_PATH` when it is set, or under
 `%LOCALAPPDATA%\Rldc\test-models` otherwise. The full-precision default bundle
 is large. The INT8 test uses a separate smaller bundle and is not described as
 FP8 because no compatible public FP8 Laya export was available when these
@@ -203,7 +214,7 @@ sampled managed/process memory, and latency distribution summaries; memory is
 diagnostic output, not a fixed pass/fail threshold. To run one benchmark row:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "Name~100 iterations"
 ```
@@ -215,11 +226,11 @@ specifically checks DirectML when it is registered. Tests are inconclusive
 when their required provider is unavailable:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=WinMLIntegration"
 
-dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj `
+dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=DirectMLIntegration"
 ```
@@ -245,18 +256,18 @@ with one available model; if the service or models are unavailable, the test
 is inconclusive:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=OllamaIntegration"
 ```
 
 The optional Laya GGUF integration uses a pre-packed bundle and a compatible
-external llama.cpp embeddings server. Set `RLDC_LAYA_GGUF_MODEL_PATH` to the
+external llama.cpp embeddings server. Set `THEMIS_LAYA_GGUF_MODEL_PATH` to the
 bundle directory and optionally override the endpoint with
-`RLDC_LAYA_GGUF_ENDPOINT`:
+`THEMIS_LAYA_GGUF_ENDPOINT`:
 
 ```powershell
-dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj `
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=LayaGgufIntegration"
 ```
@@ -294,14 +305,14 @@ services.AddScoped(_ => new TicketTriageOptions(new Dictionary<string, IReadOnly
     ["urgency"] = ["low", "medium", "high"]
 }));
 
-services.AddRldc(options =>
+services.AddThemis(options =>
 {
     options.Model = "laya-production";
     options.DefaultModel = "laya-onnx";
 });
-services.AddRldcEngine();
+services.AddThemisEngine();
 
-var mapper = serviceProvider.GetRequiredService<IRldcMapper<Ticket>>();
+var mapper = serviceProvider.GetRequiredService<IThemisMapper<Ticket>>();
 mapper.CreateMap("ticket-triage")
     .ForMember(ticket => ticket.Description)
     .Map((ticket, description, _, services) =>
@@ -317,7 +328,7 @@ mapper.CreateMap("ticket-triage")
                     "Select the best queue.",
                     JsonSerializer.SerializeToElement(criteria["queues"]))
             });
-        return new RldcMappingContract<Ticket>(request, "queue");
+        return new ThemisMappingContract<Ticket>(request, "queue");
     })
     .Complete()
     .ForMember(ticket => ticket.Urgency)
@@ -334,12 +345,12 @@ mapper.CreateMap("ticket-triage")
                     "Rate the urgency.",
                     JsonSerializer.SerializeToElement(criteria["urgency"]))
             });
-        return new RldcMappingContract<Ticket>(request, "urgency");
+        return new ThemisMappingContract<Ticket>(request, "urgency");
     })
     .Complete();
 
 using var engineScope = serviceProvider.CreateScope();
-var result = await engineScope.ServiceProvider.GetRequiredService<IRldcHandler>()
+var result = await engineScope.ServiceProvider.GetRequiredService<IThemisHandler>()
     .HandleOneDetailedAsync(ticket, "ticket-triage");
 ```
 
@@ -397,7 +408,7 @@ This API does not promise that separate states are fused into one model
 execution: providers without a native multi-state batch path receive separate
 inference calls, bounded by `maxConcurrency`.
 
-The `Rldc.Engine.Extensions` namespace also exposes
+The `Themis.Engine.Extensions` namespace also exposes
 `HandleIndependentBatchAsync`. Each input gets its own processing scope and
 answer history, so mapping decisions for one input cannot consume another
 input's previous answers. The method returns one ordered success/error
@@ -408,11 +419,11 @@ break directives.
 
 ## Microsoft Agent Framework
 
-`AddRldcMaf` registers Rldc and its MAF adapter. Configure both option sets and
+`AddThemisMaf` registers Themis and its MAF adapter. Configure both option sets and
 register required provider abstractions through its service callback:
 
 ```csharp
-services.AddRldcMaf(
+services.AddThemisMaf(
     maf =>
     {
         maf.Model = "english";
@@ -423,7 +434,7 @@ services.AddRldcMaf(
         maf.EnableStructuredOutput = true;
         maf.EnableStreaming = true;
     },
-    configureRldc: rldc => rldc.Model = "laya-production",
+    configureThemis: themis => themis.Model = "laya-production",
     configureServices: registrations =>
         registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>());
 ```
@@ -432,23 +443,23 @@ The MAF options are defaults; `ChatOptions.ModelId`, temperature, maximum
 output tokens, and top-p explicitly supplied through
 `Microsoft.Extensions.AI.ChatOptions` take precedence for each request. The
 MAF integration requires an `IInferenceProvider` for conversational inference.
-Applications can also replace `IRldcMafProvider` or `IChatClient` through the
+Applications can also replace `IThemisMafProvider` or `IChatClient` through the
 service callback. This is the conversational chat path; typed decision
 inference uses the separate `IDecisionInferenceProvider` contract and is not
 automatically exposed as an MAF chat backend.
 
 The built-in ONNX and Laya GGUF providers, like Ollama System One when used for
-typed decisions, return structured decision answers rather than generated chat
+themis, return structured decision answers rather than generated chat
 messages or tool-call requests. The GGUF decision path uses llama.cpp to obtain
 token embeddings and applies a local decision head; it does not use a
-text-generation endpoint. `Rldc.Engine` orchestrates typed decisions, so an
+text-generation endpoint. `Themis.Engine` orchestrates themis, so an
 Engine-level tool loop cannot add tool calling to these models. Tool calling
 requires a conversational generation provider implementing `IInferenceProvider`
 (the built-in Ollama provider supports it); ONNX/GGUF tool calling would require
 a generative model/provider, not an Engine-only change.
 
 Tool calls, JSON response formats, and true streaming are opt-in through
-`RldcMafOptions`; all are disabled by default to preserve the existing
+`ThemisMafOptions`; all are disabled by default to preserve the existing
 text-only, buffered behavior. The built-in Ollama provider supports all three.
 Requests for unsupported content, tool modes, response formats, or provider
 capabilities fail with a descriptive `NotSupportedException` instead of being
@@ -468,7 +479,7 @@ composition root validates the bundle and derives the default route from its
 manifest model ID:
 
 ```csharp
-services.AddRldc(options =>
+services.AddThemis(options =>
 {
     options.ModelBundleDirectory = @"E:\models\mattepiu-laya-onnx";
 });
@@ -479,32 +490,32 @@ language or task routing. An optional `DefaultModel` or an explicit request
 model must match the bundle's manifest `modelId`; it is not the bundle
 directory name. For example, the Laya ONNX packer derives
 `modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. This direct-bundle setup does
-not require `RLDC_MODEL_PATH`.
+not require `THEMIS_MODEL_PATH`.
 
 To resolve a local bundle by name or a prepared Hugging Face bundle by URL,
-continue to use `RldcOptions.Model`. Local names require `RLDC_MODEL_PATH` to
+continue to use `ThemisOptions.Model`. Local names require `THEMIS_MODEL_PATH` to
 be set to an absolute model-data directory; it is also the root for downloaded
 bundle caches. Provider resolution fails explicitly when it is missing or
 relative; there is no machine-local or application-base fallback. If
-`RldcOptions.ModelStorageDirectory` is set, it must match this environment
+`ThemisOptions.ModelStorageDirectory` is set, it must match this environment
 value. Runtime downloads remain opt-in. Direct `ModelBundleDirectory`
-configuration does not need `RLDC_MODEL_PATH`.
+configuration does not need `THEMIS_MODEL_PATH`.
 
 ```powershell
-$env:RLDC_MODEL_PATH = 'C:\models'
+$env:THEMIS_MODEL_PATH = 'C:\models'
 ```
 
 The name resolves to `C:\models\laya-production`, which must contain an
-Rldc-compatible `manifest.json` and ONNX bundle. Missing or incompatible
+Themis-compatible `manifest.json` and ONNX bundle. Missing or incompatible
 bundles fail explicitly.
 
 To download a prepared bundle from Hugging Face:
 
 ```csharp
-using Rldc.Inference.Artifacts;
+using Themis.Inference.Artifacts;
 
-services.AddRldcHuggingFaceModelDownloader();
-services.AddRldc(options =>
+services.AddThemisHuggingFaceModelDownloader();
+services.AddThemis(options =>
 {
     options.Model =
         "https://huggingface.co/my-org/laya-receptron/tree/<commit-sha>";
@@ -516,7 +527,7 @@ services.AddRldc(options =>
 Model downloads are disabled by default. Both downloader registration and
 `AllowModelDownloads = true` are required to fetch remote artifacts; otherwise
 provide a valid local bundle. The optional cache path must stay beneath
-`RLDC_MODEL_PATH`. Private Hugging
+`THEMIS_MODEL_PATH`. Private Hugging
 Face credentials are read only from `HF_TOKEN`; supply the secret through the
 host environment or a secret manager, not source code.
 
@@ -532,7 +543,7 @@ registered; it does not run a preparation script. If the downloader is
 missing, acquisition fails with actionable registration/local-bundle guidance.
 
 For a non-ONNX provider, register an implementation of
-`IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Rldc does not
+`IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Themis does not
 register a deterministic provider in production.
 
 Windows-targeted applications can opt into Windows ML's execution-provider
@@ -540,11 +551,11 @@ catalog while continuing to use the same ONNX model bundles and inference
 contracts:
 
 ```csharp
-services.AddRldc(options => options.Model = "laya-production");
-services.AddRldcWinML();
+services.AddThemis(options => options.Model = "laya-production");
+services.AddThemisWinML();
 ```
 
-`AddRldcWinML` is available when targeting
+`AddThemisWinML` is available when targeting
 `net10.0-windows10.0.18362.0` or later. Windows ML can download compatible,
 certified GPU or NPU execution providers during the first inference; dynamic
 hardware-specific providers require Windows 11 version 24H2 or later. The
@@ -559,11 +570,11 @@ Windows-targeted tool adds WinML GPU execution and confirms that a GPU
 provider actually ran model nodes:
 
 ```powershell
-$env:RLDC_MODEL_PATH = 'C:\models'
-dotnet run --project .\examples\Rldc.ModelTools -- quick-test `
+$env:THEMIS_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Themis.ModelTools -- quick-test `
   --bundle laya-production --scenario decision,engine --device cpu
 
-dotnet run --project .\examples\Rldc.ModelTools.WinML -- quick-test `
+dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
   --bundle laya-production --scenario decision,engine --device gpu
 ```
 
@@ -576,11 +587,11 @@ missing GPU is reported as skipped, never as a CPU-backed GPU success.
 
 Use the optional service callback to select custom implementations of
 `IDecisionInferenceProvider`, `IModelArtifactSource`, `IInferenceProvider`,
-`IModelRouter`, `IInferenceRuntimeInitializer`, or other Rldc services.
-Custom registrations made in this callback take precedence over Rldc defaults:
+`IModelRouter`, `IInferenceRuntimeInitializer`, or other Themis services.
+Custom registrations made in this callback take precedence over Themis defaults:
 
 ```csharp
-services.AddRldc(
+services.AddThemis(
     options => options.Model = "my-model",
     configureServices: registrations =>
     {
@@ -595,24 +606,24 @@ applications can choose their own implementation types, factories, instances,
 and lifetimes.
 
 Model-packer registration is explicit and keyed. Register the built-in ONNX
-packer with `AddRldcOnnxModelPackers()`, the Laya GGUF packer with
-`AddRldcLayaGgufModelPacker()`, or register a custom `IModelPacker` under its
+packer with `AddThemisOnnxModelPackers()`, the Laya GGUF packer with
+`AddThemisLayaGgufModelPacker()`, or register a custom `IModelPacker` under its
 format key; requesting an unregistered key fails with a `KeyNotFoundException`
 rather than selecting an implicit default.
 
 ## Prepare an existing ONNX repository
 
 The upstream `receptron/laya-onnx` and `Mattepiu/laya-onnx` repositories are
-valid ONNX distributions but are not Rldc bundles because they do not contain
+valid ONNX distributions but are not Themis bundles because they do not contain
 `manifest.json`. Prepare one once with the C# tool:
 
 ```powershell
-$env:RLDC_MODEL_PATH = 'E:\HuggingFaceModels'
-dotnet run --project .\examples\Rldc.ModelTools -- pack `
+$env:THEMIS_MODEL_PATH = 'E:\HuggingFaceModels'
+dotnet run --project .\examples\Themis.ModelTools -- pack `
   --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
   --model-file laya.onnx `
   --tokenizer-file tokenizer.json `
-  --output "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx" `
+  --output "$env:THEMIS_MODEL_PATH\mattepiu-laya-onnx" `
   --sequence-length 512 `
   --max-options 32 `
   --allow-download true `
@@ -622,9 +633,9 @@ dotnet run --project .\examples\Rldc.ModelTools -- pack `
 Hugging Face downloads are opt-in for both model tools and runtime
 acquisition. The `laya-gguf` packer prepares the pinned
 `fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
-config; see `examples/Rldc.ModelTools/README.md` for offline packing and llama.cpp
-setup. GGUF artifacts use `RLDC_LAYA_GGUF_MODEL_PATH` or
-`%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `RLDC_MODEL_PATH` and
+config; see `examples/Themis.ModelTools/README.md` for offline packing and llama.cpp
+setup. GGUF artifacts use `THEMIS_LAYA_GGUF_MODEL_PATH` or
+`%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
 Ollama storage.
 
 The command copies the existing ONNX graph, external data, tokenizer, and
@@ -636,8 +647,8 @@ place it below `ModelStorageDirectory`.
 Validate a prepared bundle and run choice, score, and noul fixtures:
 
 ```powershell
-dotnet run --project .\examples\Rldc.ModelTools -- validate `
-  --bundle "$env:RLDC_MODEL_PATH\mattepiu-laya-onnx"
+dotnet run --project .\examples\Themis.ModelTools -- validate `
+  --bundle "$env:THEMIS_MODEL_PATH\mattepiu-laya-onnx"
 ```
 
 The C# tool replaces the previous Python importer and validation scripts.
@@ -645,7 +656,7 @@ There is no Python dependency in the runtime or preparation workflow.
 
 The integration-test fixture uses the same public Mattepiu repository at the
 pinned revision above. It downloads the default and INT8 variants on demand,
-then reuses the cached bundles from `RLDC_MODEL_PATH` or
+then reuses the cached bundles from `THEMIS_MODEL_PATH` or
 `%LOCALAPPDATA%\Rldc\test-models`.
 
 ## Bundle contract
@@ -660,7 +671,7 @@ Every bundle uses `manifest.json` schema version `1` and declares:
 - declared files with optional SHA-256 and byte-length checks.
 
 The Laya contract uses `input_ids`, `attention_mask`, `marker_pos`,
-`marker_mask`, and `qtype`, with decision and action outputs. Rldc performs
+`marker_mask`, and `qtype`, with decision and action outputs. Themis performs
 Laya preprocessing and maps the marker logits into typed choice, score, and
 noul answers.
 
@@ -670,27 +681,27 @@ rejected rather than guessed.
 
 ## Licensing
 
-Rldc's original source code and documentation are licensed under MIT; see
-[`LICENSE`](LICENSE). Each Rldc NuGet package declares the `MIT` SPDX license
+Themis' original source code and documentation are licensed under MIT; see
+[`LICENSE`](LICENSE). Each Themis NuGet package declares the `MIT` SPDX license
 expression and includes that license text. MIT allows use, modification,
 redistribution, and sale, provided the copyright and permission notice remain
 with copies or substantial portions. It is provided without warranty or
 liability.
 
-That license covers Rldc's own work; it does not change the terms for package
+That license covers Themis' own work; it does not change the terms for package
 dependencies, model weights, tokenizers, or other external assets. The pinned
 Laya ONNX and GGUF sources declare Apache-2.0, and their model files are
-acquired separately rather than shipped in Rldc NuGet packages. The built-in
+acquired separately rather than shipped in Themis NuGet packages. The built-in
 packers preserve root-level `LICENSE`, `LICENCE`, `NOTICE`, `COPYING`, and
 `COPYRIGHT` files (including common extensions and suffixes) when those files
 are present in the source repository. This is a convenience, not a license
 check: before redistributing a bundle, verify the terms for every included
 artifact and add any required notices that the source does not provide as
-files. The optional `Rldc.Inference.WinML` package depends on
+files. The optional `Themis.Inference.WinML` package depends on
 `Microsoft.Windows.AI.MachineLearning`, which has separate Microsoft terms.
 
 The MIT license is intentionally permissive and is not a promise that every
-model or dependency can be redistributed under MIT. Rldc does not train models
+model or dependency can be redistributed under MIT. Themis does not train models
 or grant rights to assets selected by an application author. MIT does not
 contain an express patent grant or grant trademark rights. If explicit patent
 terms are important, consider Apache-2.0 only after confirming the project has

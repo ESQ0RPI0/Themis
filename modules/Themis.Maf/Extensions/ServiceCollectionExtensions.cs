@@ -1,35 +1,35 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Rldc;
+using Themis;
 
-namespace Rldc.Maf.Extensions;
+namespace Themis.Maf.Extensions;
 
-/// <summary>Provides dependency-injection registration for the Rldc MAF integration.</summary>
+/// <summary>Provides dependency-injection registration for the Themis MAF integration.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registers Rldc and the MAF chat-client adapter.</summary>
+    /// <summary>Registers Themis and the MAF chat-client adapter.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional MAF options configuration callback.</param>
-    /// <param name="configureRldc">Optional Rldc options configuration callback.</param>
-    /// <param name="configureServices">Optional callback for registering or replacing Rldc or MAF services.</param>
+    /// <param name="configureThemis">Optional Themis options configuration callback.</param>
+    /// <param name="configureServices">Optional callback for registering or replacing Themis or MAF services.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcMaf(
+    public static IServiceCollection AddThemisMaf(
         this IServiceCollection services,
-        Action<RldcMafOptions>? configure = null,
-        Action<RldcOptions>? configureRldc = null,
+        Action<ThemisMafOptions>? configure = null,
+        Action<ThemisOptions>? configureThemis = null,
         Action<IServiceCollection>? configureServices = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddRldc(configureRldc, configureServices);
-        services.AddOptions<RldcMafOptions>();
+        services.AddThemis(configureThemis, configureServices);
+        services.AddOptions<ThemisMafOptions>();
         if (configure is not null)
             services.Configure(configure);
-        services.TryAddSingleton<IRldcMafProvider, RldcInferenceMafProvider>();
-        services.TryAddSingleton<RldcMafChatClient>();
-        services.TryAddSingleton<RldcMafAgentFactory>();
+        services.TryAddSingleton<IThemisMafProvider, ThemisInferenceMafProvider>();
+        services.TryAddSingleton<ThemisMafChatClient>();
+        services.TryAddSingleton<ThemisMafAgentFactory>();
         services.TryAddSingleton<Microsoft.Extensions.AI.IChatClient>(provider =>
-            provider.GetRequiredService<RldcMafChatClient>());
+            provider.GetRequiredService<ThemisMafChatClient>());
         return services;
     }
 }

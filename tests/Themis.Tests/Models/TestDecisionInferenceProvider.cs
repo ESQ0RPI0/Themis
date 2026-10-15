@@ -1,8 +1,8 @@
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Tests.Models;
+namespace Themis.Tests.Models;
 
 /// <summary>Provides decision inference through the deterministic test implementation.</summary>
 internal sealed class TestDecisionInferenceProvider : IDecisionInferenceProvider

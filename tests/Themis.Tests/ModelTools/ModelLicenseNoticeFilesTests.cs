@@ -1,6 +1,6 @@
-using Rldc.Inference.Artifacts;
+using Themis.Inference.Artifacts;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class ModelLicenseNoticeFilesTests

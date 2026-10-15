@@ -1,6 +1,6 @@
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Provides a non-generic registry storage boundary for typed profiles.</summary>
-internal interface IRldcMappingProfile
+internal interface IThemisMappingProfile
 {
 }

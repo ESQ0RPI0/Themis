@@ -1,8 +1,8 @@
 ---
-description: Assess a proposed .NET target framework against Rldc's support policy and compatibility evidence.
+description: Assess a proposed .NET target framework against Themis' support policy and compatibility evidence.
 ---
 
-# Assess Rldc Framework Support
+# Assess Themis Framework Support
 
 Assess the requested target-framework or support-line change from the repository evidence.
 

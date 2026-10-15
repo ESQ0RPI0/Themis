@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Resolves model identifiers to inference providers.</summary>
 public interface IModelRouter

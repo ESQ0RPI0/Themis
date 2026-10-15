@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using Rldc.Common;
+using Themis.Common;
 
-namespace Rldc.Common.Requests;
+namespace Themis.Common.Requests;
 
 /// <summary>Represents InferenceRequest data exchanged by the library.</summary>
 /// <param name="Model">Gets the Model value.</param>

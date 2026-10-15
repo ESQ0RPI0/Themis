@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Optionally prepares shared provider resources before a batch executes.</summary>
 public interface IDecisionInferenceBatchInitializer

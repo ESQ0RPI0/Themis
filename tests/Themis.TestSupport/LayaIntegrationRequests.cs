@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Rldc.Common;
-using Rldc.Common.Requests;
+using Themis.Common;
+using Themis.Common.Requests;
 
-namespace Rldc.TestSupport;
+namespace Themis.TestSupport;
 
 /// <summary>Creates consistent decision requests for cross-runtime Laya integration tests.</summary>
 public static class LayaIntegrationRequests

@@ -27,14 +27,14 @@ For an implementation task, deliver a focused fix, tests for the affected provid
 6. Keep CPU execution correct while changing GPU behavior. Preserve default CPU availability, batching where supported, cancellation checks, answer contracts, and disposal coordination.
 7. Validate the exact change with focused unit/packing tests, a CPU smoke test, and provider-specific GPU integration tests. Use an ONNX Runtime profile to prove that target operations ran on the expected provider.
 
-## Rldc implementation reference
+## Themis implementation reference
 
-The paths and behavior below describe the current Rldc implementation. Use them to locate relevant code in Rldc; for other repositories, discover the equivalent contracts and verify every detail before applying it.
+The paths and behavior below describe the current Themis implementation. Use them to locate relevant code in Themis; for other repositories, discover the equivalent contracts and verify every detail before applying it.
 
-- `Rldc.Inference\Providers\OnnxDecisionInferenceProvider.cs` owns the validated artifact bundle, loads the tokenizer selected by the manifest contract, dispatches Laya, Transformers sequence-classification, and typed-head contracts, maps outputs, and coordinates active inference with disposal.
-- `Rldc.Inference\Providers\OnnxInferenceSessionExecutor.cs` lazily creates the ONNX session, selects eligible execution providers from runtime preferences, runs the session, and owns `RunOptions` and synchronization gates.
-- `Rldc.Inference\Providers\OnnxInferenceRuntimeInitializer.cs` leaves the standard ONNX Runtime setup in place. `Rldc.Inference.WinML\WinMlInferenceRuntimeInitializer.cs` registers certified Windows ML execution providers. `AddRldcWinML()` defaults to requiring an accelerator.
-- `InferenceRuntimeConfiguration` is runtime-neutral. `RuntimeDefault` leaves provider selection to ONNX Runtime. `PreferAccelerator` considers GPU/NPU devices and permits the default runtime when none is found. `RequireAccelerator` requires GPU/NPU; `RequireGpu` requires a GPU. When explicitly selecting a device, Rldc prefers DirectML among eligible devices. Confirm the repository's current enum and selection code before repeating these semantics.
+- `Themis.Inference\Providers\OnnxDecisionInferenceProvider.cs` owns the validated artifact bundle, loads the tokenizer selected by the manifest contract, dispatches Laya, Transformers sequence-classification, and typed-head contracts, maps outputs, and coordinates active inference with disposal.
+- `Themis.Inference\Providers\OnnxInferenceSessionExecutor.cs` lazily creates the ONNX session, selects eligible execution providers from runtime preferences, runs the session, and owns `RunOptions` and synchronization gates.
+- `Themis.Inference\Providers\OnnxInferenceRuntimeInitializer.cs` leaves the standard ONNX Runtime setup in place. `Themis.Inference.WinML\WinMlInferenceRuntimeInitializer.cs` registers certified Windows ML execution providers. `AddThemisWinML()` defaults to requiring an accelerator.
+- `InferenceRuntimeConfiguration` is runtime-neutral. `RuntimeDefault` leaves provider selection to ONNX Runtime. `PreferAccelerator` considers GPU/NPU devices and permits the default runtime when none is found. `RequireAccelerator` requires GPU/NPU; `RequireGpu` requires a GPU. When explicitly selecting a device, Themis prefers DirectML among eligible devices. Confirm the repository's current enum and selection code before repeating these semantics.
 - The session executor applies `ProfileFilePrefix` by enabling ONNX Runtime profiling on session options. For an explicit device preference, it enumerates ONNX Runtime execution-provider devices and appends the selected device. A missing device falls back only for `PreferAccelerator`; required accelerator/GPU preferences fail explicitly.
 - DirectML-only session options in the current executor are basic graph optimization, sequential execution, disabled memory patterns, and any supplied free-dimension overrides. Laya passes a `batch_size = 1` override; do not apply it to another contract without model evidence.
 - CPU `RunAndCollectAsync` invokes synchronous `session.Run` directly. CPU preallocated-`OrtValue` execution runs synchronous `session.Run` through a worker task. DirectML execution uses synchronous runs on worker tasks serialized by a semaphore. Cancellation can stop setup or waiting/scheduling, but cannot interrupt a synchronous ONNX call already in progress.
@@ -44,7 +44,7 @@ The paths and behavior below describe the current Rldc implementation. Use them 
 
 ## Current Laya math and model-bound defaults
 
-The following facts are verified against the current Rldc sources and pinned
+The following facts are verified against the current Themis sources and pinned
 test bundles. They describe these specific contracts, not arbitrary models:
 
 - CPU and GPU integration coverage uses the full-precision ONNX bundle from
@@ -83,7 +83,7 @@ test bundles. They describe these specific contracts, not arbitrary models:
   probability; score returns the selected ordinal and the
   probability-weighted expected ordinal. Scalar noul logits use the logistic
   sigmoid; Laya's false/true pair uses softmax.
-- Router names such as `english`, `multilingual`, and `typed-decisions` are
+- Router names such as `english`, `multilingual`, and `themis` are
   aliases, not claims that a bundle supports those model families. A local
   `OnnxDecisionInferenceProvider` rejects a requested model ID that differs
   from the bundle manifest's `modelId`. The bundle's declared contract,
@@ -95,17 +95,17 @@ test bundles. They describe these specific contracts, not arbitrary models:
   first inference plus 20 warm samples (mean and P95). A missing provider is
   inconclusive, not a pass. Historical machine results are not proof for a
   new device or runtime.
-- Focused Rldc revalidation on 2026-10-05 passed 14 CPU packing/inference
+- Focused Themis revalidation on 2026-10-05 passed 14 CPU packing/inference
   tests and 6 WinML/DirectML tests. Reproduce with
-  `dotnet test .\tests\Rldc.Tests\Rldc.Tests.csproj --artifacts-path .\.artifacts\cpu --filter "FullyQualifiedName~ModelPackingTests|FullyQualifiedName~LayaOnnxIntegrationTests"`
+  `dotnet test .\tests\Themis.Tests\Themis.Tests.csproj --artifacts-path .\.artifacts\cpu --filter "FullyQualifiedName~ModelPackingTests|FullyQualifiedName~LayaOnnxIntegrationTests"`
   and
-  `dotnet test .\tests\Rldc.Tests.WinML\Rldc.Tests.WinML.csproj --artifacts-path .\.artifacts\gpu --filter "TestCategory=WinMLIntegration|TestCategory=DirectMLIntegration"`.
+  `dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj --artifacts-path .\.artifacts\gpu --filter "TestCategory=WinMLIntegration|TestCategory=DirectMLIntegration"`.
   Use isolated artifacts paths; rerun on the target hardware and driver.
 
 ## CPU and GPU test design
 
-- `Rldc.Tests\Inference\LayaOnnxIntegrationTests.cs` is the single CPU ONNX smoke path. It checks all three typed-answer kinds and verifies that provider disposal waits for an active run; ordinary unit tests remain CPU-capable.
-- `Rldc.Tests.WinML\Integration\WinMlGpuIntegrationTests.cs` registers certified Windows ML providers and has separate Windows ML and DirectML profile/integration cases. `Rldc.Tests.WinML\Integration\EmailStateOnnxGpuPerformanceTests.cs` runs the randomized choice-order benchmark through a `RequireGpu` runtime.
+- `Themis.Tests\Inference\LayaOnnxIntegrationTests.cs` is the single CPU ONNX smoke path. It checks all three typed-answer kinds and verifies that provider disposal waits for an active run; ordinary unit tests remain CPU-capable.
+- `Themis.Tests.WinML\Integration\WinMlGpuIntegrationTests.cs` registers certified Windows ML providers and has separate Windows ML and DirectML profile/integration cases. `Themis.Tests.WinML\Integration\EmailStateOnnxGpuPerformanceTests.cs` runs the randomized choice-order benchmark through a `RequireGpu` runtime.
 - Mark a missing required provider inconclusive. Never let a CPU fallback satisfy a GPU-required test.
 - The current Laya GPU tests require at least one model node on the selected GPU provider and check that every profiled `LayerNormalization` node ran on a GPU provider. `LayerNormalization` is a model-specific assertion; target the actual operation under investigation in other models.
 - Treat first-run and repeated warm-run timings as diagnostics. The current provider-profile tests report a first-call duration and 20 warm samples. The dedicated GPU performance tests use 10 warmups and separate 100- and 1,000-request randomized choice-order cases, also reporting latency and process/managed-memory diagnostics. These counts are examples, not universal defaults. Do not use fixed machine-dependent latency limits without a controlled benchmark environment.

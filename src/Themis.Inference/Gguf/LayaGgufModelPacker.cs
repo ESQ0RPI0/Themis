@@ -3,13 +3,13 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Core.Packing;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Tokenizers;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Core.Packing;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Tokenizers;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 internal sealed class LayaGgufModelPacker(
     IServiceProvider services,
@@ -22,7 +22,7 @@ internal sealed class LayaGgufModelPacker(
     internal const string DefaultHeadFile = "laya-head.safetensors";
     internal const string DefaultTokenizerFile = "tokenizer.json";
     internal const string DefaultConfigFile = "rl_agent_config.json";
-    internal const string ModelPathEnvironmentVariable = "RLDC_LAYA_GGUF_MODEL_PATH";
+    internal const string ModelPathEnvironmentVariable = "THEMIS_LAYA_GGUF_MODEL_PATH";
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         WriteIndented = true
@@ -145,7 +145,7 @@ internal sealed class LayaGgufModelPacker(
         var tensorFile = SafeTensorFile.Load(Path.Combine(output, DefaultHeadFile), readFloat32Tensors: false);
         var modelConfig = ReadHeadConfiguration(tensorFile);
         ValidateHeadTensors(tensorFile, modelConfig);
-        _ = RldcLayaTokenizer.Load(Path.Combine(output, tokenizerFile));
+        _ = ThemisLayaTokenizer.Load(Path.Combine(output, tokenizerFile));
         using var externalConfig = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(output, configFile), cancellationToken)
                 .ConfigureAwait(false));

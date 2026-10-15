@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Onnx;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Contains flattened BPE inputs and their two-dimensional tensor shape.</summary>
 /// <param name="TokenIds">Flattened token IDs.</param>

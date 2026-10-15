@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common.Requests;
+namespace Themis.Common.Requests;
 
 /// <summary>Describes state and questions for a decision inference request.</summary>
 public sealed record DecisionRequest
@@ -87,12 +87,12 @@ public sealed record DecisionRequest
             if (property.Value.ValueKind is not JsonValueKind.Object)
                 throw new ArgumentException("The reserved 'rldc' extras namespace must be a JSON object.", nameof(extras));
 
-            var rldcNames = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var rldcProperty in property.Value.EnumerateObject())
+            var themisNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var themisProperty in property.Value.EnumerateObject())
             {
-                if (!rldcNames.Add(rldcProperty.Name))
+                if (!themisNames.Add(themisProperty.Name))
                     throw new ArgumentException(
-                        $"The reserved 'rldc' extras namespace contains duplicate key '{rldcProperty.Name}'.",
+                        $"The reserved 'rldc' extras namespace contains duplicate key '{themisProperty.Name}'.",
                         nameof(extras));
             }
         }

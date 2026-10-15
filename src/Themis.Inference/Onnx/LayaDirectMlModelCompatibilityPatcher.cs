@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace Rldc.Inference.Onnx;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Fixes the pinned Laya export's dynamic reshape metadata for DirectML.</summary>
 /// <remarks>

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 internal sealed class LayaGgufBundle : IDisposable
 {

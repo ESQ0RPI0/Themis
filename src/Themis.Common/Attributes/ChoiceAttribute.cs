@@ -1,1 +1,1 @@
-namespace Rldc.Common.Attributes;
+namespace Themis.Common.Attributes;

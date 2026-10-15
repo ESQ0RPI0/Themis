@@ -1,7 +1,7 @@
 # Implement a custom `IModelPacker`
 
 This transferable Copilot skill guides an agent through implementing a model
-packer for Rldc's `IModelPacker` contract. Use it when adding a new model
+packer for Themis' `IModelPacker` contract. Use it when adding a new model
 format, source repository adapter, or custom bundle preparation flow.
 
 The skill is intentionally stored as a self-contained folder. Before

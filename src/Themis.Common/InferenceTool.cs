@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Describes a callable tool exposed to a conversational inference provider.</summary>
 /// <param name="Name">Tool name.</param>

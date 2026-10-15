@@ -32,10 +32,10 @@ jobs:
       - name: Check framework support policy
         run: python .ci/check_support_policy.py
       - name: Build solution
-        run: dotnet build ./Rldc.slnx --configuration Release --artifacts-path ./artifacts
+        run: dotnet build ./Themis.slnx --configuration Release --artifacts-path ./artifacts
       - name: Run model-independent tests
         run: >-
-          dotnet test ./tests/Rldc.Tests/Rldc.Tests.csproj
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
           --configuration Release
           --artifacts-path ./artifacts
           --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"

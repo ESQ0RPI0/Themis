@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 internal static class ModelDownloaderResolution
 {
@@ -18,7 +18,7 @@ internal static class ModelDownloaderResolution
         {
             throw new InvalidOperationException(
                 "A model download was requested, but no IModelDownloader is registered. " +
-                "Register a downloader with AddRldcHuggingFaceModelDownloader(), or provide the model files locally.",
+                "Register a downloader with AddThemisHuggingFaceModelDownloader(), or provide the model files locally.",
                 exception);
         }
     }

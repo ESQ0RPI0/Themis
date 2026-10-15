@@ -1,4 +1,4 @@
-namespace Rldc.Core.Packing;
+namespace Themis.Core.Packing;
 
 /// <summary>Contains common inputs for a model-packing operation.</summary>
 public sealed record ModelPackRequest

@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Downloads files from a remote model repository.</summary>
 public interface IModelDownloader

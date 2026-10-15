@@ -2,13 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.ML.OnnxRuntime;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Core.Packing;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Extensions;
-using Rldc.Inference.Gguf;
-using Rldc.Inference.Providers;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Core.Packing;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
+using Themis.Inference.Gguf;
+using Themis.Inference.Providers;
 
 /// <summary>Dispatches user-facing model preparation, validation, and smoke-test commands.</summary>
 internal static class ModelTools
@@ -114,7 +114,7 @@ internal static class ModelTools
             "allow-download");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
         var modelRoot = ResolveModelRoot(isGguf);
         var source = options.Get("source") ??
                      (isGguf
@@ -129,7 +129,7 @@ internal static class ModelTools
             OutputDirectory = ModelArtifactPath.ResolveUnderRoot(
                 options.Required("output"),
                 modelRoot,
-                isGguf ? LayaGgufModelPacker.ModelPathEnvironmentVariable : "RLDC_MODEL_PATH"),
+                isGguf ? LayaGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH"),
             ModelRootDirectory = modelRoot,
             ModelFile = options.Get(
                 "model-file",
@@ -149,10 +149,10 @@ internal static class ModelTools
             AllowDownload = options.GetBool("allow-download", false)
         };
         var registrations = new ServiceCollection()
-            .AddRldcOnnxModelPackers()
-            .AddRldcLayaGgufModelPacker();
+            .AddThemisOnnxModelPackers()
+            .AddThemisLayaGgufModelPacker();
         if (request.AllowDownload)
-            registrations.AddRldcHuggingFaceModelDownloader();
+            registrations.AddThemisHuggingFaceModelDownloader();
         using var services = registrations.BuildServiceProvider();
         await services.GetRequiredService<IModelPackerRegistry>()
             .Get(format)
@@ -169,13 +169,13 @@ internal static class ModelTools
         options.ValidateAllowedOptions("format", "bundle");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
         var modelRoot = ResolveModelRoot(isGguf);
 
         var bundlePath = ModelArtifactPath.ResolveUnderRoot(
             options.Required("bundle"),
             modelRoot,
-            isGguf ? LayaGgufModelPacker.ModelPathEnvironmentVariable : "RLDC_MODEL_PATH");
+            isGguf ? LayaGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH");
 
         if (isGguf)
         {
@@ -219,7 +219,7 @@ internal static class ModelTools
             .ConfigureAwait(false);
         if (response.Answers.Count != 3)
             throw new InvalidDataException("Validation fixture did not produce all three typed answers.");
-        Console.WriteLine($"Validated ONNX bundle '{bundle.Manifest.ModelId}' and ran three typed decisions.");
+        Console.WriteLine($"Validated ONNX bundle '{bundle.Manifest.ModelId}' and ran three themis.");
         return 0;
     }
 
@@ -227,12 +227,12 @@ internal static class ModelTools
     {
         var isGguf = string.Equals(
             format,
-            Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
             StringComparison.OrdinalIgnoreCase);
         if (!isGguf &&
             !string.Equals(
                 format,
-                Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
+                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
                 StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException($"Unsupported bundle format '{format}'.");
@@ -249,7 +249,7 @@ internal static class ModelTools
                   "Rldc",
                   "models",
                   "laya-gguf")
-            : Environment.GetEnvironmentVariable("RLDC_MODEL_PATH");
+            : Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH");
 
     private static int UnknownCommand()
     {
@@ -259,7 +259,7 @@ internal static class ModelTools
 
     private static void PrintUsage() =>
         Console.WriteLine("""
-        Rldc ModelTools
+        Themis ModelTools
           Run without arguments for a guided quick test.
 
         Commands:
@@ -273,7 +273,7 @@ internal static class ModelTools
                [--external-data-file <file>] [--sequence-length 512] [--max-options 32]
           validate --bundle <directory> [--format laya-onnx|laya-gguf]
 
-        Set RLDC_MODEL_PATH to an absolute model-data directory before packing,
+        Set THEMIS_MODEL_PATH to an absolute model-data directory before packing,
         validating, or running ONNX quick tests. GPU quick tests require the
         Windows-targeted ModelTools framework and a registered Windows ML GPU.
         """);

@@ -2,9 +2,9 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Inference.Models;
+using Themis.Inference.Models;
 
-namespace Rldc.Inference.Providers;
+namespace Themis.Inference.Providers;
 
 /// <summary>Reads the available model names from an Ollama conversational inference server.</summary>
 public sealed class OllamaModelCatalog(

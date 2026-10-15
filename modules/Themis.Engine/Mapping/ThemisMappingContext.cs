@@ -1,12 +1,12 @@
-using Rldc.Common;
-using Rldc.Common.Attributes;
+using Themis.Common;
+using Themis.Common.Attributes;
 
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Provides prior answers and mapping attributes to a mapping callback.</summary>
 /// <param name="currentResults">Answers already produced in the current handler call.</param>
 /// <param name="attributes">Permissive attributes discovered for the current mapping.</param>
-public sealed class RldcMappingContext(
+public sealed class ThemisMappingContext(
     IReadOnlyList<DecisionAnswer> currentResults,
     IReadOnlyList<PermissiveAttribute> attributes)
 {

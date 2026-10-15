@@ -1,7 +1,7 @@
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
 
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Provides structured decision inference for routed requests.</summary>
 public interface IDecisionInferenceProvider

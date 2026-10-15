@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Rldc.Core.Packing;
+namespace Themis.Core.Packing;
 
 /// <summary>Resolves packers from keyed dependency-injection registrations.</summary>
 internal sealed class ModelPackerRegistry(IServiceProvider services) : IModelPackerRegistry

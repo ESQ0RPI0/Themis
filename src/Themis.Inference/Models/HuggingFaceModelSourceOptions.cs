@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Models;
+namespace Themis.Inference.Models;
 
 /// <summary>Configures Hugging Face Hub model acquisition.</summary>
 internal sealed class HuggingFaceModelSourceOptions

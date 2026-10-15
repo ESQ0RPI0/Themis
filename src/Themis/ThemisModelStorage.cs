@@ -1,10 +1,10 @@
-namespace Rldc;
+namespace Themis;
 
 /// <summary>Validates the environment-owned root for model artifacts and cache files.</summary>
-internal static class RldcModelStorage
+internal static class ThemisModelStorage
 {
     /// <summary>The required environment variable containing the model-data root.</summary>
-    internal const string EnvironmentVariable = "RLDC_MODEL_PATH";
+    internal const string EnvironmentVariable = "THEMIS_MODEL_PATH";
 
     /// <summary>The default subdirectory used for downloaded Hugging Face bundles.</summary>
     internal const string CacheDirectoryName = "huggingface-cache";
@@ -34,7 +34,7 @@ internal static class RldcModelStorage
             if (!PathEquals(fullEnvironmentDirectory, Path.GetFullPath(configuredDirectory)))
             {
                 throw new InvalidOperationException(
-                    $"RldcOptions.ModelStorageDirectory must match the {EnvironmentVariable} environment variable.");
+                    $"ThemisOptions.ModelStorageDirectory must match the {EnvironmentVariable} environment variable.");
             }
         }
 

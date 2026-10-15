@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Rldc.Core.Interfaces;
+using Themis.Core.Interfaces;
 
-namespace Rldc.Inference.Extensions;
+namespace Themis.Inference.Extensions;
 
 /// <summary>Provides dependency-injection registration for the Windows ML inference runtime.</summary>
 public static class WinMlServiceCollectionExtensions
@@ -12,7 +12,7 @@ public static class WinMlServiceCollectionExtensions
     /// <param name="services">Service collection to update.</param>
     /// <param name="configuration">Optional device-selection and profiling configuration.</param>
     /// <returns>The same service collection.</returns>
-    public static IServiceCollection AddRldcWinML(
+    public static IServiceCollection AddThemisWinML(
         this IServiceCollection services,
         InferenceRuntimeConfiguration? configuration = null)
     {

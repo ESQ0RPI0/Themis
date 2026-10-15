@@ -1,26 +1,26 @@
-using Rldc.Common;
-using Rldc.Common.Attributes;
-using Rldc.Engine.Interfaces;
+using Themis.Common;
+using Themis.Common.Attributes;
+using Themis.Engine.Interfaces;
 
-namespace Rldc.Engine.Mapping;
+namespace Themis.Engine.Mapping;
 
 /// <summary>Executes registered mappings for a specific input type.</summary>
 /// <typeparam name="TInput">Input model type.</typeparam>
 /// <param name="registry">Store containing input-type mapping profiles.</param>
 /// <param name="inspector">Inspector used to apply mapping attributes.</param>
-internal sealed class RldcMapper<TInput>(
-    RldcMappingRegistry registry,
-    MappingAttributeInspector inspector) : IRldcMapper<TInput>
+internal sealed class ThemisMapper<TInput>(
+    ThemisMappingRegistry registry,
+    MappingAttributeInspector inspector) : IThemisMapper<TInput>
 {
-    private readonly RldcMappingRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+    private readonly ThemisMappingRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly MappingAttributeInspector _inspector = inspector ?? throw new ArgumentNullException(nameof(inspector));
 
     /// <inheritdoc />
-    public RldcMapperBuilder<TInput> CreateMap(string key) =>
+    public ThemisMapperBuilder<TInput> CreateMap(string key) =>
         new(_registry, key, _inspector);
 
     /// <inheritdoc />
-    public IEnumerable<RldcMappedDecision<TInput>> MapOne(
+    public IEnumerable<ThemisMappedDecision<TInput>> MapOne(
         TInput input,
         IServiceProvider serviceProvider,
         string? key = null,
@@ -37,7 +37,7 @@ internal sealed class RldcMapper<TInput>(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var attributes = _inspector.GetAttributes(inputType, mapping.Member);
-            yield return mapping.Map(input, new RldcMappingContext(priorResults, attributes), serviceProvider);
+            yield return mapping.Map(input, new ThemisMappingContext(priorResults, attributes), serviceProvider);
         }
     }
 }

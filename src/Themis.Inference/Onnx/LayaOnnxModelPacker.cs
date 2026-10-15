@@ -4,11 +4,11 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Core.Packing;
-using Rldc.Inference.Artifacts;
-namespace Rldc.Inference.Onnx;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Core.Packing;
+using Themis.Inference.Artifacts;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Packs an ONNX repository using the Laya tensor contract.</summary>
 internal sealed class LayaOnnxModelPacker(
@@ -41,7 +41,7 @@ internal sealed class LayaOnnxModelPacker(
                 request.Revision);
         var output = ModelArtifactPath.ResolveUnderRoot(
             request.OutputDirectory,
-            request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"));
+            request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH"));
         var reference = HuggingFaceModelReferenceParser.Parse(request.Source, request.Revision);
         Directory.CreateDirectory(output);
 
@@ -149,7 +149,7 @@ internal sealed class LayaOnnxModelPacker(
                 "Packed ONNX model bundle {ModelId} with {ArtifactCount} artifacts",
                 manifest.ModelId,
                 manifest.Files.Count);
-        Console.WriteLine($"Created Rldc ONNX bundle at {output}");
+        Console.WriteLine($"Created Themis ONNX bundle at {output}");
     }
 
     private static void ValidateRequest(ModelPackRequest request)

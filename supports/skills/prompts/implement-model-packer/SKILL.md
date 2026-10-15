@@ -1,6 +1,6 @@
 ---
 name: implement-model-packer
-description: "Design and implement a custom Rldc IModelPacker when asked to add a model format, source adapter, or bundle preparation flow."
+description: "Design and implement a custom Themis IModelPacker when asked to add a model format, source adapter, or bundle preparation flow."
 user-invocable: true
 ---
 
@@ -33,9 +33,9 @@ Before editing:
 
 1. Locate and read `IModelPacker`, its request type, registry, and registration
    extensions. In this repository, the contract is in
-   `Rldc.Core\ModelPacking.cs`.
+   `Themis.Core\ModelPacking.cs`.
 2. Read the closest existing packer and its service registration. In this
-   repository, use `Rldc.Inference\Onnx\LayaOnnxModelPacker.cs` as an example,
+   repository, use `Themis.Inference\Onnx\LayaOnnxModelPacker.cs` as an example,
    not as a format template.
 3. Inspect the model-tools CLI dispatch, existing packer tests, bundle loader,
    and relevant documentation.

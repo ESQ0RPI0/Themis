@@ -1,4 +1,4 @@
-namespace Rldc.Inference.Gguf;
+namespace Themis.Inference.Gguf;
 
 /// <summary>Configures typed Laya GGUF inference through an external llama.cpp server.</summary>
 public sealed class LayaGgufOptions

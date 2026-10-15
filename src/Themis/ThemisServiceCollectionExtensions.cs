@@ -2,49 +2,49 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Rldc.Common;
-using Rldc.Common.Interfaces;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Inference;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Extensions;
-using Rldc.Inference.Models;
-using Rldc.Inference.Ollama.Extensions;
-using Rldc.Inference.Providers;
+using Themis.Common;
+using Themis.Common.Interfaces;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Inference;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
+using Themis.Inference.Models;
+using Themis.Inference.Ollama.Extensions;
+using Themis.Inference.Providers;
 
-namespace Rldc;
+namespace Themis;
 
-/// <summary>Provides dependency-injection registration extensions for Rldc.</summary>
-public static class RldcServiceCollectionExtensions
+/// <summary>Provides dependency-injection registration extensions for Themis.</summary>
+public static class ThemisServiceCollectionExtensions
 {
-    /// <summary>Registers Rldc providers, routers, options, and orchestration services.</summary>
+    /// <summary>Registers Themis providers, routers, options, and orchestration services.</summary>
     /// <param name="services">Service collection to update.</param>
-    /// <param name="configure">Optional Rldc options configuration callback.</param>
-    /// <param name="configureServices">Optional callback for registering or replacing Rldc services.</param>
+    /// <param name="configure">Optional Themis options configuration callback.</param>
+    /// <param name="configureServices">Optional callback for registering or replacing Themis services.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldc(
+    public static IServiceCollection AddThemis(
         this IServiceCollection services,
-        Action<RldcOptions>? configure = null,
+        Action<ThemisOptions>? configure = null,
         Action<IServiceCollection>? configureServices = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddOptions<RldcOptions>();
+        services.AddOptions<ThemisOptions>();
         if (configure is not null)
         {
             services.Configure(configure);
         }
         configureServices?.Invoke(services);
-        services.AddRldcOnnxInferenceRuntime();
+        services.AddThemisOnnxInferenceRuntime();
         services.AddHttpClient();
         services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
         services.TryAddSingleton<IModelArtifactSource>(x =>
         {
-            var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
+            var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
             var modelStorageDirectory = ResolveModelStorageDirectory(options);
             var sourceOptions = new HuggingFaceModelSourceOptions
             {
-                CacheDirectory = RldcModelStorage.ResolveCacheDirectory(
+                CacheDirectory = ThemisModelStorage.ResolveCacheDirectory(
                     modelStorageDirectory,
                     options.HuggingFaceCacheDirectory),
                 AllowModelDownloads = options.AllowModelDownloads
@@ -57,19 +57,19 @@ public static class RldcServiceCollectionExtensions
         });
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
-            var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
+            var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
             if (!string.IsNullOrWhiteSpace(options.ModelBundleDirectory))
             {
                 if (!string.IsNullOrWhiteSpace(options.Model))
                 {
                     throw new InvalidOperationException(
-                        "Configure either RldcOptions.ModelBundleDirectory or RldcOptions.Model, not both.");
+                        "Configure either ThemisOptions.ModelBundleDirectory or ThemisOptions.Model, not both.");
                 }
 
                 if (!Path.IsPathRooted(options.ModelBundleDirectory))
                 {
                     throw new InvalidOperationException(
-                        "RldcOptions.ModelBundleDirectory must be an absolute path to a prepared ONNX bundle.");
+                        "ThemisOptions.ModelBundleDirectory must be an absolute path to a prepared ONNX bundle.");
                 }
 
                 var bundle = new InferenceArtifactBundleLoader().Load(options.ModelBundleDirectory);
@@ -102,14 +102,14 @@ public static class RldcServiceCollectionExtensions
             }
 
             throw new InvalidOperationException(
-                "Rldc requires RldcOptions.ModelBundleDirectory to contain a prepared local ONNX bundle, or " +
-                "RldcOptions.Model to contain a local model name or Hugging Face URL. " +
+                "Themis requires ThemisOptions.ModelBundleDirectory to contain a prepared local ONNX bundle, or " +
+                "ThemisOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
-        services.TryAddSingleton<IModelRouter>(x => new RldcModelRouter([], x.GetRequiredService<IInferenceProvider>()));
-        services.TryAddSingleton<RldcDecisionRouter>(x =>
+        services.TryAddSingleton<IModelRouter>(x => new ThemisModelRouter([], x.GetRequiredService<IInferenceProvider>()));
+        services.TryAddSingleton<ThemisDecisionRouter>(x =>
         {
-            var options = x.GetRequiredService<IOptions<RldcOptions>>().Value;
+            var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
             var provider = x.GetRequiredService<IDecisionInferenceProvider>();
             var defaultModel = options.DefaultModel;
             var routeUnspecifiedRequestsToDefaultModel = options.RouteUnspecifiedRequestsToDefaultModel;
@@ -119,14 +119,14 @@ public static class RldcServiceCollectionExtensions
                     !defaultModel.Equals(onnxProvider.ModelId, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException(
-                        $"RldcOptions.DefaultModel '{defaultModel}' must match ONNX bundle modelId '{onnxProvider.ModelId}'.");
+                        $"ThemisOptions.DefaultModel '{defaultModel}' must match ONNX bundle modelId '{onnxProvider.ModelId}'.");
                 }
 
                 defaultModel = onnxProvider.ModelId;
                 routeUnspecifiedRequestsToDefaultModel = true;
             }
 
-            return new RldcDecisionRouter(
+            return new ThemisDecisionRouter(
                 provider,
                 new(
                     string.IsNullOrWhiteSpace(defaultModel) ? "english" : defaultModel,
@@ -135,9 +135,9 @@ public static class RldcServiceCollectionExtensions
                 {
                     RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
                 },
-                x.GetService<ILogger<RldcDecisionRouter>>());
+                x.GetService<ILogger<ThemisDecisionRouter>>());
         });
-        services.TryAddScoped<RldcAgentOrchestrator>();
+        services.TryAddScoped<ThemisAgentOrchestrator>();
         return services;
     }
 
@@ -145,16 +145,16 @@ public static class RldcServiceCollectionExtensions
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional Ollama endpoint and default-model configuration.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddRldcOllama(
+    public static IServiceCollection AddThemisOllama(
         this IServiceCollection services,
         Action<OllamaOptions>? configure = null)
     {
-        return OllamaServiceCollectionExtensions.AddRldcOllamaChat(services, configure);
+        return OllamaServiceCollectionExtensions.AddThemisOllamaChat(services, configure);
     }
 
-    private static string ResolveModelStorageDirectory(RldcOptions options) =>
-        RldcModelStorage.ResolveRequiredRoot(
-            Environment.GetEnvironmentVariable(RldcModelStorage.EnvironmentVariable),
+    private static string ResolveModelStorageDirectory(ThemisOptions options) =>
+        ThemisModelStorage.ResolveRequiredRoot(
+            Environment.GetEnvironmentVariable(ThemisModelStorage.EnvironmentVariable),
             options.ModelStorageDirectory);
 
     private static string ResolveLocalModelPath(string modelName, string storageDirectory)

@@ -1,15 +1,15 @@
-# Rldc.ModelTools.WinML
+# Themis.ModelTools.WinML
 
-`Rldc.ModelTools.WinML` is the Windows-targeted companion to the regular
+`Themis.ModelTools.WinML` is the Windows-targeted companion to the regular
 ModelTools CLI. It shares the same command implementation and adds explicit
 Windows ML GPU quick tests for typed ONNX decisions and Engine mappings.
 
-Set `RLDC_MODEL_PATH` to an absolute model-data root containing the prepared
+Set `THEMIS_MODEL_PATH` to an absolute model-data root containing the prepared
 bundle, then select the bundle directory under that root:
 
 ```powershell
-$env:RLDC_MODEL_PATH = 'C:\models'
-dotnet run --project .\examples\Rldc.ModelTools.WinML -- quick-test `
+$env:THEMIS_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
   --bundle laya-production --scenario decision,engine --device gpu
 ```
 
@@ -28,5 +28,5 @@ for local diagnostics and is not a NuGet package.
 
 This tool runs the model bundle you provide; it does not own or relicense
 those model assets. Before sharing a bundle, check its upstream license and
-notices. The [ModelTools guide](../Rldc.ModelTools/README.md#model-licenses-and-notices)
+notices. The [ModelTools guide](../Themis.ModelTools/README.md#model-licenses-and-notices)
 explains which root-level notice files the packers preserve.

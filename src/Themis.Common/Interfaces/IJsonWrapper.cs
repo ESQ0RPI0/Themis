@@ -1,4 +1,4 @@
-namespace Rldc.Common.Interfaces;
+namespace Themis.Common.Interfaces;
 
 /// <summary>Abstracts JSON serialization used by the library.</summary>
 public interface IJsonWrapper

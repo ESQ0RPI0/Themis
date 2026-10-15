@@ -1,19 +1,19 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.Windows.AI.MachineLearning;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Requests;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Extensions;
-using Rldc.Inference.Providers;
-using Rldc.TestSupport;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Core.Interfaces;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
+using Themis.Inference.Providers;
+using Themis.TestSupport;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 
-namespace Rldc.Tests.WinML.Integration;
+namespace Themis.Tests.WinML.Integration;
 
 [TestClass]
 [DoNotParallelize]
@@ -87,7 +87,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
         modelPreparationStopwatch.Stop();
         var afterProviderLoad = MemorySnapshot.Capture(process);
         var services = new ServiceCollection();
-        services.AddRldcWinML(new InferenceRuntimeConfiguration
+        services.AddThemisWinML(new InferenceRuntimeConfiguration
         {
             ExecutionPreference = InferenceExecutionPreference.RequireGpu
         });

@@ -1,6 +1,6 @@
-using Rldc.Core;
+using Themis.Core;
 
-namespace Rldc.Inference.Artifacts;
+namespace Themis.Inference.Artifacts;
 
 internal static class HuggingFaceModelReferenceParser
 {

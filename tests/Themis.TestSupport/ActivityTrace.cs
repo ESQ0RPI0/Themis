@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 
-namespace Rldc.TestSupport;
+namespace Themis.TestSupport;
 
 /// <summary>Captures activity start and stop events from one diagnostic source.</summary>
 public sealed class ActivityTrace : IDisposable

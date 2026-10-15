@@ -1,20 +1,20 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rldc.Common;
-using Rldc.Engine.Interfaces;
+using Themis.Common;
+using Themis.Engine.Interfaces;
 
-namespace Rldc.Engine;
+namespace Themis.Engine;
 
 /// <summary>Queues input data and coordinates its mapping and inference lifecycle.</summary>
 /// <param name="scopeFactory">Factory used to create an isolated command-processing scope per call.</param>
-internal sealed class RldcHandler(
+internal sealed class ThemisHandler(
     IServiceScopeFactory scopeFactory,
-    ILogger<RldcHandler>? logger = null) : IRldcHandler
+    ILogger<ThemisHandler>? logger = null) : IThemisHandler
 {
     private readonly IServiceScopeFactory _scopeFactory =
         scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
-    private readonly ILogger<RldcHandler> _logger = logger ?? NullLogger<RldcHandler>.Instance;
+    private readonly ILogger<ThemisHandler> _logger = logger ?? NullLogger<ThemisHandler>.Instance;
 
     /// <inheritdoc />
     public Task<IEnumerable<DecisionAnswer>> HandleAsync<TInput>(
@@ -63,7 +63,7 @@ internal sealed class RldcHandler(
     }
 
     /// <inheritdoc />
-    public Task<RldcHandlerResult<TInput>> HandleOneDetailedAsync<TInput>(
+    public Task<ThemisHandlerResult<TInput>> HandleOneDetailedAsync<TInput>(
         TInput request,
         string? key = null,
         CancellationToken cancellationToken = default)
@@ -73,7 +73,7 @@ internal sealed class RldcHandler(
     }
 
     /// <inheritdoc />
-    public Task<RldcHandlerResult<TInput>> HandleDetailedAsync<TInput>(
+    public Task<ThemisHandlerResult<TInput>> HandleDetailedAsync<TInput>(
         IEnumerable<TInput> request,
         string? key = null,
         CancellationToken cancellationToken = default)
@@ -82,7 +82,7 @@ internal sealed class RldcHandler(
         return EnqueueAndProcessAsync(request, key, cancellationToken);
     }
 
-    private async Task<RldcHandlerResult<TInput>> EnqueueAndProcessAsync<TInput>(
+    private async Task<ThemisHandlerResult<TInput>> EnqueueAndProcessAsync<TInput>(
         IEnumerable<TInput> request,
         string? key,
         CancellationToken cancellationToken)
@@ -93,8 +93,8 @@ internal sealed class RldcHandler(
                 typeof(TInput).Name,
                 key is not null);
         await using var scope = _scopeFactory.CreateAsyncScope();
-        var queue = scope.ServiceProvider.GetRequiredService<IRldcCommandQueue<TInput>>();
-        var processor = scope.ServiceProvider.GetRequiredService<IRldcProcessor<TInput>>();
+        var queue = scope.ServiceProvider.GetRequiredService<IThemisCommandQueue<TInput>>();
+        var processor = scope.ServiceProvider.GetRequiredService<IThemisProcessor<TInput>>();
 
         try
         {

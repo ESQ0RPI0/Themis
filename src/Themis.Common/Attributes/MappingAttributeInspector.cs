@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Rldc.Common.Attributes;
+namespace Themis.Common.Attributes;
 
 /// <summary>Discovers and validates Engine mapping attributes on input types and members.</summary>
 internal sealed class MappingAttributeInspector

@@ -1,4 +1,4 @@
-namespace Rldc.Core;
+namespace Themis.Core;
 
 /// <summary>Identifies a remotely acquired model artifact.</summary>
 public sealed record ModelArtifactReference

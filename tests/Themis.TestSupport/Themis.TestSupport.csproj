@@ -8,9 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Rldc.Common\Rldc.Common.csproj" />
-    <ProjectReference Include="..\..\src\Rldc.Core\Rldc.Core.csproj" />
-    <ProjectReference Include="..\..\src\Rldc.Inference\Rldc.Inference.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

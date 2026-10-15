@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Contains runtime-neutral inference device and profiling preferences.</summary>
 public sealed record InferenceRuntimeConfiguration

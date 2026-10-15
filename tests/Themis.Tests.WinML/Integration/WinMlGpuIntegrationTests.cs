@@ -1,20 +1,20 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.Windows.AI.MachineLearning;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Extensions;
-using Rldc.Inference.Providers;
-using Rldc.TestSupport;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
+using Themis.Inference.Providers;
+using Themis.TestSupport;
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace Rldc.Tests.WinML.Integration;
+namespace Themis.Tests.WinML.Integration;
 
 [TestClass]
 [DoNotParallelize]
@@ -71,7 +71,7 @@ public sealed class WinMlGpuIntegrationTests
 
         var profileDirectory = Path.Combine(
             Path.GetTempPath(),
-            $"rldc-winml-lifecycle-profile-{Guid.NewGuid():N}");
+            $"themis-winml-lifecycle-profile-{Guid.NewGuid():N}");
         Directory.CreateDirectory(profileDirectory);
         var profilePrefix = Path.Combine(profileDirectory, "laya-gpu-lifecycle");
 
@@ -82,7 +82,7 @@ public sealed class WinMlGpuIntegrationTests
             var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             var modelId = bundle.Manifest.ModelId;
             var services = new ServiceCollection();
-            services.AddRldcWinML(new InferenceRuntimeConfiguration
+            services.AddThemisWinML(new InferenceRuntimeConfiguration
             {
                 ExecutionPreference = InferenceExecutionPreference.RequireGpu,
                 ProfileFilePrefix = profilePrefix
@@ -95,7 +95,7 @@ public sealed class WinMlGpuIntegrationTests
                 runtimeInitializer);
             var disposeTaskSource = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
             var disposalRequested = 0;
-            using var activityTrace = ActivityTrace.Listen("Rldc.Inference.Onnx", operationName =>
+            using var activityTrace = ActivityTrace.Listen("Themis.Inference.Onnx", operationName =>
             {
                 if (operationName == "InferenceSession.Run" &&
                     Interlocked.Exchange(ref disposalRequested, 1) == 0)
@@ -194,7 +194,7 @@ public sealed class WinMlGpuIntegrationTests
 
         var profileDirectory = Path.Combine(
             Path.GetTempPath(),
-            $"rldc-winml-batch-profile-{Guid.NewGuid():N}");
+            $"themis-winml-batch-profile-{Guid.NewGuid():N}");
         Directory.CreateDirectory(profileDirectory);
         var profilePrefix = Path.Combine(profileDirectory, "laya-gpu-batch");
 
@@ -205,7 +205,7 @@ public sealed class WinMlGpuIntegrationTests
             var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             var modelId = bundle.Manifest.ModelId;
             var services = new ServiceCollection();
-            services.AddRldcWinML(new InferenceRuntimeConfiguration
+            services.AddThemisWinML(new InferenceRuntimeConfiguration
             {
                 ExecutionPreference = InferenceExecutionPreference.RequireGpu,
                 ProfileFilePrefix = profilePrefix
@@ -230,7 +230,7 @@ public sealed class WinMlGpuIntegrationTests
                 new RunOptions(),
                 runtimeInitializer))
             {
-                var router = new RldcDecisionRouter(
+                var router = new ThemisDecisionRouter(
                     inferenceProvider,
                     new DecisionRouterOptions(modelId)
                     {
@@ -316,7 +316,7 @@ public sealed class WinMlGpuIntegrationTests
 
         var profileDirectory = Path.Combine(
             Path.GetTempPath(),
-            $"rldc-winml-profile-{Guid.NewGuid():N}");
+            $"themis-winml-profile-{Guid.NewGuid():N}");
         Directory.CreateDirectory(profileDirectory);
         var profilePrefix = Path.Combine(profileDirectory, "laya-gpu");
 
@@ -329,7 +329,7 @@ public sealed class WinMlGpuIntegrationTests
             var request = LayaIntegrationRequests.CreateTypedDecisionRequest();
 
             var services = new ServiceCollection();
-            services.AddRldcWinML(new InferenceRuntimeConfiguration
+            services.AddThemisWinML(new InferenceRuntimeConfiguration
             {
                 ExecutionPreference = InferenceExecutionPreference.RequireGpu,
                 ProfileFilePrefix = profilePrefix
@@ -418,7 +418,7 @@ public sealed class WinMlGpuIntegrationTests
 
         AssertTypedAnswers(response);
 
-        var router = new RldcDecisionRouter(
+        var router = new ThemisDecisionRouter(
             inferenceProvider,
             new DecisionRouterOptions(bundle.Manifest.ModelId)
             {

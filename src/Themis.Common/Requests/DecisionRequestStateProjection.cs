@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace Rldc.Common.Requests;
+namespace Themis.Common.Requests;
 
 /// <summary>Projects a decision request's state and extras into model-facing JSON.</summary>
 public static class DecisionRequestStateProjection
@@ -35,11 +35,11 @@ public static class DecisionRequestStateProjection
             return false;
         }
 
-        var rldcProperties = properties[0].Value.EnumerateObject().ToArray();
-        if (rldcProperties.Length != 1 || !rldcProperties[0].NameEquals("currentResults"))
+        var themisProperties = properties[0].Value.EnumerateObject().ToArray();
+        if (themisProperties.Length != 1 || !themisProperties[0].NameEquals("currentResults"))
             return false;
 
-        currentResults = rldcProperties[0].Value;
+        currentResults = themisProperties[0].Value;
         return true;
     }
 

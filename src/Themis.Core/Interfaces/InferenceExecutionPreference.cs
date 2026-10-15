@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Describes the execution-device requirement for an inference runtime.</summary>
 public enum InferenceExecutionPreference

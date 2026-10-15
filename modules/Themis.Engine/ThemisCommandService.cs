@@ -1,29 +1,29 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Attributes;
-using Rldc.Common.Interfaces;
-using Rldc.Common.Requests;
-using Rldc.Engine.Interfaces;
-using Rldc.Engine.Mapping;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Attributes;
+using Themis.Common.Interfaces;
+using Themis.Common.Requests;
+using Themis.Engine.Interfaces;
+using Themis.Engine.Mapping;
 
-namespace Rldc.Engine;
+namespace Themis.Engine;
 
 /// <summary>Evaluates mapping checks and attribute-driven execution rules.</summary>
 /// <typeparam name="TInput">Input model type processed by the service.</typeparam>
 /// <param name="attributeInspector">Inspector used to read mapping behavior attributes.</param>
 /// <param name="jsonWrapper">Serializer used to add accumulated answer state.</param>
-internal sealed class RldcCommandService<TInput>(
+internal sealed class ThemisCommandService<TInput>(
     MappingAttributeInspector attributeInspector,
-    IJsonWrapper jsonWrapper) : IRldcCommandService<TInput>
+    IJsonWrapper jsonWrapper) : IThemisCommandService<TInput>
 {
     private readonly MappingAttributeInspector _attributeInspector =
         attributeInspector ?? throw new ArgumentNullException(nameof(attributeInspector));
     private readonly IJsonWrapper _jsonWrapper = jsonWrapper ?? throw new ArgumentNullException(nameof(jsonWrapper));
 
     /// <inheritdoc />
-    public int GetRepetitionCount(RldcMappedDecision<TInput> decision)
+    public int GetRepetitionCount(ThemisMappedDecision<TInput> decision)
     {
         ArgumentNullException.ThrowIfNull(decision);
         return _attributeInspector.GetRepetitionCount(decision.Member);
@@ -31,7 +31,7 @@ internal sealed class RldcCommandService<TInput>(
 
     /// <inheritdoc />
     public DecisionRequest PrepareRequest(
-        RldcMappedDecision<TInput> decision,
+        ThemisMappedDecision<TInput> decision,
         TInput input,
         IReadOnlyList<DecisionAnswer> currentResults)
     {
@@ -47,7 +47,7 @@ internal sealed class RldcCommandService<TInput>(
     }
 
     /// <inheritdoc />
-    public DecisionAnswer AggregateAnswers(RldcMappedDecision<TInput> decision, IReadOnlyList<DecisionAnswer> answers)
+    public DecisionAnswer AggregateAnswers(ThemisMappedDecision<TInput> decision, IReadOnlyList<DecisionAnswer> answers)
     {
         ArgumentNullException.ThrowIfNull(decision);
         ArgumentNullException.ThrowIfNull(answers);
@@ -81,7 +81,7 @@ internal sealed class RldcCommandService<TInput>(
 
     /// <inheritdoc />
     public async ValueTask<bool> CanHandleAsync(
-        RldcMappedDecision<TInput> decision,
+        ThemisMappedDecision<TInput> decision,
         IServiceProvider serviceProvider,
         IReadOnlyList<DecisionAnswer> currentResults,
         CancellationToken cancellationToken = default)
@@ -100,9 +100,9 @@ internal sealed class RldcCommandService<TInput>(
     }
 
     /// <inheritdoc />
-    public async ValueTask<RldcCommandDirective> AfterHandleAsync(
-        RldcMappedDecision<TInput> decision,
-        RldcMappingResult<TInput> result,
+    public async ValueTask<ThemisCommandDirective> AfterHandleAsync(
+        ThemisMappedDecision<TInput> decision,
+        ThemisMappingResult<TInput> result,
         IServiceProvider serviceProvider,
         IReadOnlyList<DecisionAnswer> currentResults,
         CancellationToken cancellationToken = default)
@@ -123,7 +123,7 @@ internal sealed class RldcCommandService<TInput>(
         return directive;
     }
 
-    private static void ValidateDirective(RldcCommandDirective directive)
+    private static void ValidateDirective(ThemisCommandDirective directive)
     {
         if (!Enum.IsDefined(directive))
             throw new InvalidOperationException($"Unknown command directive '{directive}'.");
@@ -144,23 +144,23 @@ internal sealed class RldcCommandService<TInput>(
             }
         }
 
-        var rldcExtras = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var themisExtras = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         if (existingExtras is { ValueKind: JsonValueKind.Object } existingRoot &&
-            existingRoot.TryGetProperty("rldc", out var existingRldc))
+            existingRoot.TryGetProperty("rldc", out var existingFrameworkExtras))
         {
-            foreach (var property in existingRldc.EnumerateObject())
+            foreach (var property in existingFrameworkExtras.EnumerateObject())
             {
                 if (property.NameEquals("currentResults"))
                     continue;
-                rldcExtras.Add(property.Name, property.Value.Clone());
+                themisExtras.Add(property.Name, property.Value.Clone());
             }
         }
 
         using var resultsDocument = JsonDocument.Parse(
             _jsonWrapper.Serialize(Array.AsReadOnly(currentResults.ToArray())));
-        rldcExtras["currentResults"] = resultsDocument.RootElement.Clone();
-        using var rldcDocument = JsonDocument.Parse(_jsonWrapper.Serialize(rldcExtras));
-        extras["rldc"] = rldcDocument.RootElement.Clone();
+        themisExtras["currentResults"] = resultsDocument.RootElement.Clone();
+        using var themisDocument = JsonDocument.Parse(_jsonWrapper.Serialize(themisExtras));
+        extras["rldc"] = themisDocument.RootElement.Clone();
         using var extrasDocument = JsonDocument.Parse(_jsonWrapper.Serialize(extras));
         return extrasDocument.RootElement.Clone();
     }

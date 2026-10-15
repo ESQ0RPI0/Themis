@@ -2,11 +2,11 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Core.Packing;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Gguf;
+using Themis.Core.Packing;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Gguf;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
 public sealed class LayaGgufModelTests
@@ -16,7 +16,7 @@ public sealed class LayaGgufModelTests
     [TestInitialize]
     public void Initialize()
     {
-        _root = Path.Combine(Path.GetTempPath(), "rldc-tests", Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(Path.GetTempPath(), "themis-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
     }
 

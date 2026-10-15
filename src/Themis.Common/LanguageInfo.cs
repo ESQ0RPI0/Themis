@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Represents LanguageInfo data exchanged by the library.</summary>
 /// <param name="Language">Gets the Language value.</param>

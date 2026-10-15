@@ -1,22 +1,22 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Responses;
-using Rldc.Core;
-using Rldc.Tests.Models;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Responses;
+using Themis.Core;
+using Themis.Tests.Models;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
-public sealed class RldcDecisionRouterTests
+public sealed class ThemisDecisionRouterTests
 {
     [TestMethod]
     public async Task PredictAsync_WithTypedQuestions_ReturnsAllAnswerVariants()
     {
         // Arrange
         var provider = new TestDecisionInferenceProvider();
-        var router = new RldcDecisionRouter(provider);
+        var router = new ThemisDecisionRouter(provider);
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement(new { customer = "Mina", issue = "duplicate March invoice" }),
             "How should the support team resolve Mina's duplicate March invoice?",
@@ -51,7 +51,7 @@ public sealed class RldcDecisionRouterTests
     public async Task PredictAsync_WhenSingleModelIdIsRouterAlias_PreservesManifestModelId()
     {
         // Arrange
-        var router = new RldcDecisionRouter(
+        var router = new ThemisDecisionRouter(
             new TestDecisionInferenceProvider(),
             new DecisionRouterOptions("en")
             {
@@ -80,7 +80,7 @@ public sealed class RldcDecisionRouterTests
     public void Preload_WhenSingleModelProviderUsesDefaultModelOnly()
     {
         // Arrange
-        var router = new RldcDecisionRouter(
+        var router = new ThemisDecisionRouter(
             new TestDecisionInferenceProvider(),
             new DecisionRouterOptions("vendor-model")
             {
@@ -100,7 +100,7 @@ public sealed class RldcDecisionRouterTests
     public void Route_WithExplicitModel_WinsOverTaskAndLanguage()
     {
         // Arrange
-        var router = new RldcDecisionRouter(new TestDecisionInferenceProvider());
+        var router = new ThemisDecisionRouter(new TestDecisionInferenceProvider());
         var request = new DecisionRequest(
             JsonSerializer.SerializeToElement("Привет"),
             "What decision should be made about this message?",
@@ -120,7 +120,7 @@ public sealed class RldcDecisionRouterTests
     public async Task Load_WhenRequestedConcurrently_ReturnsOneCachedAgent()
     {
         // Arrange
-        var router = new RldcDecisionRouter(
+        var router = new ThemisDecisionRouter(
             new TestDecisionInferenceProvider(),
             new DecisionRouterOptions(MaxLoaded: 4));
 
@@ -155,7 +155,7 @@ public sealed class RldcDecisionRouterTests
                 Interlocked.Decrement(ref activeCalls);
             }
         });
-        var router = new RldcDecisionRouter(provider);
+        var router = new ThemisDecisionRouter(provider);
         var requests = Enumerable.Range(1, 4).Select(CreateRequest).ToArray();
 
         // Act
@@ -190,7 +190,7 @@ public sealed class RldcDecisionRouterTests
                 Interlocked.Decrement(ref activeCalls);
             }
         });
-        var router = new RldcDecisionRouter(provider);
+        var router = new ThemisDecisionRouter(provider);
         var requests = Enumerable.Range(1, 3).Select(CreateRequest).ToArray();
 
         // Act
@@ -211,7 +211,7 @@ public sealed class RldcDecisionRouterTests
                 throw new InvalidOperationException("request-specific failure");
             return Task.FromResult(CreateResponse(request.State.GetInt32().ToString()));
         });
-        var router = new RldcDecisionRouter(provider);
+        var router = new ThemisDecisionRouter(provider);
 
         // Act
         var results = await router.PredictBatchAsync(
@@ -232,8 +232,8 @@ public sealed class RldcDecisionRouterTests
         // Arrange
         var provider = new BatchTestDecisionInferenceProvider(
             (_, _, _) => throw new InvalidOperationException("request-specific failure"));
-        var logger = new RecordingLogger<RldcDecisionRouter>();
-        var router = new RldcDecisionRouter(provider, logger: logger);
+        var logger = new RecordingLogger<ThemisDecisionRouter>();
+        var router = new ThemisDecisionRouter(provider, logger: logger);
 
         // Act
         var results = await router.PredictBatchAsync(
@@ -255,7 +255,7 @@ public sealed class RldcDecisionRouterTests
         var provider = new BatchTestDecisionInferenceProvider(
             (_, _, _) => Task.FromResult(CreateResponse("unused")),
             new InvalidOperationException("shared initialization failed"));
-        var router = new RldcDecisionRouter(provider);
+        var router = new ThemisDecisionRouter(provider);
 
         // Act
         Func<Task> act = () => router.PredictBatchAsync(
@@ -272,7 +272,7 @@ public sealed class RldcDecisionRouterTests
     public async Task PredictBatchAsync_WhenCancellationIsRequested_ThrowsOperationCanceledException()
     {
         // Arrange
-        var router = new RldcDecisionRouter(new BatchTestDecisionInferenceProvider(
+        var router = new ThemisDecisionRouter(new BatchTestDecisionInferenceProvider(
             async (_, model, cancellationToken) =>
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -294,7 +294,7 @@ public sealed class RldcDecisionRouterTests
     public async Task PredictBatchAsync_WhenConcurrencyIsNotPositive_ThrowsArgumentOutOfRangeException()
     {
         // Arrange
-        var router = new RldcDecisionRouter(new TestDecisionInferenceProvider());
+        var router = new ThemisDecisionRouter(new TestDecisionInferenceProvider());
 
         // Act
         Func<Task> act = () => router.PredictBatchAsync([CreateRequest(1)], maxConcurrency: 0);

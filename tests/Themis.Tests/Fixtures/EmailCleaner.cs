@@ -1,4 +1,4 @@
-namespace Rldc.Tests.Fixtures;
+namespace Themis.Tests.Fixtures;
 
 public static class EmailCleaner
 {

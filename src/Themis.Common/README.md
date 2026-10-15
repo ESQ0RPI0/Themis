@@ -1,6 +1,6 @@
-# Rldc.Common
+# Themis.Common
 
-`Rldc.Common` contains the shared public contracts for the Rldc typed-decision
+`Themis.Common` contains the shared public contracts for the Themis typed-decision
 SDK: decision requests and responses, typed answers, attributes, and
 serialization-ready value types.
 
@@ -9,5 +9,5 @@ dependency.
 
 ## License
 
-`Rldc.Common` is licensed under MIT. The package includes the Rldc license
+`Themis.Common` is licensed under MIT. The package includes the Themis license
 text; this does not change the terms of packages that depend on it.

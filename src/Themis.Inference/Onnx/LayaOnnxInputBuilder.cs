@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Inference.Tokenizers;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Inference.Tokenizers;
 
-namespace Rldc.Inference.Onnx;
+namespace Themis.Inference.Onnx;
 
 /// <summary>Tokenizes Laya decision requests and prepares the model's batched tensor inputs.</summary>
 internal static class LayaOnnxInputBuilder
@@ -42,7 +42,7 @@ internal static class LayaOnnxInputBuilder
     public static LayaOnnxInputBatch CreateBatch(
         DecisionRequest request,
         LayaOnnxModelContract contract,
-        RldcLayaTokenizer tokenizer,
+        ThemisLayaTokenizer tokenizer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
@@ -98,7 +98,7 @@ internal static class LayaOnnxInputBuilder
         string state,
         QuestionDefinition question,
         LayaOnnxModelContract contract,
-        RldcLayaTokenizer tokenizer)
+        ThemisLayaTokenizer tokenizer)
     {
         var options = RenderOptions(question);
         var head = tokenizer.EncodeToIds(

@@ -3,38 +3,38 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core.Interfaces;
-using Rldc.Maf;
-using Rldc.Maf.Extensions;
-using Rldc.Tests.Models;
-using InferenceToolCall = Rldc.Common.InferenceToolCall;
-using TokenUsage = Rldc.Common.TokenUsage;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core.Interfaces;
+using Themis.Maf;
+using Themis.Maf.Extensions;
+using Themis.Tests.Models;
+using InferenceToolCall = Themis.Common.InferenceToolCall;
+using TokenUsage = Themis.Common.TokenUsage;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
-public sealed class RldcMafTests
+public sealed class ThemisMafTests
 {
     [TestMethod]
     public void Create_WhenConfigurationIsNull_ThrowsArgumentNullException()
     {
         var services = new ServiceCollection();
-        services.AddRldcMaf(options => options.Model = "test");
+        services.AddThemisMaf(options => options.Model = "test");
         services.AddSingleton<IInferenceProvider, TestDeterministicProvider>();
         using var provider = services.BuildServiceProvider();
-        var factory = provider.GetRequiredService<RldcMafAgentFactory>();
+        var factory = provider.GetRequiredService<ThemisMafAgentFactory>();
 
         // Intentional null-forgiving value to verify the public argument guard.
         Assert.ThrowsExactly<ArgumentNullException>(() => factory.Create(null!));
     }
 
     [TestMethod]
-    public async Task AddRldcMaf_WhenTestProviderIsInjected_ResolvesChatClient()
+    public async Task AddThemisMaf_WhenTestProviderIsInjected_ResolvesChatClient()
     {
         var services = new ServiceCollection();
-        services.AddRldcMaf(options => options.Model = "test");
+        services.AddThemisMaf(options => options.Model = "test");
         services.AddSingleton<IInferenceProvider, TestDeterministicProvider>();
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IChatClient>();
@@ -47,14 +47,14 @@ public sealed class RldcMafTests
     }
 
     [TestMethod]
-    public async Task AddRldcMaf_WhenDefaultsAreConfigured_UsesMafAndRldcOptions()
+    public async Task AddThemisMaf_WhenDefaultsAreConfigured_UsesMafAndThemisOptions()
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider
         {
             Usage = new TokenUsage(9, 4)
         };
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options =>
             {
                 options.Model = "maf-model";
@@ -64,7 +64,7 @@ public sealed class RldcMafTests
                 options.StopSequences = ["configured-stop"];
                 options.Seed = 11;
             },
-            configureRldc: options => options.Model = "rldc-model",
+            configureThemis: options => options.Model = "themis-model",
             configureServices: configuredServices =>
                 configuredServices.AddSingleton<IInferenceProvider>(inferenceProvider));
         using var provider = services.BuildServiceProvider();
@@ -77,7 +77,7 @@ public sealed class RldcMafTests
         Assert.AreEqual("maf reply", response.Text);
         Assert.AreEqual(9L, response.Usage?.InputTokenCount);
         Assert.AreEqual(4L, response.Usage?.OutputTokenCount);
-        Assert.AreEqual("rldc-model", provider.GetRequiredService<IOptions<RldcOptions>>().Value.Model);
+        Assert.AreEqual("themis-model", provider.GetRequiredService<IOptions<ThemisOptions>>().Value.Model);
         var request = inferenceProvider.Request;
         Assert.IsNotNull(request);
         Assert.AreEqual("maf-model", request.Model);
@@ -86,7 +86,7 @@ public sealed class RldcMafTests
         Assert.AreEqual(0.7, request.Options.TopP);
         CollectionAssert.AreEqual(new[] { "configured-stop" }, request.Options.StopSequences?.ToArray());
         Assert.AreEqual(11L, request.Options.Seed);
-        Assert.IsNotNull(provider.GetRequiredService<RldcMafAgentFactory>());
+        Assert.IsNotNull(provider.GetRequiredService<ThemisMafAgentFactory>());
     }
 
     [TestMethod]
@@ -94,7 +94,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options =>
             {
                 options.Temperature = 0.4;
@@ -137,7 +137,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.Model = "configured-model",
             configureServices: configuredServices =>
                 configuredServices.AddSingleton<IInferenceProvider>(inferenceProvider));
@@ -157,7 +157,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider(new(SupportsTools: true));
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.EnableToolCalls = true,
             configureServices: configuredServices =>
                 configuredServices.AddSingleton<IInferenceProvider>(inferenceProvider));
@@ -184,7 +184,7 @@ public sealed class RldcMafTests
     public async Task GetResponseAsync_WhenToolsAreDisabled_ThrowsInformativeNotSupportedException()
     {
         var services = new ServiceCollection();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(
                     new RecordingInferenceProvider(new(SupportsTools: true))));
@@ -205,7 +205,7 @@ public sealed class RldcMafTests
     public async Task GetResponseAsync_WhenProviderDoesNotSupportTools_ThrowsInformativeNotSupportedException()
     {
         var services = new ServiceCollection();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.EnableToolCalls = true,
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(new RecordingInferenceProvider()));
@@ -228,7 +228,7 @@ public sealed class RldcMafTests
         using var schemaDocument = JsonDocument.Parse("""{"type":"object","properties":{"ok":{"type":"boolean"}}}""");
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider(new(SupportsStructuredOutput: true));
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.EnableStructuredOutput = true,
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
@@ -254,7 +254,7 @@ public sealed class RldcMafTests
     {
         using var schemaDocument = JsonDocument.Parse("""{"type":"object"}""");
         var services = new ServiceCollection();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.EnableStructuredOutput = true,
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(new RecordingInferenceProvider()));
@@ -278,7 +278,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
         using var provider = services.BuildServiceProvider();
@@ -312,7 +312,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
         using var provider = services.BuildServiceProvider();
@@ -364,7 +364,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider(new(SupportsStreaming: true));
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.EnableStreaming = true,
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
@@ -390,7 +390,7 @@ public sealed class RldcMafTests
     {
         var services = new ServiceCollection();
         var inferenceProvider = new RecordingInferenceProvider(new(SupportsStreaming: true));
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
         using var provider = services.BuildServiceProvider();
@@ -410,7 +410,7 @@ public sealed class RldcMafTests
     public async Task GetStreamingResponseAsync_WhenProviderDoesNotSupportStreaming_ThrowsInformativeNotSupportedException()
     {
         var services = new ServiceCollection();
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             options => options.EnableStreaming = true,
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(new RecordingInferenceProvider()));
@@ -434,7 +434,7 @@ public sealed class RldcMafTests
         {
             ToolCalls = [new InferenceToolCall("lookup", arguments.RootElement, "call-1")]
         };
-        services.AddRldcMaf(
+        services.AddThemisMaf(
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceProvider>(inferenceProvider));
         using var provider = services.BuildServiceProvider();

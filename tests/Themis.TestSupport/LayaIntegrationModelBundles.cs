@@ -2,12 +2,12 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Core.Packing;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Extensions;
-using Rldc.Inference.Onnx;
+using Themis.Core.Packing;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
+using Themis.Inference.Onnx;
 
-namespace Rldc.TestSupport;
+namespace Themis.TestSupport;
 
 /// <summary>Downloads and caches pinned public Laya bundles for integration tests.</summary>
 public static class LayaIntegrationModelBundles
@@ -20,7 +20,7 @@ public static class LayaIntegrationModelBundles
     private const string DefaultModelFile = "laya.onnx";
     private const string Int8ModelFile = "int8/laya_int8.onnx";
     private const int PublishedOptionWidth = 2;
-    private const string ModelRootEnvironmentVariable = "RLDC_MODEL_PATH";
+    private const string ModelRootEnvironmentVariable = "THEMIS_MODEL_PATH";
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> BundleGates =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -50,8 +50,8 @@ public static class LayaIntegrationModelBundles
                 return bundlePath;
 
             var services = new ServiceCollection()
-                .AddRldcOnnxModelPackers()
-                .AddRldcHuggingFaceModelDownloader();
+                .AddThemisOnnxModelPackers()
+                .AddThemisHuggingFaceModelDownloader();
             using var serviceProvider = services.BuildServiceProvider();
             var request = new ModelPackRequest
             {
@@ -64,7 +64,7 @@ public static class LayaIntegrationModelBundles
                 AllowDownload = true
             };
             await serviceProvider.GetRequiredService<IModelPackerRegistry>()
-                .Get(Rldc.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey)
+                .Get(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey)
                 .PackAsync(request, cancellationToken)
                 .ConfigureAwait(false);
 

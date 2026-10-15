@@ -1,14 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Core.Interfaces;
-using Rldc.Inference.Extensions;
+using Themis.Core.Interfaces;
+using Themis.Inference.Extensions;
 
-namespace Rldc.Tests.WinML;
+namespace Themis.Tests.WinML;
 
 [TestClass]
 public sealed class WinMlRegistrationTests
 {
     [TestMethod]
-    public void AddRldcWinML_WhenConfigurationIsProvided_RegistersThatConfiguration()
+    public void AddThemisWinML_WhenConfigurationIsProvided_RegistersThatConfiguration()
     {
         var configuration = new InferenceRuntimeConfiguration
         {
@@ -16,7 +16,7 @@ public sealed class WinMlRegistrationTests
             ProfileFilePrefix = "winml-test-profile"
         };
         var services = new ServiceCollection();
-        services.AddRldcWinML(configuration);
+        services.AddThemisWinML(configuration);
         using var serviceProvider = services.BuildServiceProvider();
 
         var initializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
@@ -25,10 +25,10 @@ public sealed class WinMlRegistrationTests
     }
 
     [TestMethod]
-    public void AddRldcWinML_WhenConfigurationIsOmitted_RequiresAnAccelerator()
+    public void AddThemisWinML_WhenConfigurationIsOmitted_RequiresAnAccelerator()
     {
         var services = new ServiceCollection();
-        services.AddRldcWinML();
+        services.AddThemisWinML();
         using var serviceProvider = services.BuildServiceProvider();
 
         var initializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();

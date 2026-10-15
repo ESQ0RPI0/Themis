@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Represents a non-choice answer with its probability and confidence.</summary>
 /// <param name="Noul">Numeric noul value.</param>

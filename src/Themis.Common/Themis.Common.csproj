@@ -4,8 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Shared request, response, and typed-answer contracts for the Rldc decision library.</Description>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <Description>Shared request, response, and typed-answer contracts for the Themis library.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 </Project>

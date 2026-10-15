@@ -1,4 +1,4 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Rldc.Tests")]
-[assembly: InternalsVisibleTo("Rldc.ModelTools.WinML")]
+[assembly: InternalsVisibleTo("Themis.Tests")]
+[assembly: InternalsVisibleTo("Themis.ModelTools.WinML")]

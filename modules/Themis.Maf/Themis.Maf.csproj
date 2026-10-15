@@ -4,8 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RldcNuGetPackage>true</RldcNuGetPackage>
-    <Description>Expose Rldc conversational inference through Microsoft.Extensions.AI and Microsoft Agent Framework.</Description>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <Description>Expose Themis conversational inference through Microsoft.Extensions.AI and Microsoft Agent Framework.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
@@ -18,8 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Rldc.Common\Rldc.Common.csproj" />
-    <ProjectReference Include="..\..\src\Rldc.Core\Rldc.Core.csproj" />
-    <ProjectReference Include="..\..\src\Rldc\Rldc.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\..\src\Themis\Themis.csproj" />
   </ItemGroup>
 </Project>

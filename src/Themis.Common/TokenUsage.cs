@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Represents TokenUsage data exchanged by the library.</summary>
 /// <param name="PromptTokens">Gets the PromptTokens value.</param>

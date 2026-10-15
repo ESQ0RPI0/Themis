@@ -1,23 +1,23 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.ML.OnnxRuntime;
-using Rldc;
-using Rldc.Common;
-using Rldc.Common.Answers;
-using Rldc.Common.Attributes;
-using Rldc.Common.Interfaces;
-using Rldc.Common.Requests;
-using Rldc.Common.Responses;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Engine.Extensions;
-using Rldc.Engine.Interfaces;
-using Rldc.Engine.Mapping;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Extensions;
-using Rldc.Inference.Providers;
-using Rldc.Maf;
-using Rldc.Maf.Extensions;
+using Themis;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Attributes;
+using Themis.Common.Interfaces;
+using Themis.Common.Requests;
+using Themis.Common.Responses;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Engine.Extensions;
+using Themis.Engine.Interfaces;
+using Themis.Engine.Mapping;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
+using Themis.Inference.Providers;
+using Themis.Maf;
+using Themis.Maf.Extensions;
 using System.Text.Json;
 using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 using Microsoft.Extensions.Logging;
@@ -65,8 +65,8 @@ internal static class QuickTestRunner
         var bundlePath = scenarios.Any(static scenario => scenario is "decision" or "engine")
             ? ModelArtifactPath.ResolveUnderRoot(
                 options.Required("bundle"),
-                Environment.GetEnvironmentVariable("RLDC_MODEL_PATH"),
-                "RLDC_MODEL_PATH")
+                Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH"),
+                "THEMIS_MODEL_PATH")
             : null;
         var chatModel = options.Get("chat-model");
         if (scenarios.Contains("maf") && string.IsNullOrWhiteSpace(chatModel))
@@ -153,8 +153,8 @@ internal static class QuickTestRunner
             return 2;
         }
 
-        Console.WriteLine("Rldc quick test");
-        Console.WriteLine("Use a prepared ONNX bundle; set RLDC_MODEL_PATH to its parent model-data directory.");
+        Console.WriteLine("Themis quick test");
+        Console.WriteLine("Use a prepared ONNX bundle; set THEMIS_MODEL_PATH to its parent model-data directory.");
         var bundlePath = await PromptRequiredAsync(
             "Bundle directory (contains manifest.json)",
             cancellationToken).ConfigureAwait(false);
@@ -218,7 +218,7 @@ internal static class QuickTestRunner
             if (scenarios.Contains("decision"))
             {
                 var passed = await RunStepAsync(
-                    $"{deviceName} typed decisions",
+                    $"{deviceName} themis",
                     async () =>
                     {
                         var response = await activeProvider.InferAsync(
@@ -270,7 +270,7 @@ internal static class QuickTestRunner
 #if WINDOWS
         var profileDirectory = Path.Combine(
             Path.GetTempPath(),
-            $"rldc-modeltools-gpu-{Guid.NewGuid():N}");
+            $"themis-modeltools-gpu-{Guid.NewGuid():N}");
         Directory.CreateDirectory(profileDirectory);
         try
         {
@@ -288,9 +288,9 @@ internal static class QuickTestRunner
                 return new RunResult(0, 1);
             }
 
-            var profilePath = Path.Combine(profileDirectory, "rldc-modeltools-gpu");
+            var profilePath = Path.Combine(profileDirectory, "themis-modeltools-gpu");
             var registrations = new ServiceCollection();
-            registrations.AddRldcWinML(new InferenceRuntimeConfiguration
+            registrations.AddThemisWinML(new InferenceRuntimeConfiguration
             {
                 ExecutionPreference = InferenceExecutionPreference.RequireGpu,
                 ProfileFilePrefix = profilePath
@@ -332,26 +332,26 @@ internal static class QuickTestRunner
         CancellationToken cancellationToken)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(new RldcDecisionRouter(
+        services.AddSingleton(new ThemisDecisionRouter(
             inferenceProvider,
             new DecisionRouterOptions(DefaultModel: modelId)));
-        services.AddRldcEngine();
+        services.AddThemisEngine();
         using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = true
         });
 
-        serviceProvider.GetRequiredService<IRldcMapper<QuickTestInput>>()
+        serviceProvider.GetRequiredService<IThemisMapper<QuickTestInput>>()
             .CreateMap(MappingKey)
             .ForMember(input => input.Text)
-            .Map((_, text, _) => new RldcMappingContract<QuickTestInput>(
+            .Map((_, text, _) => new ThemisMappingContract<QuickTestInput>(
                 CreateChoiceRequest(text, modelId),
                 "choice"))
             .Complete();
 
         await using var scope = serviceProvider.CreateAsyncScope();
-        var result = await scope.ServiceProvider.GetRequiredService<IRldcHandler>()
+        var result = await scope.ServiceProvider.GetRequiredService<IThemisHandler>()
             .HandleOneDetailedAsync(
                 new QuickTestInput("Engine quick-test state"),
                 MappingKey,
@@ -370,9 +370,9 @@ internal static class QuickTestRunner
             async () =>
             {
                 var services = new ServiceCollection();
-                services.AddRldcMaf(
+                services.AddThemisMaf(
                     options => options.Model = model,
-                    configureServices: registrations => registrations.AddRldcOllama(options =>
+                    configureServices: registrations => registrations.AddThemisOllama(options =>
                     {
                         options.Endpoint = endpoint;
                         options.DefaultModel = model;
@@ -380,7 +380,7 @@ internal static class QuickTestRunner
                 using var serviceProvider = services.BuildServiceProvider();
                 var response = await serviceProvider.GetRequiredService<IChatClient>()
                     .GetResponseAsync(
-                        [new MafChatMessage(ChatRole.User, "Reply briefly that the Rldc quick test is running.")],
+                        [new MafChatMessage(ChatRole.User, "Reply briefly that the Themis quick test is running.")],
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(response.Text))
@@ -410,7 +410,7 @@ internal static class QuickTestRunner
 
     private static DecisionRequest CreateTypedDecisionRequest(string modelId) =>
         new(
-            JsonElementFactory.Create(_jsonWrapper, new { text = "Rldc quick-test state" }),
+            JsonElementFactory.Create(_jsonWrapper, new { text = "Themis quick-test state" }),
             "What typed decision does this state represent?",
             new Dictionary<string, QuestionDefinition>
             {
@@ -576,16 +576,16 @@ internal static class QuickTestRunner
     private static void PrintUsage() =>
         Console.WriteLine("""
         Quick test usage:
-          rldc-model-tools quick-test --bundle <directory>
+          themis-model-tools quick-test --bundle <directory>
             [--scenario decision,engine,maf|all] [--device cpu|gpu|both]
             [--chat-model <ollama-model>] [--ollama-endpoint <URL>]
 
         Examples:
-          rldc-model-tools quick-test --bundle my-model
-          rldc-model-tools quick-test --bundle my-model --scenario all --device both
+          themis-model-tools quick-test --bundle my-model
+          themis-model-tools quick-test --bundle my-model --scenario all --device both
             --chat-model qwen2.5:latest
 
-        Set RLDC_MODEL_PATH to the absolute parent model-data directory.
+        Set THEMIS_MODEL_PATH to the absolute parent model-data directory.
         MAF uses the configured Ollama server; its accelerator is provider-managed.
         """);
 

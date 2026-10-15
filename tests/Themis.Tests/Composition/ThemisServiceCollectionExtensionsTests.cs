@@ -1,26 +1,26 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Rldc.Common;
-using Rldc.Common.Requests;
-using Rldc.Core;
-using Rldc.Core.Interfaces;
-using Rldc.Inference;
-using Rldc.Inference.Artifacts;
-using Rldc.Inference.Models;
-using Rldc.Inference.Ollama.Extensions;
-using Rldc.Inference.Providers;
-using Rldc.Tests.Models;
+using Themis.Common;
+using Themis.Common.Requests;
+using Themis.Core;
+using Themis.Core.Interfaces;
+using Themis.Inference;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Models;
+using Themis.Inference.Ollama.Extensions;
+using Themis.Inference.Providers;
+using Themis.Tests.Models;
 
-namespace Rldc.Tests;
+namespace Themis.Tests;
 
 [TestClass]
-public sealed class RldcServiceCollectionExtensionsTests
+public sealed class ThemisServiceCollectionExtensionsTests
 {
     [TestMethod]
-    public void AddRldc_WhenModelBundleIsMissing_FailsFastOnProviderResolution()
+    public void AddThemis_WhenModelBundleIsMissing_FailsFastOnProviderResolution()
     {
         var services = new ServiceCollection();
-        services.AddRldc();
+        services.AddThemis();
         using var provider = services.BuildServiceProvider();
 
         Assert.ThrowsExactly<InvalidOperationException>(
@@ -28,20 +28,20 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenBundleDirectoryIsConfigured_RoutesUnspecifiedRequestsToManifestModelId()
+    public void AddThemis_WhenBundleDirectoryIsConfigured_RoutesUnspecifiedRequestsToManifestModelId()
     {
         var bundleDirectory = CreateBundle("mattepiu-laya-onnx");
         try
         {
             var services = new ServiceCollection();
-            services.AddRldc(options => options.ModelBundleDirectory = bundleDirectory);
+            services.AddThemis(options => options.ModelBundleDirectory = bundleDirectory);
             using var provider = services.BuildServiceProvider();
             var request = new DecisionRequest(
                 JsonSerializer.SerializeToElement("A customer needs a response."),
                 "Which action should be taken?",
                 new Dictionary<string, QuestionDefinition>());
 
-            var route = provider.GetRequiredService<RldcDecisionRouter>().Route(request);
+            var route = provider.GetRequiredService<ThemisDecisionRouter>().Route(request);
 
             Assert.AreEqual("mattepiu-laya-onnx", route.Model);
         }
@@ -52,10 +52,10 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenBundleDirectoryIsRelative_ThrowsInvalidOperationException()
+    public void AddThemis_WhenBundleDirectoryIsRelative_ThrowsInvalidOperationException()
     {
         var services = new ServiceCollection();
-        services.AddRldc(options => options.ModelBundleDirectory = "models\\prepared");
+        services.AddThemis(options => options.ModelBundleDirectory = "models\\prepared");
         using var provider = services.BuildServiceProvider();
 
         Assert.ThrowsExactly<InvalidOperationException>(
@@ -63,13 +63,13 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenDefaultModelDoesNotMatchBundleId_ThrowsInvalidOperationException()
+    public void AddThemis_WhenDefaultModelDoesNotMatchBundleId_ThrowsInvalidOperationException()
     {
         var bundleDirectory = CreateBundle("mattepiu-laya-onnx");
         try
         {
             var services = new ServiceCollection();
-            services.AddRldc(options =>
+            services.AddThemis(options =>
             {
                 options.ModelBundleDirectory = bundleDirectory;
                 options.DefaultModel = "english";
@@ -77,7 +77,7 @@ public sealed class RldcServiceCollectionExtensionsTests
             using var provider = services.BuildServiceProvider();
 
             Assert.ThrowsExactly<InvalidOperationException>(
-                () => provider.GetRequiredService<RldcDecisionRouter>());
+                () => provider.GetRequiredService<ThemisDecisionRouter>());
         }
         finally
         {
@@ -86,10 +86,10 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenCustomSingleModelProviderIsConfigured_RoutesToConfiguredDefaultModel()
+    public void AddThemis_WhenCustomSingleModelProviderIsConfigured_RoutesToConfiguredDefaultModel()
     {
         var services = new ServiceCollection();
-        services.AddRldc(
+        services.AddThemis(
             options =>
             {
                 options.DefaultModel = "vendor-model-v1";
@@ -105,16 +105,16 @@ public sealed class RldcServiceCollectionExtensionsTests
             task: "typed_decisions",
             lang: "en");
 
-        var route = provider.GetRequiredService<RldcDecisionRouter>().Route(request);
+        var route = provider.GetRequiredService<ThemisDecisionRouter>().Route(request);
 
         Assert.AreEqual("vendor-model-v1", route.Model);
     }
 
     [TestMethod]
-    public void AddRldc_WhenHuggingFaceRepositoryIsConfigured_ResolvesLazyRemoteProvider()
+    public void AddThemis_WhenHuggingFaceRepositoryIsConfigured_ResolvesLazyRemoteProvider()
     {
         var services = new ServiceCollection();
-        services.AddRldc(options =>
+        services.AddThemis(options =>
         {
             options.Model = "https://huggingface.co/owner/model/tree/revision";
         });
@@ -127,12 +127,12 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenServicesAreConfigured_UsesCustomProvidersAndArtifactSource()
+    public void AddThemis_WhenServicesAreConfigured_UsesCustomProvidersAndArtifactSource()
     {
         var services = new ServiceCollection();
         var inferenceProvider = new TestDeterministicProvider();
         var artifactSource = new DeferredArtifactSource();
-        services.AddRldc(
+        services.AddThemis(
             options => options.Model = "https://huggingface.co/owner/model",
             configuredServices =>
             {
@@ -148,11 +148,11 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenRuntimeInitializerIsCustomized_PreservesCustomRegistration()
+    public void AddThemis_WhenRuntimeInitializerIsCustomized_PreservesCustomRegistration()
     {
         var initializer = new TestInferenceRuntimeInitializer();
         var services = new ServiceCollection();
-        services.AddRldc(
+        services.AddThemis(
             configureServices: registrations =>
                 registrations.AddSingleton<IInferenceRuntimeInitializer>(initializer));
         using var provider = services.BuildServiceProvider();
@@ -161,53 +161,53 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldc_WhenRuntimeInitializerIsNotCustomized_RegistersDefault()
+    public void AddThemis_WhenRuntimeInitializerIsNotCustomized_RegistersDefault()
     {
         var services = new ServiceCollection();
-        services.AddRldc();
+        services.AddThemis();
         using var provider = services.BuildServiceProvider();
 
         Assert.IsNotNull(provider.GetRequiredService<IInferenceRuntimeInitializer>());
     }
 
     [TestMethod]
-    public void AddRldc_WhenRegistered_ProvidesHttpClientFactory()
+    public void AddThemis_WhenRegistered_ProvidesHttpClientFactory()
     {
         var services = new ServiceCollection();
-        services.AddRldc();
+        services.AddThemis();
         using var provider = services.BuildServiceProvider();
 
         Assert.IsNotNull(provider.GetRequiredService<IHttpClientFactory>());
     }
 
     [TestMethod]
-    public void AddRldc_WhenDownloadsAreNotConfigured_DisablesModelDownloads()
+    public void AddThemis_WhenDownloadsAreNotConfigured_DisablesModelDownloads()
     {
         var services = new ServiceCollection();
-        services.AddRldc();
+        services.AddThemis();
         using var provider = services.BuildServiceProvider();
 
         Assert.IsFalse(
-            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<RldcOptions>>()
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ThemisOptions>>()
                 .Value.AllowModelDownloads);
     }
 
     [TestMethod]
-    public void AddRldcHuggingFaceModelDownloader_WhenRegistered_ProvidesDownloaderService()
+    public void AddThemisHuggingFaceModelDownloader_WhenRegistered_ProvidesDownloaderService()
     {
         var services = new ServiceCollection();
-        services.AddRldcHuggingFaceModelDownloader();
+        services.AddThemisHuggingFaceModelDownloader();
         using var provider = services.BuildServiceProvider();
 
         Assert.IsNotNull(provider.GetRequiredService<IModelDownloader>());
     }
 
     [TestMethod]
-    public void AddRldcOllama_WhenDefaultModelIsConfigured_RegistersProviderAndCatalog()
+    public void AddThemisOllama_WhenDefaultModelIsConfigured_RegistersProviderAndCatalog()
     {
         var services = new ServiceCollection();
-        services.AddRldc();
-        services.AddRldcOllama(options => options.DefaultModel = "qwen2.5:latest");
+        services.AddThemis();
+        services.AddThemisOllama(options => options.DefaultModel = "qwen2.5:latest");
         using var provider = services.BuildServiceProvider();
 
         var inferenceProvider = provider.GetRequiredService<IInferenceProvider>();
@@ -221,10 +221,10 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldcOllamaChat_WhenRegistered_DoesNotRegisterDecisionRuntime()
+    public void AddThemisOllamaChat_WhenRegistered_DoesNotRegisterDecisionRuntime()
     {
         var services = new ServiceCollection();
-        services.AddRldcOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
+        services.AddThemisOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
         using var provider = services.BuildServiceProvider();
 
         Assert.IsFalse(services.Any(descriptor => descriptor.ServiceType == typeof(IDecisionInferenceProvider)));
@@ -235,24 +235,24 @@ public sealed class RldcServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddRldcOllamaSystemOneDecisionInference_WhenRegisteredWithRldc_ReplacesDecisionProviderOnly()
+    public void AddThemisOllamaSystemOneDecisionInference_WhenRegisteredWithThemis_ReplacesDecisionProviderOnly()
     {
         var services = new ServiceCollection();
-        services.AddRldc(
+        services.AddThemis(
             options =>
             {
                 options.DefaultModel = "nimble";
                 options.RouteUnspecifiedRequestsToDefaultModel = true;
             },
             configureServices: registrations =>
-                registrations.AddRldcOllamaSystemOneDecisionInference(
+                registrations.AddThemisOllamaSystemOneDecisionInference(
                     options => options.Endpoint = new Uri("http://localhost:11434/")));
-        services.AddRldcOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
+        services.AddThemisOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
         using var provider = services.BuildServiceProvider();
 
         var decisionProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
         var chatProvider = provider.GetRequiredService<IInferenceProvider>();
-        var decisionRouter = provider.GetRequiredService<RldcDecisionRouter>();
+        var decisionRouter = provider.GetRequiredService<ThemisDecisionRouter>();
 
         Assert.IsInstanceOfType<OllamaSystemOneDecisionInferenceProvider>(decisionProvider);
         Assert.IsInstanceOfType<OllamaInferenceProvider>(chatProvider);
@@ -267,7 +267,7 @@ public sealed class RldcServiceCollectionExtensionsTests
 
     private static string CreateBundle(string modelId)
     {
-        var directory = Path.Combine(Path.GetTempPath(), "rldc-tests", Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Path.GetTempPath(), "themis-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "model.onnx"), "fixture");
         File.WriteAllText(Path.Combine(directory, "weights.bin"), "fixture");

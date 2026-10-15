@@ -1,7 +1,7 @@
-using Rldc.Common.Interfaces;
+using Themis.Common.Interfaces;
 using System.Text.Json;
 
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Serializes and deserializes values using the shared JSON settings.</summary>
 internal sealed class JsonWrapper : IJsonWrapper

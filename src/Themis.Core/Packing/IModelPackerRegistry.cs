@@ -1,4 +1,4 @@
-namespace Rldc.Core.Packing;
+namespace Themis.Core.Packing;
 
 /// <summary>Resolves model packers by explicit format key.</summary>
 public interface IModelPackerRegistry

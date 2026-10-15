@@ -1,1 +1,1 @@
-namespace Rldc.Common.Metrics;
+namespace Themis.Common.Metrics;

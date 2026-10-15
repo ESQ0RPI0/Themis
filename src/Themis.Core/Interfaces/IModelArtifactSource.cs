@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Resolves remote model references into validated local artifacts.</summary>
 public interface IModelArtifactSource

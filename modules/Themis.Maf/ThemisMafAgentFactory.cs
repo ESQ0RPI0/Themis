@@ -1,10 +1,10 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
-namespace Rldc.Maf;
+namespace Themis.Maf;
 
-/// <summary>Creates Microsoft Agent Framework agents backed by Rldc.</summary>
-public sealed class RldcMafAgentFactory(IChatClient chatClient)
+/// <summary>Creates Microsoft Agent Framework agents backed by Themis.</summary>
+public sealed class ThemisMafAgentFactory(IChatClient chatClient)
 {
     private readonly IChatClient _chatClient = chatClient ?? throw new ArgumentNullException(nameof(chatClient));
 

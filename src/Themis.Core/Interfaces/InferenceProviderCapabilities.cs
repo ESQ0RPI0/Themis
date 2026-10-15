@@ -1,4 +1,4 @@
-namespace Rldc.Core.Interfaces;
+namespace Themis.Core.Interfaces;
 
 /// <summary>Describes optional capabilities supported by a conversational inference provider.</summary>
 /// <param name="SupportsTools">Whether the provider accepts tools and returns tool calls.</param>

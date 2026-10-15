@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Represents RoutingMetadata data exchanged by the library.</summary>
 /// <param name="Model">Gets the Model value.</param>

@@ -1,14 +1,14 @@
 using System.Text.Json;
 using Microsoft.ML.Tokenizers;
 
-namespace Rldc.Inference.Tokenizers;
+namespace Themis.Inference.Tokenizers;
 
-/// <summary>Owns the BPE tokenizer and special-token IDs used by Rldc Laya inference.</summary>
-internal sealed class RldcLayaTokenizer
+/// <summary>Owns the BPE tokenizer and special-token IDs used by Themis Laya inference.</summary>
+internal sealed class ThemisLayaTokenizer
 {
     private readonly BpeTokenizer _tokenizer;
 
-    private RldcLayaTokenizer(
+    private ThemisLayaTokenizer(
         BpeTokenizer tokenizer,
         int clsTokenId,
         int sepTokenId,
@@ -43,7 +43,7 @@ internal sealed class RldcLayaTokenizer
     /// <summary>Loads the BPE tokenizer and required Laya special-token IDs.</summary>
     /// <param name="tokenizerPath">Path to the Hugging Face tokenizer JSON file.</param>
     /// <returns>The initialized Laya tokenizer.</returns>
-    public static RldcLayaTokenizer Load(string tokenizerPath)
+    public static ThemisLayaTokenizer Load(string tokenizerPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
         var root = document.RootElement;
@@ -65,7 +65,7 @@ internal sealed class RldcLayaTokenizer
                     ? id
                     : throw new InvalidDataException($"Laya tokenizer is missing required token '{token}'.");
 
-        return new RldcLayaTokenizer(
+        return new ThemisLayaTokenizer(
             BpeTokenizerLoader.Load(root),
             FindTokenId("[CLS]"),
             FindTokenId("[SEP]"),

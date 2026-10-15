@@ -1,7 +1,7 @@
-# Rldc.Engine
+# Themis.Engine
 
-`Rldc.Engine` is an in-repository orchestration and example layer over the
-existing RLDC decision router. It is not prepared for NuGet packaging.
+`Themis.Engine` is an in-repository orchestration and example layer over the
+existing Themis decision router. It is not prepared for NuGet packaging.
 
 ## Attributes
 
@@ -21,7 +21,7 @@ text, answer values, or runtime options.
 
 ## Mapping and handling
 
-Register RLDC services and Engine services. Configure a named scenario by
+Register Themis services and Engine services. Configure a named scenario by
 selecting an input member and supplying a callback that creates its decision
 request. The callback can resolve runtime criteria and other application
 services from the `IServiceProvider` supplied by its overload.
@@ -30,12 +30,12 @@ services from the `IServiceProvider` supplied by its overload.
 [Mapping]
 public sealed record Ticket(string Id, string Description);
 
-services.AddRldc(options => options.Model = "laya-production");
-services.AddRldcEngine();
+services.AddThemis(options => options.Model = "laya-production");
+services.AddThemisEngine();
 
 var ticket = new Ticket("T-42", "Customer cannot access the account.");
 services.AddScoped(_ => new TicketQueueOptions(["billing", "support"]));
-var mapper = serviceProvider.GetRequiredService<IRldcMapper<Ticket>>();
+var mapper = serviceProvider.GetRequiredService<IThemisMapper<Ticket>>();
 mapper.CreateMap("triage")
     .ForMember(ticket => ticket.Description)
     .Map((ticket, description, _, services) =>
@@ -51,27 +51,27 @@ mapper.CreateMap("triage")
                     "Select the best queue.",
                     JsonSerializer.SerializeToElement(choices))
             });
-        return new RldcMappingContract<Ticket>(request, "queue");
+        return new ThemisMappingContract<Ticket>(request, "queue");
     })
     .Complete();
 
 using var engineScope = serviceProvider.CreateScope();
-var result = await engineScope.ServiceProvider.GetRequiredService<IRldcHandler>()
+var result = await engineScope.ServiceProvider.GetRequiredService<IThemisHandler>()
     .HandleOneDetailedAsync(ticket, "triage");
 ```
 
 `TicketQueueOptions` is an application-owned scoped service containing the
 available routing choices.
 
-Each `RldcMappingContract<TInput>` carries its `DecisionRequest`, an answer
+Each `ThemisMappingContract<TInput>` carries its `DecisionRequest`, an answer
 selector that returns a `DecisionAnswer` subtype, and optional pre-handling
 check and post-handling callback. The pre-handling check receives
 the active scope's `IServiceProvider` and a snapshot of answers already
 handled; returning `false` skips that mapped request. The post-handling
 callback receives the completed mapping result, the same `IServiceProvider`,
 and a snapshot including the new answer. It may return
-`RldcCommandDirective.BreakCurrentSequence`. Both checks are exposed on
-`RldcMappingResult<TInput>` and evaluated by the scoped command service. The processor
+`ThemisCommandDirective.BreakCurrentSequence`. Both checks are exposed on
+`ThemisMappingResult<TInput>` and evaluated by the scoped command service. The processor
 stops that command's input enumeration and continues with later queued
 commands when directed to break.
 
@@ -79,7 +79,7 @@ commands when directed to break.
 with `.Map(...)` and optional `.PreHandling(...)` / `.PostHandling(...)`, then
 call `.Complete()` to add that member's mapping contract factory to the named
 scenario. The returned mapping builder can then configure another property
-under the same key. `IRldcMapper<TInput>` is an open-generic DI service, so
+under the same key. `IThemisMapper<TInput>` is an open-generic DI service, so
 each closed input type receives its own mapper instance.
 
 When a call key is omitted, the Engine can infer the mapping only if exactly

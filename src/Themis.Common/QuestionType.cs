@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-namespace Rldc.Common;
+namespace Themis.Common;
 
 /// <summary>Identifies the supported decision answer shapes.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
