@@ -35,11 +35,27 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
+| `Themis.Ai.Skills` | Optional, content-only agent skills for Copilot CLI, Claude Code, and compatible tools; not a runtime dependency. |
 
-The packages target .NET 10; `Themis.Inference.WinML` targets Windows. The
-repository also contains `Themis.Engine` (application-input mapping and queued
-command handling) and `Themis.ModelTools` (model packing and local diagnostics).
-Those projects are not published as NuGet packages.
+The runtime packages target .NET 10; `Themis.Inference.WinML` targets Windows.
+`Themis.Ai.Skills` contains portable instructions only and has no runtime
+assemblies or dependencies. The repository also contains `Themis.Engine`
+(application-input mapping and queued command handling) and `Themis.ModelTools`
+(model packing and local diagnostics). Those projects are not published as
+NuGet packages.
+
+### Install agent skills
+
+Install `Themis.Ai.Skills` from NuGet, then copy a complete skill folder from
+the package's `contentFiles/any/any/skills` directory into a location recognized
+by your agent. The package does not automatically change project files or
+agent settings.
+
+For Copilot CLI, use `copilot skill add <skill-directory>` or copy the folder
+to `.github/skills`, `.claude/skills`, or `.agents/skills` in a project. For
+Claude Code, copy it to `.claude/skills` in a project or `~/.claude/skills` for
+user-level use. The package README includes the package-cache path and complete
+installation steps.
 
 ## Legacy package migration
 

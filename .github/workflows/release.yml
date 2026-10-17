@@ -88,6 +88,8 @@ jobs:
         env:
           PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
         run: python .ci/release.py pack
+      - name: Validate agent skills package
+        run: python .ci/check_agent_skills_package.py ./artifacts/packages
       - name: Authenticate to NuGet.org
         id: nuget-login
         uses: NuGet/login@v1

@@ -25,6 +25,15 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_agent_skills_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj",
+                "Themis.Ai.Skills",
+            ),
+            PACKAGES,
+        )
+
     def test_release_marker_alone_releases_current_version(self) -> None:
         plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] publish package"])
         self.assertTrue(plan.has_release)

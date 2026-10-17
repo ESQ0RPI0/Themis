@@ -14,6 +14,10 @@ Copy this entire folder, keeping the directory name
 - `%USERPROFILE%\.copilot\skills\onnx-cpu-gpu-inference` for user-level use.
 - `<target-repository>\.github\skills\onnx-cpu-gpu-inference` for
   repository-level use.
+- `%USERPROFILE%\.claude\skills\onnx-cpu-gpu-inference` for Claude Code
+  user-level use, or `<target-repository>\.claude\skills\onnx-cpu-gpu-inference`
+  for repository-level use.
 
 The `SKILL.md` front-matter name matches the folder name. `SKILL.md` contains
-the actionable workflow and provider-validation requirements.
+the actionable workflow and provider-validation requirements. The same folder
+is also distributed in the optional `Themis.Ai.Skills` NuGet package.

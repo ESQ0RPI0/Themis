@@ -30,6 +30,7 @@ PACKAGES = (
     ("src/Themis/Themis.csproj", "Themis"),
     ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),
     ("src/Themis.Inference.WinML/Themis.Inference.WinML.csproj", "Themis.Inference.WinML"),
+    ("supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj", "Themis.Ai.Skills"),
 )
 
 

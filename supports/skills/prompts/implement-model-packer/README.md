@@ -19,7 +19,11 @@ to either:
 - `%USERPROFILE%\.copilot\skills\implement-model-packer` for user-level use.
 - `<target-repository>\.github\skills\implement-model-packer` for
   repository-level use.
+- `%USERPROFILE%\.claude\skills\implement-model-packer` for Claude Code
+  user-level use, or `<target-repository>\.claude\skills\implement-model-packer`
+  for repository-level use.
 
 The `SKILL.md` front-matter name matches the folder name. This README is
 orientation; `SKILL.md` contains the actionable instructions the agent should
-follow.
+follow. The same folder is also distributed in the optional
+`Themis.Ai.Skills` NuGet package.
