@@ -1,10 +1,10 @@
 # ONNX CPU/GPU inference
 
 This transferable Copilot skill guides diagnosis, implementation, and validation
-of .NET ONNX inference on CPU and GPU execution providers. It describes the
-current Themis runtime/session boundaries and test strategy as a repository
-reference, while requiring every model-specific detail to be verified before
-reuse.
+of .NET ONNX inference on CPU and GPU execution providers, including
+provider-specific policies and vendor-package checks. It describes the current
+Themis runtime/session boundaries and test strategy as a repository reference,
+while requiring every model-specific detail to be verified before reuse.
 
 ## Transfer
 

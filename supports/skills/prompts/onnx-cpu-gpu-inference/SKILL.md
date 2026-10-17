@@ -1,6 +1,6 @@
 ---
 name: onnx-cpu-gpu-inference
-description: "Diagnose, implement, and validate .NET ONNX inference across CPU and GPU execution providers, including Windows ML and DirectML."
+description: "Diagnose, implement, and validate .NET ONNX inference across CPU and GPU execution providers, including provider-specific configuration and vendor integrations."
 ---
 
 # ONNX CPU/GPU inference
@@ -32,15 +32,26 @@ For an implementation task, deliver a focused fix, tests for the affected provid
 The paths and behavior below describe the current Themis implementation. Use them to locate relevant code in Themis; for other repositories, discover the equivalent contracts and verify every detail before applying it.
 
 - `Themis.Inference\Providers\OnnxDecisionInferenceProvider.cs` owns the validated artifact bundle, loads the tokenizer selected by the manifest contract, dispatches Laya, Transformers sequence-classification, and typed-head contracts, maps outputs, and coordinates active inference with disposal.
-- `Themis.Inference\Providers\OnnxInferenceSessionExecutor.cs` lazily creates the ONNX session, selects eligible execution providers from runtime preferences, runs the session, and owns `RunOptions` and synchronization gates.
+- `Themis.Inference\Providers\OnnxInferenceSessionExecutor.cs` lazily creates the ONNX session, selects eligible execution-provider devices from runtime preferences, applies registered policies, runs the session, and owns `RunOptions` and synchronization gates.
+- `Themis.Inference\Providers\IOnnxExecutionProviderPolicy.cs` is the provider-specific extension point for selection priority, provider options, session settings, worker-thread execution, and serialized runs. `AddThemisOnnxExecutionProviderPolicy<TPolicy>()` registers policies consumed by Themis' local and remote ONNX providers.
 - `Themis.Inference\Providers\OnnxInferenceRuntimeInitializer.cs` leaves the standard ONNX Runtime setup in place. `Themis.Inference.WinML\WinMlInferenceRuntimeInitializer.cs` registers certified Windows ML execution providers. `AddThemisWinML()` defaults to requiring an accelerator.
-- `InferenceRuntimeConfiguration` is runtime-neutral. `RuntimeDefault` leaves provider selection to ONNX Runtime. `PreferAccelerator` considers GPU/NPU devices and permits the default runtime when none is found. `RequireAccelerator` requires GPU/NPU; `RequireGpu` requires a GPU. When explicitly selecting a device, Themis prefers DirectML among eligible devices. Confirm the repository's current enum and selection code before repeating these semantics.
+- `InferenceRuntimeConfiguration` is runtime-neutral. `RuntimeDefault` leaves provider selection to ONNX Runtime. `PreferAccelerator` considers GPU/NPU devices and permits the default runtime when none is found. `RequireAccelerator` requires GPU/NPU; `RequireGpu` requires a GPU. DirectML has a built-in selection priority; another provider package can register a policy with a higher or lower priority. Confirm the repository's current enum and selection code before repeating these semantics.
 - The session executor applies `ProfileFilePrefix` by enabling ONNX Runtime profiling on session options. For an explicit device preference, it enumerates ONNX Runtime execution-provider devices and appends the selected device. A missing device falls back only for `PreferAccelerator`; required accelerator/GPU preferences fail explicitly.
-- DirectML-only session options in the current executor are basic graph optimization, sequential execution, disabled memory patterns, and any supplied free-dimension overrides. Laya passes a `batch_size = 1` override; do not apply it to another contract without model evidence.
-- CPU `RunAndCollectAsync` invokes synchronous `session.Run` directly. CPU preallocated-`OrtValue` execution runs synchronous `session.Run` through a worker task. DirectML execution uses synchronous runs on worker tasks serialized by a semaphore. Cancellation can stop setup or waiting/scheduling, but cannot interrupt a synchronous ONNX call already in progress.
+- `DirectMlOnnxExecutionProviderPolicy` applies basic graph optimization, sequential execution, disabled memory patterns, supplied free-dimension overrides, and serialized worker-thread execution. Laya passes a `batch_size = 1` override; do not apply it to another contract without model evidence. Other providers use their registered policy or generic session defaults.
+- CPU `RunAndCollectAsync` invokes synchronous `session.Run` directly. Preallocated-`OrtValue` execution runs synchronous `session.Run` through a worker task. Provider policies can request worker-thread or serialized execution. Cancellation can stop setup or waiting/scheduling, but cannot interrupt a synchronous ONNX call already in progress.
 - The provider's active-inference tracking ensures disposal waits for running calls before disposing the session, run options, and owned bundle. Preserve ownership and provider lifecycle if extracting or changing runtime components.
 - Laya inference processes multiple questions one at a time because the current exported graph has batch-one internal assumptions. That is a model-specific workaround, not a general ONNX batching rule.
 - Current contract-specific input paths are distinct: Transformers sequence classification uses BPE token IDs, attention masks, optional token-type IDs, and one logits output; typed-head ONNX uses named tensor inputs and maps choice, score, and noul logits; Laya uses its Laya tokenizer, token/attention tensors, marker positions/masks, question-type IDs, and decision logits. Re-read each contract before reusing its tensor layout.
+
+## Extending ONNX execution providers
+
+- Treat ONNX Runtime execution providers as separate integrations. Windows ML/DirectML, NVIDIA CUDA or TensorRT, Qualcomm QNN, and other providers can differ in native package assets, registration APIs, runtime options, graph partitioning, device selection, and run concurrency. Mention these as candidates only; do not imply they ship with Themis unless the repository has a tested package for them.
+- For Themis ONNX contracts, keep model/tokenizer/tensor and typed-answer behavior in the inference contract. A provider package should register its runtime initializer and implement `IOnnxExecutionProviderPolicy`; do not add vendor checks to input construction or answer mapping.
+- Give each optional provider package ownership of its native dependencies, supported OS/architecture/RIDs, provider options, session configuration, selection priority, and concurrency rules. Avoid adding CUDA/QNN/TensorRT libraries to the CPU/base package.
+- Check the provider's current ONNX Runtime compatibility and installation docs. Compare the managed/native runtime versions actually selected in the consumer output, and inspect packed nuspec runtime/native asset exclusions or inclusions.
+- When several accelerators are registered, verify which device the selection policy chooses. Provider priorities must be explicit and deterministic; preserve `RuntimeDefault`, `PreferAccelerator`, `RequireAccelerator`, and `RequireGpu` semantics.
+- Test the shared model contract on CPU and each claimed provider separately. Profile required graph nodes, assert their actual `provider` assignment, and retain legitimate CPU partitioning for unsupported nodes. Do not claim CUDA, TensorRT, QNN, or any other vendor works from API shape or compilation alone.
+- For a non-ONNX runtime, use a custom `IDecisionInferenceProvider` rather than the ONNX execution-provider policy. Keep vendor-native runtimes behind optional packages and preserve the same typed decision contract.
 
 ## Current Laya math and model-bound defaults
 

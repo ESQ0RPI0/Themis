@@ -158,6 +158,27 @@ reader/validator as needed. Register custom services through the `AddThemis`
 your provider expects. Existing abstractions are extension points, not a
 promise that the built-in manifest loader will accept arbitrary fields.
 
+For an ONNX model using an additional ONNX Runtime execution provider, register
+an `IInferenceRuntimeInitializer` that makes that provider available and an
+`IOnnxExecutionProviderPolicy` for its selection priority, provider options,
+session settings, and any worker-thread or serialized-run requirements. Add
+the policy through `AddThemisOnnxExecutionProviderPolicy<TPolicy>()`; the
+composition root passes registered policies to local and remote ONNX providers.
+Use `PreferAccelerator`, `RequireAccelerator`, or `RequireGpu` when the policy
+must explicitly select a discovered device; `RuntimeDefault` deliberately
+leaves selection and session creation to ONNX Runtime.
+The built-in DirectML policy preserves DirectML's current session and
+serialized-run requirements. Unrecognized execution providers use the generic
+ONNX session defaults; they are not automatically validated or supported by
+Themis.
+
+This boundary allows optional provider packages for technologies such as
+NVIDIA CUDA/TensorRT or Qualcomm QNN without putting their native dependencies
+in the base package. A vendor package should own its runtime registration,
+provider policy, platform/RID constraints, and hardware-specific tests. For a
+non-ONNX runtime, implement `IDecisionInferenceProvider` instead of forcing it
+through the ONNX policy interface.
+
 ```csharp
 services.AddThemis(
     options =>

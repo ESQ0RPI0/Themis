@@ -3,6 +3,7 @@
 This content-only NuGet package provides Themis' portable agent skills:
 
 - `implement-model-packer`
+- `implement-inference-provider`
 - `onnx-cpu-gpu-inference`
 - `solution-quality`
 

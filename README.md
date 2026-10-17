@@ -37,6 +37,16 @@ transitively. Add another package only when you need that integration:
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
 | `Themis.Ai.Skills` | Optional, content-only agent skills for Copilot CLI, Claude Code, and compatible tools; not a runtime dependency. |
 
+## Package support
+
+If a Themis NuGet package has a restore, build, or runtime problem, please open
+an issue in the [Rldc issue tracker](https://github.com/ESQ0RPI0/Rldc/issues).
+Include the package ID and version, target framework, operating system, and the
+relevant error message. For accelerator issues, also include the execution
+provider, ONNX Runtime package, GPU/NPU model, and driver version. The
+maintainer's [GitHub profile](https://github.com/ESQ0RPI0) is linked from every
+NuGet package's project metadata.
+
 The runtime packages target .NET 10; `Themis.Inference.WinML` targets Windows.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
 assemblies or dependencies. The repository also contains `Themis.Engine`
@@ -159,7 +169,7 @@ matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
-`ESQ0RPI0`, repository `Themis`, workflow file `release.yml`, and GitHub
+`ESQ0RPI0`, repository `Rldc`, workflow file `release.yml`, and GitHub
 environment `release`. Add the NuGet.org profile username as the repository
 secret `NUGET_USER`; no long-lived NuGet API key is stored in GitHub. Protect
 the `master` branch and allow the GitHub Actions bot to push the workflow's

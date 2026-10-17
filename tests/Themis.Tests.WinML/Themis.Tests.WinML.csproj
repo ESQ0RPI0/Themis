@@ -10,6 +10,9 @@
 
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.5.1" />
+    <!-- Preserve the Windows ML runtime selected by the WinML package reference. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" ExcludeAssets="runtime;native" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.31.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>

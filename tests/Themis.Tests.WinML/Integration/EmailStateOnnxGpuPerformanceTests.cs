@@ -49,15 +49,13 @@ public sealed class EmailStateOnnxGpuPerformanceTests
     {
         Assert.IsGreaterThan(0, iterations);
         var providerSetupStopwatch = Stopwatch.StartNew();
+        (string[] GpuProviderNames, string[] CatalogProviderStates, string[] RegisteredDeviceNames) gpuDiscovery;
         string[] gpuProviderNames;
         try
         {
-            await ExecutionProviderCatalog.GetDefault().EnsureAndRegisterCertifiedAsync();
+            gpuDiscovery = await GpuExecutionProviderTestSupport.EnsureRegisteredAsync();
             providerSetupStopwatch.Stop();
-            gpuProviderNames = OrtEnv.Instance().GetEpDevices()
-                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
-                .Select(static device => device.EpName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+            gpuProviderNames = gpuDiscovery.GpuProviderNames
                 .Where(providerName => requiredProviderName is null ||
                     providerName.Equals(requiredProviderName, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
@@ -71,10 +69,9 @@ public sealed class EmailStateOnnxGpuPerformanceTests
 
         if (gpuProviderNames.Length == 0)
         {
-            var requirement = requiredProviderName is null
-                ? "Windows ML did not register a GPU execution provider on this machine."
-                : $"Windows ML did not register the {requiredProviderName} GPU execution provider on this machine.";
-            Assert.Inconclusive(requirement);
+            Assert.Inconclusive(GpuExecutionProviderTestSupport.DescribeUnavailable(
+                requiredProviderName,
+                gpuDiscovery));
             return;
         }
 
@@ -85,6 +82,9 @@ public sealed class EmailStateOnnxGpuPerformanceTests
             LayaIntegrationModelVariant.Default);
         var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         modelPreparationStopwatch.Stop();
+        var maxOptions = bundle.Manifest.LayaModelContract?.MaxOptions
+            ?? throw new InvalidDataException("The GPU benchmark requires a Laya ONNX model contract.");
+        var options = Options.Take(Math.Min(Options.Length, maxOptions)).ToArray();
         var afterProviderLoad = MemorySnapshot.Capture(process);
         var services = new ServiceCollection();
         services.AddThemisWinML(new InferenceRuntimeConfiguration
@@ -97,7 +97,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
             new RunOptions(),
             serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>());
         var modelId = bundle.Manifest.ModelId;
-        var warmupRequest = CreateChoiceRequest(Options);
+        var warmupRequest = CreateChoiceRequest(options);
         var warmupStopwatch = Stopwatch.StartNew();
         for (var index = 0; index < WarmInferenceCount; index++)
         {
@@ -119,9 +119,9 @@ public sealed class EmailStateOnnxGpuPerformanceTests
             "iteration,usage_latency_ms,wall_latency_ms,selected_choice,selected_probability,option_order");
 
         var random = new Random(1729);
-        var countsByPosition = new int[Options.Length, Options.Length];
-        var selectedByPosition = new int[Options.Length, Options.Length];
-        var probabilitySumsByPosition = new double[Options.Length, Options.Length];
+        var countsByPosition = new int[options.Length, options.Length];
+        var selectedByPosition = new int[options.Length, options.Length];
+        var probabilitySumsByPosition = new double[options.Length, options.Length];
         var usageLatencies = new double[iterations];
         var wallLatencies = new double[iterations];
         var memorySamples = new List<MemorySample>
@@ -136,7 +136,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
 
         for (var iteration = 0; iteration < iterations; iteration++)
         {
-            var orderedOptions = Options.ToArray();
+            var orderedOptions = options.ToArray();
             Shuffle(orderedOptions, random);
             var stopwatch = Stopwatch.StartNew();
             var response = await inferenceProvider.InferAsync(
@@ -153,7 +153,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
             totalWallLatency += wallLatency;
             for (var position = 0; position < orderedOptions.Length; position++)
             {
-                var optionIndex = Array.IndexOf(Options, orderedOptions[position]);
+                var optionIndex = Array.IndexOf(options, orderedOptions[position]);
                 var probability = answer.Probabilities[orderedOptions[position]];
                 countsByPosition[position, optionIndex]++;
                 probabilitySumsByPosition[position, optionIndex] += probability;
@@ -198,16 +198,16 @@ public sealed class EmailStateOnnxGpuPerformanceTests
             $"wall_latency_ms_min={sortedWallLatencies[0]:F3},p95={Percentile(sortedWallLatencies):F3},max={sortedWallLatencies[^1]:F3}"));
         WriteMemorySummary(baseline, memorySamples, iterations);
         TestContext.WriteLine("position,option,appearances,selected,selection_rate,mean_probability");
-        for (var position = 0; position < Options.Length; position++)
+        for (var position = 0; position < options.Length; position++)
         {
-            for (var optionIndex = 0; optionIndex < Options.Length; optionIndex++)
+            for (var optionIndex = 0; optionIndex < options.Length; optionIndex++)
             {
                 var count = countsByPosition[position, optionIndex];
                 if (count == 0)
                     continue;
 
                 TestContext.WriteLine(FormattableString.Invariant(
-                    $"{position + 1},{Options[optionIndex]},{count},{selectedByPosition[position, optionIndex]},{(double)selectedByPosition[position, optionIndex] / count:F4},{probabilitySumsByPosition[position, optionIndex] / count:F6}"));
+                    $"{position + 1},{options[optionIndex]},{count},{selectedByPosition[position, optionIndex]},{(double)selectedByPosition[position, optionIndex] / count:F4},{probabilitySumsByPosition[position, optionIndex] / count:F6}"));
             }
         }
     }

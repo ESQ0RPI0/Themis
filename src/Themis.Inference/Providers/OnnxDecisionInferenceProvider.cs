@@ -24,7 +24,6 @@ public sealed class OnnxDecisionInferenceProvider :
     IDecisionInferenceBatchInitializer,
     IDisposable
 {
-    private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
     private static readonly ActivitySource DiagnosticActivities = new("Themis.Inference.Onnx");
     private readonly InferenceArtifactBundle _bundle;
     private readonly OnnxInferenceSessionExecutor _sessionExecutor;
@@ -44,7 +43,7 @@ public sealed class OnnxDecisionInferenceProvider :
     /// <param name="bundle">Validated artifact bundle.</param>
     /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
     public OnnxDecisionInferenceProvider(InferenceArtifactBundle bundle, RunOptions runOptions)
-        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer(), null)
+        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer(), null, null)
     {
     }
 
@@ -56,7 +55,7 @@ public sealed class OnnxDecisionInferenceProvider :
         InferenceArtifactBundle bundle,
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer)
-        : this(bundle, runOptions, runtimeInitializer, null)
+        : this(bundle, runOptions, runtimeInitializer, null, null)
     {
     }
 
@@ -70,6 +69,22 @@ public sealed class OnnxDecisionInferenceProvider :
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory)
+        : this(bundle, runOptions, runtimeInitializer, loggerFactory, null)
+    {
+    }
+
+    /// <summary>Initializes an ONNX provider with additional execution-provider policies.</summary>
+    /// <param name="bundle">Validated artifact bundle.</param>
+    /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the session is created.</param>
+    /// <param name="loggerFactory">Optional factory used to create provider and session loggers.</param>
+    /// <param name="executionProviderPolicies">Optional provider-specific selection, session, and run policies.</param>
+    public OnnxDecisionInferenceProvider(
+        InferenceArtifactBundle bundle,
+        RunOptions runOptions,
+        IInferenceRuntimeInitializer runtimeInitializer,
+        ILoggerFactory? loggerFactory,
+        IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies)
     {
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
         _logger = loggerFactory?.CreateLogger<OnnxDecisionInferenceProvider>()
@@ -112,7 +127,8 @@ public sealed class OnnxDecisionInferenceProvider :
                 freeDimensionOverrides,
                 ModelId,
                 loggerFactory?.CreateLogger<OnnxInferenceSessionExecutor>()
-                    ?? NullLogger<OnnxInferenceSessionExecutor>.Instance);
+                    ?? NullLogger<OnnxInferenceSessionExecutor>.Instance,
+                executionProviderPolicies);
             if (_logger.IsEnabled(LogLevel.Information))
                 _logger.LogInformation(
                     "Loaded ONNX inference bundle {ModelId} with contract {ContractType}",
@@ -483,9 +499,7 @@ public sealed class OnnxDecisionInferenceProvider :
         }
 
         activity?.SetTag("session_created", _sessionExecutor.HasSession);
-        activity?.SetTag(
-            "execution_provider",
-            _sessionExecutor.UsesDirectMl ? DirectMlExecutionProviderName : "CPU");
+        activity?.SetTag("execution_provider", _sessionExecutor.ExecutionProviderName);
         try
         {
             try

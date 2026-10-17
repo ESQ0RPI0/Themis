@@ -8,19 +8,19 @@ namespace Themis.Inference.Providers;
 /// <summary>Creates and executes an ONNX session using the configured runtime provider.</summary>
 internal sealed class OnnxInferenceSessionExecutor : IDisposable
 {
-    private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
     private static readonly ActivitySource DiagnosticActivities = new("Themis.Inference.Onnx");
     private readonly string _modelPath;
     private readonly IInferenceRuntimeInitializer _runtimeInitializer;
     private readonly InferenceRuntimeConfiguration _runtimeConfiguration;
     private readonly IReadOnlyDictionary<string, long> _freeDimensionOverrides;
+    private readonly IReadOnlyDictionary<string, IOnnxExecutionProviderPolicy> _executionProviderPolicies;
     private readonly RunOptions _runOptions;
     private readonly string _modelId;
     private readonly ILogger<OnnxInferenceSessionExecutor> _logger;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
-    private readonly SemaphoreSlim _directMlRunGate = new(1, 1);
+    private readonly SemaphoreSlim _serializedRunGate = new(1, 1);
     private InferenceSession? _session;
-    private bool _usesDirectMl;
+    private IOnnxExecutionProviderPolicy? _executionProviderPolicy;
     private string _executionProviderName = "RuntimeDefault";
     private bool _disposed;
 
@@ -29,9 +29,10 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
     /// <param name="runOptions">Options for ONNX session runs. Ownership transfers to the executor.</param>
     /// <param name="runtimeInitializer">Runtime initialization performed before creating the session.</param>
     /// <param name="runtimeConfiguration">Device-selection and profiling configuration.</param>
-    /// <param name="freeDimensionOverrides">Optional named dimensions fixed for DirectML session creation.</param>
+    /// <param name="freeDimensionOverrides">Optional model dimensions used by a selected provider policy.</param>
     /// <param name="modelId">Identifier used for structured runtime events.</param>
     /// <param name="logger">Logger for session lifecycle and execution events.</param>
+    /// <param name="executionProviderPolicies">Optional provider-specific session and run policies.</param>
     public OnnxInferenceSessionExecutor(
         string modelPath,
         RunOptions runOptions,
@@ -39,7 +40,8 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         InferenceRuntimeConfiguration runtimeConfiguration,
         IReadOnlyDictionary<string, long>? freeDimensionOverrides,
         string modelId,
-        ILogger<OnnxInferenceSessionExecutor> logger)
+        ILogger<OnnxInferenceSessionExecutor> logger,
+        IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         _modelPath = modelPath;
@@ -53,6 +55,21 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         _freeDimensionOverrides = freeDimensionOverrides is null
             ? new Dictionary<string, long>(StringComparer.Ordinal)
             : new Dictionary<string, long>(freeDimensionOverrides, StringComparer.Ordinal);
+        var policies = new Dictionary<string, IOnnxExecutionProviderPolicy>(StringComparer.OrdinalIgnoreCase);
+        foreach (var policy in executionProviderPolicies ?? [])
+        {
+            ArgumentNullException.ThrowIfNull(policy);
+            ArgumentException.ThrowIfNullOrWhiteSpace(policy.ExecutionProviderName);
+            if (!policies.TryAdd(policy.ExecutionProviderName, policy))
+                throw new ArgumentException(
+                    $"More than one policy was registered for execution provider '{policy.ExecutionProviderName}'.",
+                    nameof(executionProviderPolicies));
+        }
+
+        policies.TryAdd(
+            DirectMlOnnxExecutionProviderPolicy.ProviderName,
+            new DirectMlOnnxExecutionProviderPolicy());
+        _executionProviderPolicies = policies;
         if (_freeDimensionOverrides.Any(static dimension =>
                 string.IsNullOrWhiteSpace(dimension.Key) || dimension.Value <= 0))
             throw new ArgumentException(
@@ -60,8 +77,8 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
                 nameof(freeDimensionOverrides));
     }
 
-    /// <summary>Gets whether the session is using the DirectML execution provider.</summary>
-    public bool UsesDirectMl => _usesDirectMl;
+    /// <summary>Gets the selected execution-provider name, or the runtime-default marker before session creation.</summary>
+    public string ExecutionProviderName => _executionProviderName;
 
     /// <summary>Gets whether an ONNX session has been created.</summary>
     public bool HasSession => _session is not null;
@@ -129,12 +146,9 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(inputs);
         using var activity = DiagnosticActivities.StartActivity("Session.RunAndCollect");
-        activity?.SetTag("execution_provider", _usesDirectMl ? DirectMlExecutionProviderName : "CPU");
+        activity?.SetTag("execution_provider", _executionProviderName);
         activity?.SetTag("input_count", inputs.Count);
-        if (!_usesDirectMl)
-            return RunAndCollect(session, inputs);
-
-        return await RunDirectMlSyncAsync(
+        return await RunWithExecutionProviderPolicyAsync(
             () => RunAndCollect(session, inputs),
             cancellationToken).ConfigureAwait(false);
     }
@@ -161,24 +175,17 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         ArgumentNullException.ThrowIfNull(outputNames);
         ArgumentNullException.ThrowIfNull(outputValues);
         using var activity = DiagnosticActivities.StartActivity("Session.RunIntoOutputValues");
-        activity?.SetTag("execution_provider", _usesDirectMl ? DirectMlExecutionProviderName : "CPU");
+        activity?.SetTag("execution_provider", _executionProviderName);
         activity?.SetTag("input_count", inputNames.Count);
         activity?.SetTag("output_count", outputNames.Count);
-        if (!_usesDirectMl)
-        {
-            await Task.Run(
-                () => RunIntoOutputValues(session, inputNames, inputValues, outputNames, outputValues),
-                cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        await RunDirectMlSyncAsync(
+        await RunWithExecutionProviderPolicyAsync(
             () =>
             {
                 RunIntoOutputValues(session, inputNames, inputValues, outputNames, outputValues);
                 return true;
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            forceWorkerThread: true).ConfigureAwait(false);
     }
 
     /// <summary>Disposes the session, run options, and synchronization gates.</summary>
@@ -208,7 +215,7 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
                     }
                     finally
                     {
-                        _directMlRunGate.Dispose();
+                        _serializedRunGate.Dispose();
                     }
                 }
             }
@@ -234,8 +241,7 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         var ortEnvironment = OrtEnv.Instance();
         var selectedDevice = ortEnvironment.GetEpDevices()
             .Where(device => IsEligibleDevice(device, _runtimeConfiguration.ExecutionPreference))
-            .OrderByDescending(static device =>
-                device.EpName.Equals(DirectMlExecutionProviderName, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(device => GetPolicy(device.EpName)?.GetSelectionPriority(device) ?? 0)
             .ThenByDescending(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
             .FirstOrDefault();
 
@@ -254,28 +260,29 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
                 $"'{_runtimeConfiguration.ExecutionPreference}'.");
         }
 
-        var usesDirectMl = selectedDevice.EpName.Equals(
-            DirectMlExecutionProviderName,
-            StringComparison.OrdinalIgnoreCase);
-        if (usesDirectMl)
-        {
-            // DirectML requires sequential execution and disabled memory patterns.
-            sessionOptions.GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_BASIC;
-            sessionOptions.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
-            sessionOptions.EnableMemoryPattern = false;
-            foreach (var (name, size) in _freeDimensionOverrides)
-                sessionOptions.AddFreeDimensionOverrideByName(name, size);
-        }
+        var executionProviderPolicy = GetPolicy(selectedDevice.EpName);
+        executionProviderPolicy?.ConfigureSessionOptions(
+            selectedDevice,
+            sessionOptions,
+            _freeDimensionOverrides);
+        var executionProviderOptions = executionProviderPolicy is null
+            ? new Dictionary<string, string>(StringComparer.Ordinal)
+            : executionProviderPolicy.GetExecutionProviderOptions(selectedDevice)
+                ?? throw new InvalidOperationException(
+                    $"Policy for execution provider '{selectedDevice.EpName}' returned null options.");
 
         sessionOptions.AppendExecutionProvider(
             ortEnvironment,
             [selectedDevice],
-            new Dictionary<string, string>());
+            new Dictionary<string, string>(executionProviderOptions, StringComparer.Ordinal));
         var session = new InferenceSession(_modelPath, sessionOptions);
-        _usesDirectMl = usesDirectMl;
+        _executionProviderPolicy = executionProviderPolicy;
         _executionProviderName = selectedDevice.EpName;
         return session;
     }
+
+    private IOnnxExecutionProviderPolicy? GetPolicy(string executionProviderName) =>
+        _executionProviderPolicies.GetValueOrDefault(executionProviderName);
 
     private static IDisposableReadOnlyCollection<DisposableNamedOnnxValue> RunAndCollect(
         InferenceSession session,
@@ -296,16 +303,31 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         session.Run(_runOptions, inputNames, inputValues, outputNames, outputValues);
     }
 
-    private async Task<T> RunDirectMlSyncAsync<T>(Func<T> run, CancellationToken cancellationToken)
+    private async Task<T> RunWithExecutionProviderPolicyAsync<T>(
+        Func<T> run,
+        CancellationToken cancellationToken,
+        bool forceWorkerThread = false)
     {
-        await _directMlRunGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var policy = _executionProviderPolicy;
+        var runOnWorkerThread = forceWorkerThread || policy?.RunOnWorkerThread is true;
+        var serializeRuns = policy?.SerializeRuns is true;
+        if (!serializeRuns)
+        {
+            return runOnWorkerThread
+                ? await Task.Run(run, cancellationToken).ConfigureAwait(false)
+                : run();
+        }
+
+        await _serializedRunGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await Task.Run(run, cancellationToken).ConfigureAwait(false);
+            return runOnWorkerThread
+                ? await Task.Run(run, cancellationToken).ConfigureAwait(false)
+                : run();
         }
         finally
         {
-            _directMlRunGate.Release();
+            _serializedRunGate.Release();
         }
     }
 

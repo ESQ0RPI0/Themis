@@ -14,5 +14,6 @@ purpose and transfer steps.
 Available skills:
 
 - `implement-model-packer` guides format-specific `IModelPacker` implementation.
-- `onnx-cpu-gpu-inference` guides .NET ONNX provider/session work and CPU/GPU validation.
+- `implement-inference-provider` guides custom Themis inference providers, runtime registration, packaging, and validation.
+- `onnx-cpu-gpu-inference` guides .NET ONNX provider/session work, including vendor execution-provider integration and CPU/GPU validation.
 - `solution-quality` guides maintainable C# file layout and readable, business-focused tests.

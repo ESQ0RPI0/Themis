@@ -77,7 +77,8 @@ public static class ThemisServiceCollectionExtensions
                     bundle,
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
                     x.GetRequiredService<IInferenceRuntimeInitializer>(),
-                    x.GetService<ILoggerFactory>());
+                    x.GetService<ILoggerFactory>(),
+                    x.GetServices<IOnnxExecutionProviderPolicy>());
             }
 
             if (!string.IsNullOrWhiteSpace(options.Model))
@@ -89,7 +90,8 @@ public static class ThemisServiceCollectionExtensions
                         x.GetRequiredService<IModelArtifactSource>(),
                         reference,
                         x.GetRequiredService<IInferenceRuntimeInitializer>(),
-                        x.GetService<ILoggerFactory>());
+                        x.GetService<ILoggerFactory>(),
+                        x.GetServices<IOnnxExecutionProviderPolicy>());
                 }
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
@@ -98,7 +100,8 @@ public static class ThemisServiceCollectionExtensions
                     new InferenceArtifactBundleLoader().Load(localPath),
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
                     x.GetRequiredService<IInferenceRuntimeInitializer>(),
-                    x.GetService<ILoggerFactory>());
+                    x.GetService<ILoggerFactory>(),
+                    x.GetServices<IOnnxExecutionProviderPolicy>());
             }
 
             throw new InvalidOperationException(

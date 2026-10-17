@@ -46,15 +46,10 @@ public sealed class WinMlGpuIntegrationTests
     public async Task InferAsync_WhenGpuIsRequired_ReturnsTypedAnswersAndWaitsForInferenceBeforeDisposal()
     {
         // Arrange
-        string[] gpuProviderNames;
+        (string[] GpuProviderNames, string[] CatalogProviderStates, string[] RegisteredDeviceNames) gpuDiscovery;
         try
         {
-            await ExecutionProviderCatalog.GetDefault().EnsureAndRegisterCertifiedAsync();
-            gpuProviderNames = OrtEnv.Instance().GetEpDevices()
-                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
-                .Select(static device => device.EpName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            gpuDiscovery = await GpuExecutionProviderTestSupport.EnsureRegisteredAsync();
         }
         catch (Exception exception)
         {
@@ -63,9 +58,11 @@ public sealed class WinMlGpuIntegrationTests
             throw;
         }
 
-        if (gpuProviderNames.Length == 0)
+        if (gpuDiscovery.GpuProviderNames.Length == 0)
         {
-            Assert.Inconclusive("Windows ML did not register a GPU execution provider on this machine.");
+            Assert.Inconclusive(GpuExecutionProviderTestSupport.DescribeUnavailable(
+                null,
+                gpuDiscovery));
             return;
         }
 
@@ -130,12 +127,13 @@ public sealed class WinMlGpuIntegrationTests
             Assert.IsNotNull(profilePath, "ONNX Runtime did not produce a GPU profiling trace.");
             var executedProviders = ReadProfileProviders(profilePath);
             var usedGpuProviders = executedProviders
-                .Intersect(gpuProviderNames, StringComparer.OrdinalIgnoreCase)
+                .Intersect(gpuDiscovery.GpuProviderNames, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             Assert.IsGreaterThan(
                 0,
                 usedGpuProviders.Length,
-                $"No GPU provider executed model nodes. Available GPU providers: {string.Join(", ", gpuProviderNames)}; " +
+                $"No GPU provider executed model nodes. Available GPU providers: " +
+                $"{string.Join(", ", gpuDiscovery.GpuProviderNames)}; " +
                 $"profile providers: {string.Join(", ", executedProviders)}.");
         }
         catch (Exception exception)
@@ -156,25 +154,10 @@ public sealed class WinMlGpuIntegrationTests
     public async Task PredictBatchAsync_WhenGpuIsRequired_InfersIndependentRequestsOnTheSharedProvider()
     {
         // Arrange
-        string[] gpuProviderNames;
-        string[] catalogProviderStates;
-        string[] registeredDeviceNames;
+        (string[] GpuProviderNames, string[] CatalogProviderStates, string[] RegisteredDeviceNames) gpuDiscovery;
         try
         {
-            var providerCatalog = ExecutionProviderCatalog.GetDefault();
-            await providerCatalog.EnsureAndRegisterCertifiedAsync();
-            catalogProviderStates = providerCatalog.FindAllProviders()
-                .Select(static provider => $"{provider.Name}:{provider.ReadyState}")
-                .ToArray();
-            var registeredDevices = OrtEnv.Instance().GetEpDevices();
-            gpuProviderNames = registeredDevices
-                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
-                .Select(static device => device.EpName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            registeredDeviceNames = registeredDevices
-                .Select(static device => $"{device.EpName}:{device.HardwareDevice.Type}")
-                .ToArray();
+            gpuDiscovery = await GpuExecutionProviderTestSupport.EnsureRegisteredAsync();
         }
         catch (Exception exception)
         {
@@ -183,12 +166,11 @@ public sealed class WinMlGpuIntegrationTests
             throw;
         }
 
-        if (gpuProviderNames.Length == 0)
+        if (gpuDiscovery.GpuProviderNames.Length == 0)
         {
-            Assert.Inconclusive(
-                "Windows ML did not register a GPU execution provider on this machine. " +
-                $"Catalog providers: [{string.Join(", ", catalogProviderStates)}]; " +
-                $"ONNX Runtime devices: [{string.Join(", ", registeredDeviceNames)}].");
+            Assert.Inconclusive(GpuExecutionProviderTestSupport.DescribeUnavailable(
+                null,
+                gpuDiscovery));
             return;
         }
 
@@ -261,12 +243,13 @@ public sealed class WinMlGpuIntegrationTests
             Assert.IsNotNull(profilePath, "ONNX Runtime did not produce a GPU batch profiling trace.");
             var executedProviders = ReadProfileProviders(profilePath);
             var usedGpuProviders = executedProviders
-                .Intersect(gpuProviderNames, StringComparer.OrdinalIgnoreCase)
+                .Intersect(gpuDiscovery.GpuProviderNames, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             Assert.IsGreaterThan(
                 0,
                 usedGpuProviders.Length,
-                $"No GPU provider executed model nodes. Available GPU providers: {string.Join(", ", gpuProviderNames)}; " +
+                $"No GPU provider executed model nodes. Available GPU providers: " +
+                $"{string.Join(", ", gpuDiscovery.GpuProviderNames)}; " +
                 $"profile providers: {string.Join(", ", executedProviders)}.");
         }
         catch (Exception exception)
@@ -286,15 +269,13 @@ public sealed class WinMlGpuIntegrationTests
     private async Task RunGpuIntegrationAsync(string? requiredProviderName)
     {
         var providerSetupStopwatch = Stopwatch.StartNew();
+        (string[] GpuProviderNames, string[] CatalogProviderStates, string[] RegisteredDeviceNames) gpuDiscovery;
         string[] gpuProviderNames;
         try
         {
-            await ExecutionProviderCatalog.GetDefault().EnsureAndRegisterCertifiedAsync();
+            gpuDiscovery = await GpuExecutionProviderTestSupport.EnsureRegisteredAsync();
             providerSetupStopwatch.Stop();
-            gpuProviderNames = OrtEnv.Instance().GetEpDevices()
-                .Where(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
-                .Select(static device => device.EpName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+            gpuProviderNames = gpuDiscovery.GpuProviderNames
                 .Where(providerName => requiredProviderName is null ||
                     providerName.Equals(requiredProviderName, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
@@ -307,10 +288,9 @@ public sealed class WinMlGpuIntegrationTests
         }
         if (gpuProviderNames.Length == 0)
         {
-            var requirement = requiredProviderName is null
-                ? "Windows ML did not register a GPU execution provider on this machine."
-                : $"Windows ML did not register the {requiredProviderName} GPU execution provider on this machine.";
-            Assert.Inconclusive(requirement);
+            Assert.Inconclusive(GpuExecutionProviderTestSupport.DescribeUnavailable(
+                requiredProviderName,
+                gpuDiscovery));
             return;
         }
 
@@ -345,7 +325,7 @@ public sealed class WinMlGpuIntegrationTests
             Assert.IsNotNull(profilePath, "ONNX Runtime did not produce a GPU profiling trace.");
             var executedProviders = ReadProfileProviders(profilePath);
             var usedGpuProviders = executedProviders
-                .Intersect(gpuProviderNames, StringComparer.OrdinalIgnoreCase)
+                .Intersect(gpuDiscovery.GpuProviderNames, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             Assert.IsGreaterThan(
                 0,

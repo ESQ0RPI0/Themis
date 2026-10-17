@@ -5,7 +5,7 @@
     <Version>1.1.0</Version>
     <Authors>Themis contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ESQ0RPI0/Themis</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/ESQ0RPI0</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ESQ0RPI0/Themis</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
