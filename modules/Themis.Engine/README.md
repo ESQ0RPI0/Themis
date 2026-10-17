@@ -85,3 +85,38 @@ each closed input type receives its own mapper instance.
 When a call key is omitted, the Engine can infer the mapping only if exactly
 one scenario is registered for that input type. If multiple scenarios exist,
 provide the desired key explicitly.
+
+## Stored decision definitions
+
+Stored decisions can be enabled in addition to code-defined member mappings.
+They are disabled by default. Definitions are grouped by the same scenario key
+and the full input type name, and each definition targets a public property or
+field whose input type or member has a permissive mapping attribute.
+
+```csharp
+services.AddThemisEngine(options => options.EnableStoredDecisionMappings = true);
+services.AddThemisEngineJsonDecisionStorage("data/decisions.json");
+```
+
+The JSON store implements `IThemisDecisionDefinitionStore` with asynchronous
+get, add, update, and delete operations. Applications can register another
+implementation for databases or other storage. Stored definitions contain a
+decision key, input type, mapping key, member name, central question, answer
+key, and question definitions with declarative criteria. They are appended to
+the code-defined mappings; duplicate decision keys within a scenario are
+rejected rather than replacing existing definitions. Use an explicit scenario
+key when a scenario exists only in storage.
+
+By default, the current input is placed in `DecisionRequest.Extras.context`
+for a stored decision, while its state is an empty JSON object. To construct
+requests using a different state/extras shape or runtime answer criteria,
+include a `resolverKey` and register an `IThemisStoredDecisionResolver<TInput>`
+for that key. The resolver is resolved from the active processing scope and can
+use application services.
+
+`IThemisDecisionDefinitionProvider` is a vendor-neutral population boundary.
+Application code can call its implementation with a
+`ThemisDecisionPopulationRequest`, then persist the generated definitions
+through `IThemisDecisionDefinitionStore`. The Engine does not call an LLM or
+generate definitions automatically; applications choose and operate their own
+LLM, SLM, or other process.

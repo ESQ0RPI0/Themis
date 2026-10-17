@@ -57,12 +57,12 @@ internal sealed class ThemisProcessor<TInput>(
                 var input = enumerator.Current;
                 ArgumentNullException.ThrowIfNull(input);
                 var shouldBreak = false;
-                foreach (var decision in _mapper.MapOne(
-                    input,
-                    _serviceProvider,
-                    command.Key,
-                    answerHistory,
-                    cancellationToken))
+                await foreach (var decision in _mapper.MapOneAsync(
+                                   input,
+                                   _serviceProvider,
+                                   command.Key,
+                                   answerHistory,
+                                   cancellationToken).ConfigureAwait(false))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!await _commandService.CanHandleAsync(

@@ -21,19 +21,32 @@ internal sealed class ThemisMappingRegistry
     }
 
     internal ThemisMappingProfile<TInput> Get<TInput>(string? key)
+        => GetForExecution<TInput>(key, allowUnregisteredScenario: false).Profile;
+
+    /// <summary>Gets a registered profile or creates an empty profile for an explicitly named external scenario.</summary>
+    /// <typeparam name="TInput">Input model type.</typeparam>
+    /// <param name="key">Scenario key, or null to infer a unique code-defined profile.</param>
+    /// <param name="allowUnregisteredScenario">Whether a missing explicit key may be resolved by external definitions.</param>
+    /// <returns>The selected profile and its normalized scenario key.</returns>
+    internal (ThemisMappingProfile<TInput> Profile, string Key) GetForExecution<TInput>(
+        string? key,
+        bool allowUnregisteredScenario)
     {
         var normalizedKey = NormalizeKey(key);
         if (_profiles.TryGetValue((typeof(TInput), normalizedKey), out var profile))
-            return GetTypedProfile<TInput>(profile);
+            return (GetTypedProfile<TInput>(profile), normalizedKey);
+
+        if (normalizedKey.Length > 0 && allowUnregisteredScenario)
+            return (new ThemisMappingProfile<TInput>(), normalizedKey);
 
         if (normalizedKey.Length == 0)
         {
             var candidates = _profiles
                 .Where(entry => entry.Key.InputType == typeof(TInput))
-                .Select(static entry => entry.Value)
+                .Select(static entry => (Key: entry.Key.Key, Profile: entry.Value))
                 .ToArray();
             if (candidates.Length == 1)
-                return GetTypedProfile<TInput>(candidates[0]);
+                return (GetTypedProfile<TInput>(candidates[0].Profile), candidates[0].Key);
             if (candidates.Length > 1)
                 throw new InvalidOperationException(
                     $"Input type '{typeof(TInput).FullName}' has multiple keyed mappings; supply a mapping key.");

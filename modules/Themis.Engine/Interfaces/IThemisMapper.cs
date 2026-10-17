@@ -12,7 +12,7 @@ public interface IThemisMapper<TInput>
     /// <returns>A fluent mapping builder.</returns>
     ThemisMapperBuilder<TInput> CreateMap(string key);
 
-    /// <summary>Maps one input object to its configured model requests.</summary>
+    /// <summary>Synchronously maps one input object through its code-defined mappings.</summary>
     /// <param name="input">Input object to map.</param>
     /// <param name="serviceProvider">Provider from the active processing scope, supplied to scoped mapping callbacks.</param>
     /// <param name="key">Optional profile key.</param>
@@ -20,6 +20,20 @@ public interface IThemisMapper<TInput>
     /// <param name="cancellationToken">Token used to cancel mapping enumeration.</param>
     /// <returns>Mapped requests for processing.</returns>
     IEnumerable<ThemisMappedDecision<TInput>> MapOne(
+        TInput input,
+        IServiceProvider serviceProvider,
+        string? key = null,
+        IReadOnlyList<DecisionAnswer>? currentResults = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Maps one input object to code-defined and optionally stored model requests.</summary>
+    /// <param name="input">Input object to map.</param>
+    /// <param name="serviceProvider">Provider from the active processing scope.</param>
+    /// <param name="key">Optional profile key.</param>
+    /// <param name="currentResults">Prior answers from the current handler call.</param>
+    /// <param name="cancellationToken">Token used to cancel mapping and storage retrieval.</param>
+    /// <returns>An asynchronous sequence of mapped requests.</returns>
+    IAsyncEnumerable<ThemisMappedDecision<TInput>> MapOneAsync(
         TInput input,
         IServiceProvider serviceProvider,
         string? key = null,
