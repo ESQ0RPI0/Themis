@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
     <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
     <ProjectReference Include="..\..\modules\Themis.Engine\Themis.Engine.csproj" />
+    <ProjectReference Include="..\..\modules\Themis.Engine.Parameterless\Themis.Engine.Parameterless.csproj" />
     <ProjectReference Include="..\..\src\Themis\Themis.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
     <ProjectReference Include="..\..\modules\Themis.Maf\Themis.Maf.csproj" />

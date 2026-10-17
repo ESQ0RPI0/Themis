@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/modules/">
     <Project Path="modules/Themis.Engine/Themis.Engine.csproj" />
+    <Project Path="modules/Themis.Engine.Parameterless/Themis.Engine.Parameterless.csproj" />
     <Project Path="modules/Themis.Maf/Themis.Maf.csproj" Id="0a1c56ff-a69f-4791-aee1-e8f3b36e4fc5" />
   </Folder>
   <Folder Name="/src/">

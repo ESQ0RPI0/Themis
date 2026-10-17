@@ -448,9 +448,42 @@ output tokens, and top-p explicitly supplied through
 `Microsoft.Extensions.AI.ChatOptions` take precedence for each request. The
 MAF integration requires an `IInferenceProvider` for conversational inference.
 Applications can also replace `IThemisMafProvider` or `IChatClient` through the
-service callback. This is the conversational chat path; typed decision
-inference uses the separate `IDecisionInferenceProvider` contract and is not
-automatically exposed as an MAF chat backend.
+service callback. Typed decision inference uses a separate, opt-in keyed
+connector backed by `IDecisionInferenceProvider`:
+
+```csharp
+services.AddThemisDecisionMaf(
+    "decision",
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+```
+
+That keyed `IChatClient` accepts one user text message whose body is a JSON
+`DecisionRequest` (`state`, `centralQuestion`, and `questions`, with optional
+`model`, `task`, `lang`, and `extras`), plus optional text-only System messages.
+System message text is added, in order, to `extras.maf.systemMessages`; existing
+extras are preserved, and an existing `maf.systemMessages` array is extended.
+Its assistant text is JSON with the structurally preserved user request under
+`request` and the typed result under `decision`.
+`ChatOptions.ModelId` overrides the request model. This connector is not a
+natural-language generator and explicitly rejects conversation history, MAF
+tool options, generation options, and streaming.
+
+To expose typed inference as a callable function for a separate generative MAF
+agent, register a model-pinned agent and its keyed function:
+
+```csharp
+services.AddThemisDecisionAgent(
+    "risk",
+    model: "decision-model",
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+services.RegisterThemisAsTool("risk", "evaluate_decision", "Evaluates a structured decision request.");
+```
+
+`RegisterThemisAsTool` accepts one `requestJson` string and returns the echoed
+JSON request with the typed decision. It does not create a generative MAF agent
+or its tool-selection loop.
 
 The built-in ONNX and Laya GGUF providers, like Ollama System One when used for
 themis, return structured decision answers rather than generated chat

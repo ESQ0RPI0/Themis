@@ -1,10 +1,10 @@
 # Themis.Maf
 
 Use `Themis.Maf` when an application already uses Microsoft Agent Framework or
-`Microsoft.Extensions.AI` and wants to connect that conversational flow to
-Themis. The package adapts a registered `IInferenceProvider` into an
-`IChatClient` and agent factory; it does not turn typed decision inference
-into chat or provide a model by itself.
+`Microsoft.Extensions.AI` and wants to connect that flow to Themis. It adapts
+conversational inference through `IInferenceProvider`, and separately exposes
+typed decision inference through an opt-in keyed `IChatClient` and keyed MAF
+function.
 
 The package targets .NET 10. `AddThemisMaf` registers Themis services and the
 adapter; provide a conversational inference provider and its model separately.
@@ -47,8 +47,55 @@ them as unsupported because its chat API does not provide equivalent controls.
 Non-streaming token usage maps to `ChatResponse.Usage`; streamed usage is
 available on the final update through the `rldc.usage` additional property.
 This adapter targets conversational inference through `IInferenceProvider`;
-typed decision inference is a separate `IDecisionInferenceProvider` contract
-and is not automatically adapted into an MAF chat client.
+typed decision inference uses the separate `IDecisionInferenceProvider`
+contract. It is available through the explicit decision registrations below and
+does not replace the conversational client.
+
+## Decision inference
+
+Register a keyed decision-backed `IChatClient` when the caller already has a
+`DecisionRequest` serialized as the text of one MAF user message:
+
+```csharp
+services.AddThemisDecisionMaf(
+    "decision",
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+
+var client = serviceProvider.GetRequiredKeyedService<IChatClient>("decision");
+```
+
+The JSON object must contain `state`, `centralQuestion`, and `questions`; it may
+also contain `model`, `task`, `lang`, and `extras`. Optional text-only System
+message text is added, in order, to `extras.maf.systemMessages`; existing extras
+are preserved, and an existing `maf.systemMessages` array is extended. The
+response message is JSON with the original user request value in `request` and
+the typed `DecisionResponse` in `decision`.
+`ChatOptions.ModelId` overrides the request's model when set; otherwise Themis
+routing uses the request fields.
+
+This connector accepts exactly one user text message and optional text-only
+System messages per call. It does not generate natural language, interpret
+conversation history, execute MAF tools, or stream. Unsupported message shapes,
+tool/generation options, and streaming fail explicitly. Use the keyed
+decision-agent helper to expose typed inference as an executable function to a
+separate generative MAF agent:
+
+```csharp
+services.AddThemisDecisionAgent(
+    "risk",
+    model: "decision-model",
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+services.RegisterThemisAsTool("risk", "evaluate_decision", "Evaluates a structured decision request.");
+
+var decisionTool = serviceProvider.GetRequiredKeyedService<AIFunction>("risk");
+```
+
+`RegisterThemisAsTool` takes a JSON string argument named `requestJson`, which
+must use the same decision-request shape. The resulting function returns the
+echoed request and typed decision response. This tool does not itself provide
+a generative agent or perform the outer agent's tool-selection loop.
 
 Use the factory's callback to configure the chat-backed agent:
 
