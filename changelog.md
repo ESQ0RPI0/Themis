@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor : Add policies and packages for correct ML integration; Fix 'inconclusivness' in tests; Add new SKILLs; Update support policies for custom implementations <!-- commit:127047e7961b9c2993950b4fabc602ed99129c85 -->
+
 - [RELEASE] #minor: First AI support project added <!-- commit:85400f336d706454b45b9eb657abddc06badb3df -->
 
 - #minor : Maf module moved to work on decision-based providers; Few additional Maf functions added <!-- commit:be452edaf6a509610bf03ad0a84d9465b958aa6f -->
