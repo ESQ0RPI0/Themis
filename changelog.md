@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: First AI support project added <!-- commit:85400f336d706454b45b9eb657abddc06badb3df -->
+
 - #minor : Maf module moved to work on decision-based providers; Few additional Maf functions added <!-- commit:be452edaf6a509610bf03ad0a84d9465b958aa6f -->
 
 - #patch: Authors section fixed <!-- commit:0e0fc1ec45821875e7351eda36a639489b91f3b4 -->
