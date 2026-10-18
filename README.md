@@ -12,9 +12,11 @@ business rules, and next steps.
 
 For decisions, Themis runs a prepared, compatible ONNX model by default. It also
 supports an optional Laya GGUF bundle through an external llama.cpp embeddings
-server. Conversational inference is a separate path and can use a local Ollama
-server. Themis does not train models or include model weights in its NuGet
-packages; model files and their licenses remain separate.
+server. The optional `Themis.Inference.OpenVINO` package adds ONNX Runtime's
+OpenVINO plugin for Intel accelerators. Conversational inference is a separate
+path and can use a local Ollama server. Themis does not train models or include
+model weights in its NuGet packages; model files and their licenses remain
+separate.
 
 **RLCD** (Reinforcement Learning for Calibrated Decisions) is a model-training
 approach for calibrated decisions, separate from Themis. Themis provides
@@ -32,6 +34,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
 | `Themis.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
+| `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
@@ -48,6 +51,11 @@ maintainer's [GitHub profile](https://github.com/ESQ0RPI0) is linked from every
 NuGet package's project metadata.
 
 The runtime packages target .NET 10; `Themis.Inference.WinML` targets Windows.
+`Themis.Inference.OpenVINO` targets `net10.0` and its upstream plugin package
+provides Windows x64 and Linux x64 native assets. Intel GPU/NPU execution has
+not been validated on every supported device/driver combination; check the
+OpenVINO package guide and publish with the matching runtime identifier to
+include native assets. Verify execution on target hardware.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
 assemblies or dependencies. The repository also contains `Themis.Engine`
 (application-input mapping and queued command handling) and `Themis.ModelTools`
@@ -163,7 +171,7 @@ Patch increments the patch component, minor increments the minor component
 and resets patch, and major increments major and resets minor and patch. A
 major bump from `0.x` advances to `1.0.0`. When several unhandled commits are
 processed together, the highest bump is applied once; a commit may contain at
-most one recognized bump marker. All seven packages use the shared version.
+most one recognized bump marker. All published packages use the shared version.
 Successful `[RELEASE]` processing publishes the NuGet packages and creates a
 matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
@@ -203,7 +211,7 @@ generated build files under the ignored `artifacts` directory:
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration&TestCategory!=OpenVINOIntegration"
 ```
 
 Run model integrations separately when network access and the model storage
@@ -279,6 +287,18 @@ exposed by the system, which is the relevant GPU path for Radeon RX 6000-series
 hardware.
 DirectML inference calls are serialized and use synchronous ONNX Runtime runs
 on background workers instead of `RunAsync`, which can hang with this provider.
+
+The optional OpenVINO integration test registers the plugin, requires an
+OpenVINO GPU or NPU, runs the pinned Laya decision model, and checks the ONNX
+profiling trace for OpenVINO-assigned nodes. It is inconclusive when the
+OpenVINO GPU/NPU is unavailable; registration, inference, or device-execution
+failures remain test failures when a device is present:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=OpenVINOIntegration"
+```
 
 Run the optional Ollama integration with a local server running and at least
 one model installed. It discovers model names from Ollama and runs inference
@@ -625,6 +645,23 @@ hardware-specific providers require Windows 11 version 24H2 or later. The
 regular `net10.0` target remains a cross-platform CPU ONNX Runtime path.
 If execution-provider initialization fails, the inference call reports the
 failure instead of silently falling back to CPU.
+
+The optional `Themis.Inference.OpenVINO` package registers the Intel OpenVINO
+plugin for the same ONNX bundles and contracts:
+
+```csharp
+services.AddThemis(options => options.Model = "laya-production");
+services.AddThemisOpenVINO();
+```
+
+By default, `AddThemisOpenVINO()` requires a GPU or NPU and reports an error
+instead of silently falling back to CPU. Pass
+`new InferenceRuntimeConfiguration { ExecutionPreference = InferenceExecutionPreference.PreferAccelerator }`
+to allow ONNX Runtime's default path when no accelerator is available. The
+upstream plugin package supplies native assets for Windows x64 and Linux x64;
+validate the exact model, device, driver, and runtime on each deployment
+target. The integration has not been validated on Intel accelerator hardware
+in this repository, so provider registration alone is not a support claim.
 
 ModelTools provides an interactive quick-test flow with no arguments, or
 accepts explicit `quick-test` options. The cross-platform tool exercises

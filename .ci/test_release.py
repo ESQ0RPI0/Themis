@@ -34,6 +34,15 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_openvino_provider_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj",
+                "Themis.Inference.OpenVINO",
+            ),
+            PACKAGES,
+        )
+
     def test_release_marker_alone_releases_current_version(self) -> None:
         plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] publish package"])
         self.assertTrue(plan.has_release)

@@ -172,6 +172,15 @@ serialized-run requirements. Unrecognized execution providers use the generic
 ONNX session defaults; they are not automatically validated or supported by
 Themis.
 
+For Intel GPU/NPU execution, add the optional `Themis.Inference.OpenVINO`
+package and call `AddThemisOpenVINO()`. It registers the Intel OpenVINO plugin
+and applies its session policy while reusing the existing ONNX bundle and
+answer contracts. The default configuration requires an accelerator; use
+`PreferAccelerator` only when CPU fallback is acceptable. The upstream plugin
+package provides Windows x64 and Linux x64 native assets. Validate model
+compatibility and actual device execution on the target hardware; package
+assets or provider registration alone are not evidence of accelerator support.
+
 This boundary allows optional provider packages for technologies such as
 NVIDIA CUDA/TensorRT or Qualcomm QNN without putting their native dependencies
 in the base package. A vendor package should own its runtime registration,

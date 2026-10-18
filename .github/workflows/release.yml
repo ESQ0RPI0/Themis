@@ -83,7 +83,13 @@ jobs:
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
           --configuration Release
           --artifacts-path ./artifacts
-          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration"
+          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration&TestCategory!=OpenVINOIntegration"
+      - name: Run OpenVINO hardware integration tests
+        run: >-
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory=OpenVINOIntegration"
       - name: Pack NuGet packages
         env:
           PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
