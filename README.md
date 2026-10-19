@@ -300,15 +300,33 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory=OpenVINOIntegration"
 ```
 
-Run the optional Ollama integration with a local server running and at least
-one model installed. It discovers model names from Ollama and runs inference
-with one available model; if the service or models are unavailable, the test
-is inconclusive:
+Run the optional Ollama System One integration by itself with a local server
+running. It uses `laya:latest` by default and verifies that the model returns a
+typed decision; set `THEMIS_OLLAMA_SYSTEM_ONE_MODEL` to use another local
+model. If Ollama or the selected model is unavailable, the test is
+inconclusive. A model that is installed but not compatible with System One
+fails the test. The integration category also verifies a 50-question,
+single-request batch.
 
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory=OllamaIntegration"
+  --filter "TestCategory=OllamaSystemOneIntegration"
+```
+
+The existing chat integration remains separately selectable with
+`TestCategory=OllamaIntegration`; it requires an installed chat-capable model.
+
+Run the optional Ollama System One performance test separately. It performs
+one warm-up and 50 sequential measured inferences, reporting latency
+percentiles and throughput without imposing a hardware-dependent threshold:
+
+```powershell
+$env:THEMIS_OLLAMA_SYSTEM_ONE_MODEL = "laya:latest"
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=OllamaSystemOnePerformance" `
+  --logger "console;verbosity=detailed"
 ```
 
 The optional RLCD GGUF integration uses a pre-packed bundle and a compatible
