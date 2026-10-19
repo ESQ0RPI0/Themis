@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #minor: OpenVINO inference module added <!-- commit:60c0cb41c099f274a35e2691811796b8d5da5a49 -->
+
 - [RELEASE] #minor : Add policies and packages for correct ML integration; Fix 'inconclusivness' in tests; Add new SKILLs; Update support policies for custom implementations <!-- commit:127047e7961b9c2993950b4fabc602ed99129c85 -->
 
 - [RELEASE] #minor: First AI support project added <!-- commit:85400f336d706454b45b9eb657abddc06badb3df -->
