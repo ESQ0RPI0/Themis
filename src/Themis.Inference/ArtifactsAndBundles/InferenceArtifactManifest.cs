@@ -27,6 +27,11 @@ public sealed record InferenceArtifactManifest
     [JsonPropertyName("contractType")]
     public string ContractType { get; init; } = "typed-heads";
 
+    /// <summary>Gets the RLCD-specific contract kind when present.</summary>
+    [JsonPropertyName("rlcdContractType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RlcdContractType { get; init; }
+
     /// <summary>Gets the weights file path relative to the bundle root.</summary>
     [JsonPropertyName("weightsFile")]
     public required string WeightsFile { get; init; }
@@ -47,9 +52,16 @@ public sealed record InferenceArtifactManifest
     [JsonPropertyName("typedHeadsModelContract")]
     public TypedHeadsModelContract? TypedHeadsModelContract { get; init; }
 
-    /// <summary>Gets the optional Laya ONNX tensor contract.</summary>
+    /// <summary>Gets the optional RLCD ONNX tensor contract.</summary>
+    [JsonPropertyName("rlcdModelContract")]
+    public RlcdOnnxModelContract? RlcdModelContract { get; init; }
+
+    /// <summary>Gets the legacy optional RLCD ONNX tensor contract.</summary>
     [JsonPropertyName("layaModelContract")]
+    [Obsolete("This legacy API is deprecated and will be removed in a future major version. Use RlcdModelContract instead.")]
+#pragma warning disable CS0618 // Retain the legacy CLR type for compatibility with existing manifests.
     public LayaOnnxModelContract? LayaModelContract { get; init; }
+#pragma warning restore CS0618
 
     /// <summary>Gets the optional standard Transformers ONNX contract.</summary>
     [JsonPropertyName("transformersModelContract")]

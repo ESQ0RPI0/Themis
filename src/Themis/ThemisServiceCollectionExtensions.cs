@@ -58,6 +58,8 @@ public static class ThemisServiceCollectionExtensions
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
             var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
+            var rlcdInputOptions = options.Rlcd
+                ?? throw new InvalidOperationException("ThemisOptions.Rlcd must not be null.");
             if (!string.IsNullOrWhiteSpace(options.ModelBundleDirectory))
             {
                 if (!string.IsNullOrWhiteSpace(options.Model))
@@ -78,7 +80,8 @@ public static class ThemisServiceCollectionExtensions
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
                     x.GetRequiredService<IInferenceRuntimeInitializer>(),
                     x.GetService<ILoggerFactory>(),
-                    x.GetServices<IOnnxExecutionProviderPolicy>());
+                    x.GetServices<IOnnxExecutionProviderPolicy>(),
+                    rlcdInputOptions);
             }
 
             if (!string.IsNullOrWhiteSpace(options.Model))
@@ -91,7 +94,8 @@ public static class ThemisServiceCollectionExtensions
                         reference,
                         x.GetRequiredService<IInferenceRuntimeInitializer>(),
                         x.GetService<ILoggerFactory>(),
-                        x.GetServices<IOnnxExecutionProviderPolicy>());
+                        x.GetServices<IOnnxExecutionProviderPolicy>(),
+                        rlcdInputOptions);
                 }
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
@@ -101,7 +105,8 @@ public static class ThemisServiceCollectionExtensions
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
                     x.GetRequiredService<IInferenceRuntimeInitializer>(),
                     x.GetService<ILoggerFactory>(),
-                    x.GetServices<IOnnxExecutionProviderPolicy>());
+                    x.GetServices<IOnnxExecutionProviderPolicy>(),
+                    rlcdInputOptions);
             }
 
             throw new InvalidOperationException(

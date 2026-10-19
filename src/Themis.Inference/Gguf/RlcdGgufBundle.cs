@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Themis.Inference.Gguf;
 
-internal sealed class LayaGgufBundle : IDisposable
+internal sealed class RlcdGgufBundle : IDisposable
 {
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
@@ -11,13 +11,13 @@ internal sealed class LayaGgufBundle : IDisposable
     };
     private readonly string _rootPath;
 
-    private LayaGgufBundle(string rootPath, LayaGgufModelManifest manifest)
+    private RlcdGgufBundle(string rootPath, RlcdGgufModelManifest manifest)
     {
         _rootPath = Path.TrimEndingDirectorySeparator(rootPath);
         Manifest = manifest;
     }
 
-    public LayaGgufModelManifest Manifest { get; }
+    public RlcdGgufModelManifest Manifest { get; }
 
     public string GetArtifactPath(string relativePath)
     {
@@ -32,35 +32,37 @@ internal sealed class LayaGgufBundle : IDisposable
     {
     }
 
-    public static LayaGgufBundle Load(string bundlePath)
+    public static RlcdGgufBundle Load(string bundlePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bundlePath);
         var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(bundlePath));
-        var manifestPath = Path.Combine(rootPath, "laya-gguf-manifest.json");
+        var manifestPath = Path.Combine(rootPath, "rlcd-gguf-manifest.json");
         if (!File.Exists(manifestPath))
-            throw new InvalidDataException($"Laya GGUF bundle '{rootPath}' has no laya-gguf-manifest.json.");
+            manifestPath = Path.Combine(rootPath, "laya-gguf-manifest.json");
+        if (!File.Exists(manifestPath))
+            throw new InvalidDataException($"RLCD GGUF bundle '{rootPath}' has no RLCD or legacy manifest.");
 
-        LayaGgufModelManifest manifest;
+        RlcdGgufModelManifest manifest;
         try
         {
-            manifest = JsonSerializer.Deserialize<LayaGgufModelManifest>(
+            manifest = JsonSerializer.Deserialize<RlcdGgufModelManifest>(
                            File.ReadAllText(manifestPath),
                            ManifestSerializerOptions)
-                       ?? throw new InvalidDataException("Laya GGUF bundle manifest is empty.");
+                       ?? throw new InvalidDataException("RLCD GGUF bundle manifest is empty.");
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException("Laya GGUF bundle manifest is invalid.", exception);
+            throw new InvalidDataException("RLCD GGUF bundle manifest is invalid.", exception);
         }
 
         ValidateManifest(manifest);
-        var bundle = new LayaGgufBundle(rootPath, manifest);
+        var bundle = new RlcdGgufBundle(rootPath, manifest);
         var declaredFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in manifest.Files)
         {
             ValidateRelativePath(file.Path);
             if (!declaredFiles.Add(file.Path))
-                throw new InvalidDataException($"Laya GGUF manifest contains duplicate file '{file.Path}'.");
+                throw new InvalidDataException($"RLCD GGUF manifest contains duplicate file '{file.Path}'.");
         }
         foreach (var requiredPath in new[]
                  {
@@ -71,7 +73,7 @@ internal sealed class LayaGgufBundle : IDisposable
                  })
         {
             if (!declaredFiles.Contains(requiredPath))
-                throw new InvalidDataException($"Laya GGUF manifest does not declare required file '{requiredPath}'.");
+                throw new InvalidDataException($"RLCD GGUF manifest does not declare required file '{requiredPath}'.");
         }
 
         foreach (var file in manifest.Files)
@@ -79,27 +81,27 @@ internal sealed class LayaGgufBundle : IDisposable
             ValidateRelativePath(file.Path);
             var path = bundle.GetArtifactPath(file.Path);
             if (!File.Exists(path))
-                throw new InvalidDataException($"Laya GGUF bundle is missing '{file.Path}'.");
+                throw new InvalidDataException($"RLCD GGUF bundle is missing '{file.Path}'.");
             var fileInfo = new FileInfo(path);
             if (file.ByteLength is long expectedLength && fileInfo.Length != expectedLength)
-                throw new InvalidDataException($"Laya GGUF artifact '{file.Path}' has an unexpected size.");
+                throw new InvalidDataException($"RLCD GGUF artifact '{file.Path}' has an unexpected size.");
             if (!string.IsNullOrWhiteSpace(file.Sha256))
             {
                 using var stream = File.OpenRead(path);
                 var actualHash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
                 if (!string.Equals(actualHash, file.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Laya GGUF artifact '{file.Path}' failed SHA-256 validation.");
+                    throw new InvalidDataException($"RLCD GGUF artifact '{file.Path}' failed SHA-256 validation.");
             }
         }
 
         return bundle;
     }
 
-    private static void ValidateManifest(LayaGgufModelManifest manifest)
+    private static void ValidateManifest(RlcdGgufModelManifest manifest)
     {
         if (manifest.SchemaVersion != 1 ||
             !string.Equals(manifest.Runtime, "llama.cpp-embeddings", StringComparison.Ordinal))
-            throw new InvalidDataException("Laya GGUF manifest schema or runtime is unsupported.");
+            throw new InvalidDataException("RLCD GGUF manifest schema or runtime is unsupported.");
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ModelId);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ModelFile);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.HeadFile);
@@ -113,7 +115,7 @@ internal sealed class LayaGgufBundle : IDisposable
             manifest.Files is null ||
             manifest.Files.Count == 0)
         {
-            throw new InvalidDataException("Laya GGUF manifest has invalid dimensions or no declared files.");
+            throw new InvalidDataException("RLCD GGUF manifest has invalid dimensions or no declared files.");
         }
     }
 
@@ -123,6 +125,6 @@ internal sealed class LayaGgufBundle : IDisposable
             Path.IsPathRooted(relativePath) ||
             relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
                 .Any(static segment => segment is "." or ".."))
-            throw new InvalidDataException($"Unsafe Laya GGUF artifact path '{relativePath}'.");
+            throw new InvalidDataException($"Unsafe RLCD GGUF artifact path '{relativePath}'.");
     }
 }

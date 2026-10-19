@@ -10,19 +10,19 @@ using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
 namespace Themis.Inference.Onnx;
 
-/// <summary>Packs an ONNX repository using the Laya tensor contract.</summary>
-internal sealed class LayaOnnxModelPacker(
+/// <summary>Packs an ONNX repository using the RLCD tensor contract.</summary>
+internal sealed class RlcdOnnxModelPacker(
     IServiceProvider services,
-    ILogger<LayaOnnxModelPacker>? logger = null) : IModelPacker
+    ILogger<RlcdOnnxModelPacker>? logger = null) : IModelPacker
 {
-    /// <summary>The default explicit format key for Laya ONNX bundles.</summary>
-    internal const string DefaultFormatKey = "laya-onnx";
+    /// <summary>The default explicit format key for RLCD ONNX bundles.</summary>
+    internal const string DefaultFormatKey = "rlcd-onnx";
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         WriteIndented = true
     };
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
-    private readonly ILogger<LayaOnnxModelPacker> _logger = logger ?? NullLogger<LayaOnnxModelPacker>.Instance;
+    private readonly ILogger<RlcdOnnxModelPacker> _logger = logger ?? NullLogger<RlcdOnnxModelPacker>.Instance;
 
     /// <inheritdoc />
     public string FormatKey => DefaultFormatKey;
@@ -78,12 +78,12 @@ internal sealed class LayaOnnxModelPacker(
                 cancellationToken).ConfigureAwait(false));
 
         var modelPath = Path.Combine(output, modelTarget);
-        LayaDirectMlModelCompatibilityPatcher.EnsurePatched(modelPath, request.SequenceLength);
+        RlcdDirectMlModelCompatibilityPatcher.EnsurePatched(modelPath, request.SequenceLength);
         using var session = new InferenceSession(modelPath);
         var requiredInputs = new[] { "input_ids", "attention_mask", "marker_pos", "marker_mask", "qtype" };
         var missingInputs = requiredInputs.Where(input => !session.InputMetadata.ContainsKey(input)).ToArray();
         if (missingInputs.Length > 0)
-            throw new InvalidDataException($"ONNX graph is missing Laya inputs: {string.Join(", ", missingInputs)}.");
+            throw new InvalidDataException($"ONNX graph is missing RLCD inputs: {string.Join(", ", missingInputs)}.");
         if (session.OutputMetadata.Count == 0)
             throw new InvalidDataException("ONNX graph does not declare outputs.");
 
@@ -94,31 +94,38 @@ internal sealed class LayaOnnxModelPacker(
             session.InputMetadata["marker_mask"].Dimensions,
             session.OutputMetadata[outputNames[0]].Dimensions);
         var temperatures = await ReadCalibrationAsync(output, copiedFiles, cancellationToken).ConfigureAwait(false);
+#pragma warning disable CS0618
+        var contract = new LayaOnnxModelContract
+        {
+            TokenIdsInput = "input_ids",
+            AttentionMaskInput = "attention_mask",
+            MarkerPositionsInput = "marker_pos",
+            MarkerMaskInput = "marker_mask",
+            QuestionTypeInput = "qtype",
+            DecisionLogitsOutput = outputNames[0],
+            ActionLogitsOutput = outputNames.Length > 1 ? outputNames[1] : outputNames[0],
+            SequenceLength = request.SequenceLength,
+            MaxOptions = maxOptions,
+            Temperature = temperatures?.Temperature,
+            TemperatureByOptions = temperatures?.TemperatureByOptions
+        };
+#pragma warning restore CS0618
         var manifest = new InferenceArtifactManifest
         {
             SchemaVersion = 1,
             ModelId = reference.RepositoryId.Split('/').Last(),
-            Architecture = "laya-onnx-import",
+            Architecture = "rlcd-onnx-import",
             Runtime = "onnx",
             ContractType = "laya-v1",
+            RlcdContractType = "rlcd-v1",
             WeightsFile = modelTarget,
             TokenizerFile = tokenizerTarget,
             TokenizerFormat = "huggingface-tokenizer-json",
             OnnxModelFile = modelTarget,
-            LayaModelContract = new LayaOnnxModelContract
-            {
-                TokenIdsInput = "input_ids",
-                AttentionMaskInput = "attention_mask",
-                MarkerPositionsInput = "marker_pos",
-                MarkerMaskInput = "marker_mask",
-                QuestionTypeInput = "qtype",
-                DecisionLogitsOutput = outputNames[0],
-                ActionLogitsOutput = outputNames.Length > 1 ? outputNames[1] : outputNames[0],
-                SequenceLength = request.SequenceLength,
-                MaxOptions = maxOptions,
-                Temperature = temperatures?.Temperature,
-                TemperatureByOptions = temperatures?.TemperatureByOptions
-            },
+            RlcdModelContract = contract,
+#pragma warning disable CS0618 // Dual-write the legacy field for older bundle consumers.
+            LayaModelContract = contract,
+#pragma warning restore CS0618
             InputShape = [1, request.SequenceLength],
             OutputShapes = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
             {
@@ -186,7 +193,7 @@ internal sealed class LayaOnnxModelPacker(
         if (requestedMaxOptions < 2)
             throw new ArgumentOutOfRangeException(
                 nameof(requestedMaxOptions),
-                "Laya models must support at least two options.");
+                "RLCD models must support at least two options.");
         ArgumentNullException.ThrowIfNull(markerPositionDimensions);
         ArgumentNullException.ThrowIfNull(markerMaskDimensions);
         ArgumentNullException.ThrowIfNull(decisionLogitsDimensions);
@@ -201,7 +208,7 @@ internal sealed class LayaOnnxModelPacker(
             ? requestedMaxOptions
             : fixedWidths.Min();
         if (modelMaxOptions < 2)
-            throw new InvalidDataException("The Laya ONNX graph must support at least two decision options.");
+            throw new InvalidDataException("The RLCD ONNX graph must support at least two decision options.");
 
         return Math.Min(requestedMaxOptions, modelMaxOptions);
     }
@@ -209,7 +216,7 @@ internal sealed class LayaOnnxModelPacker(
     private static int GetSecondDimension(IReadOnlyList<int> dimensions, string tensorName)
     {
         if (dimensions.Count < 2)
-            throw new InvalidDataException($"Laya tensor '{tensorName}' must have rank two or greater.");
+            throw new InvalidDataException($"RLCD tensor '{tensorName}' must have rank two or greater.");
 
         return dimensions[1];
     }

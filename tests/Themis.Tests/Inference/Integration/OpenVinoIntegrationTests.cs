@@ -84,8 +84,8 @@ public sealed class OpenVinoIntegrationTests
             var runtimeInitializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
             await runtimeInitializer.InitializeAsync(CancellationToken.None);
 
-            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
-                LayaIntegrationModelVariant.Default,
+            var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
+                RlcdIntegrationModelVariant.Default,
                 CancellationToken.None);
             var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             var policies = serviceProvider.GetServices<IOnnxExecutionProviderPolicy>();
@@ -98,7 +98,7 @@ public sealed class OpenVinoIntegrationTests
                 executionProviderPolicies: policies))
             {
                 response = await inferenceProvider.InferAsync(
-                    LayaIntegrationRequests.CreateTypedDecisionRequest(),
+                    RlcdIntegrationRequests.CreateTypedDecisionRequest(),
                     bundle.Manifest.ModelId,
                     CancellationToken.None).WaitAsync(TimeSpan.FromMinutes(2));
             }

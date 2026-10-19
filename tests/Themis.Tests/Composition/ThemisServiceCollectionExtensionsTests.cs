@@ -193,6 +193,60 @@ public sealed class ThemisServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    public void AddThemis_WhenRlcdOptionsAreNotConfigured_UsesExistingTokenLimits()
+    {
+        var services = new ServiceCollection();
+        services.AddThemis();
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ThemisOptions>>().Value;
+
+        Assert.AreEqual(192, options.Rlcd.PromptAndOptionsTokenBudget);
+        Assert.AreEqual(48, options.Rlcd.MaximumTokensPerOption);
+    }
+
+    [TestMethod]
+    public void AddThemis_WhenRlcdTokenLimitsAreConfigured_ExposesConfiguredValues()
+    {
+        var services = new ServiceCollection();
+        services.AddThemis(options =>
+        {
+            options.Rlcd.PromptAndOptionsTokenBudget = 128;
+            options.Rlcd.MaximumTokensPerOption = 32;
+        });
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ThemisOptions>>().Value;
+
+        Assert.AreEqual(128, options.Rlcd.PromptAndOptionsTokenBudget);
+        Assert.AreEqual(32, options.Rlcd.MaximumTokensPerOption);
+    }
+
+    [TestMethod]
+    public void AddThemis_WhenRlcdBudgetExceedsBundleContract_ThrowsInvalidDataException()
+    {
+        var bundleDirectory = CreateRlcdBundle(512);
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddThemis(options =>
+            {
+                options.ModelBundleDirectory = bundleDirectory;
+                options.Rlcd.PromptAndOptionsTokenBudget = 509;
+            });
+            using var provider = services.BuildServiceProvider();
+
+            var exception = Assert.ThrowsExactly<InvalidDataException>(
+                () => provider.GetRequiredService<IDecisionInferenceProvider>());
+            Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
+        }
+        finally
+        {
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void AddThemisHuggingFaceModelDownloader_WhenRegistered_ProvidesDownloaderService()
     {
         var services = new ServiceCollection();
@@ -309,6 +363,74 @@ public sealed class ThemisServiceCollectionExtensionsTests
                 ["choice"] = [1, 1],
                 ["score"] = [1, 1],
                 ["noul"] = [1, 1]
+            },
+            files = new[]
+            {
+                new { path = "weights.bin" },
+                new { path = "tokenizer.json" },
+                new { path = "model.onnx" }
+            }
+        };
+
+        File.WriteAllText(
+            Path.Combine(directory, "manifest.json"),
+            JsonSerializer.Serialize(manifest));
+        return directory;
+    }
+
+    private static string CreateRlcdBundle(int sequenceLength)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "themis-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "model.onnx"), "fixture");
+        File.WriteAllText(Path.Combine(directory, "weights.bin"), "fixture");
+        File.WriteAllText(
+            Path.Combine(directory, "tokenizer.json"),
+            """
+            {
+              "model": {
+                "type": "BPE",
+                "vocab": {
+                  "[CLS]": 0,
+                  "[SEP]": 1,
+                  "[MASK]": 2,
+                  "[PAD]": 3,
+                  "<unk>": 4
+                },
+                "merges": []
+              }
+            }
+            """);
+
+        var manifest = new
+        {
+            schemaVersion = 1,
+            modelId = "rlcd-settings-fixture",
+            architecture = "rlcd-fixture",
+            runtime = "onnx",
+            contractType = "laya-v1",
+            rlcdContractType = "rlcd-v1",
+            weightsFile = "weights.bin",
+            tokenizerFile = "tokenizer.json",
+            tokenizerFormat = "huggingface-tokenizer-json",
+            onnxModelFile = "model.onnx",
+            rlcdModelContract = new
+            {
+                tokenIdsInput = "input_ids",
+                attentionMaskInput = "attention_mask",
+                markerPositionsInput = "marker_pos",
+                markerMaskInput = "marker_mask",
+                questionTypeInput = "qtype",
+                decisionLogitsOutput = "decision",
+                actionLogitsOutput = "action",
+                sequenceLength,
+                maxOptions = 2
+            },
+            inputShape = new[] { 1L, (long)sequenceLength },
+            outputShapes = new Dictionary<string, long[]>
+            {
+                ["decision"] = [1, 2],
+                ["action"] = [1, 2]
             },
             files = new[]
             {

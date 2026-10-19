@@ -8,7 +8,7 @@ The skill is intentionally stored as a self-contained folder. Before
 implementing a packer in this repository, read `SKILL.md`; it directs the
 agent to inspect the actual packing interfaces, the existing ONNX packer,
 registry, CLI, tests, and bundle contract before choosing an implementation.
-It avoids assuming that a new packer should use the Laya format or Hugging
+It avoids assuming that a new packer should use the RLCD format or Hugging
 Face as its source.
 
 ## Transfer

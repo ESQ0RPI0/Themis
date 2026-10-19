@@ -2,10 +2,10 @@ using System.Numerics;
 
 namespace Themis.Inference.Gguf;
 
-/// <summary>Evaluates Laya's transformer decision head from its serialized weight tensors.</summary>
-internal sealed class LayaGgufDecisionHead
+/// <summary>Evaluates Rlcd's transformer decision head from its serialized weight tensors.</summary>
+internal sealed class RlcdGgufDecisionHead
 {
-    /// <summary>Per-head query/key width used by the exported Laya decision head.</summary>
+    /// <summary>Per-head query/key width used by the exported RLCD decision head.</summary>
     private const int AttentionHeadWidth = 64;
     /// <summary>Number of question-type embedding rows in the model.</summary>
     private const int QuestionTypeCount = 3;
@@ -38,7 +38,7 @@ internal sealed class LayaGgufDecisionHead
     private readonly int _attentionHeadCount;
     private readonly int _layerCount;
 
-    public LayaGgufDecisionHead(string safetensorsPath, int hiddenSize, int layerCount)
+    public RlcdGgufDecisionHead(string safetensorsPath, int hiddenSize, int layerCount)
     {
         var tensorFile = SafeTensorFile.Load(safetensorsPath, readFloat32Tensors: true);
         _hiddenSize = hiddenSize;
@@ -47,11 +47,11 @@ internal sealed class LayaGgufDecisionHead
         _weights = tensorFile.Tensors.ToDictionary(
             item => item.Key,
             item => item.Value.Float32Values
-                ?? throw new InvalidDataException($"Laya head tensor '{item.Key}' is not float32."),
+                ?? throw new InvalidDataException($"RLCD head tensor '{item.Key}' is not float32."),
             StringComparer.Ordinal);
         if (!_weights.TryGetValue("type_emb.weight", out var typeEmbeddings) ||
             typeEmbeddings.Length != QuestionTypeCount * _hiddenSize)
-            throw new InvalidDataException("Laya head type embedding has an unsupported shape.");
+            throw new InvalidDataException("RLCD head type embedding has an unsupported shape.");
     }
 
     public float[] Score(
@@ -66,11 +66,11 @@ internal sealed class LayaGgufDecisionHead
             markerPositions.Count == 0 ||
             questionType < 0 ||
             questionType >= QuestionTypeCount)
-            throw new InvalidDataException("Laya head received an empty sequence, no options, or invalid question type.");
+            throw new InvalidDataException("RLCD head received an empty sequence, no options, or invalid question type.");
         if (tokenEmbeddings.Any(embedding => embedding.Length != _hiddenSize))
-            throw new InvalidDataException("Laya embeddings do not match the decision head hidden size.");
+            throw new InvalidDataException("RLCD embeddings do not match the decision head hidden size.");
         if (markerPositions.Any(position => position < 0 || position >= tokenEmbeddings.Count))
-            throw new InvalidDataException("Laya option marker is outside the embeddings sequence.");
+            throw new InvalidDataException("RLCD option marker is outside the embeddings sequence.");
 
         var states = tokenEmbeddings.Select(static embedding => (float[])embedding.Clone()).ToArray();
         var typeOffset = questionType * _hiddenSize;
@@ -334,5 +334,5 @@ internal sealed class LayaGgufDecisionHead
     private float[] GetWeight(string name) =>
         _weights.TryGetValue(name, out var weights)
             ? weights
-            : throw new InvalidDataException($"Laya head is missing tensor '{name}'.");
+            : throw new InvalidDataException($"RLCD head is missing tensor '{name}'.");
 }

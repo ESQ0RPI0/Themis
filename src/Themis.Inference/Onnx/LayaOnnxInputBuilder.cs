@@ -5,17 +5,13 @@ using Themis.Inference.Tokenizers;
 
 namespace Themis.Inference.Onnx;
 
-/// <summary>Tokenizes Laya decision requests and prepares the model's batched tensor inputs.</summary>
-internal static class LayaOnnxInputBuilder
+/// <summary>Tokenizes RLCD decision requests and prepares the model's batched tensor inputs.</summary>
+internal static class RlcdOnnxInputBuilder
 {
-    /// <summary>Token budget shared by the question prompt and rendered options.</summary>
-    private const int PromptAndOptionsTokenBudget = 192;
     /// <summary>Minimum tokens reserved for the question prompt after option truncation.</summary>
-    private const int MinimumPromptTokenBudget = 16;
+    private const int MinimumPromptTokenBudget = RlcdInputOptions.MinimumPromptTokenBudget;
     /// <summary>Minimum text tokens retained for each option when the combined budget is exceeded.</summary>
-    private const int MinimumTokensPerOption = 4;
-    /// <summary>Maximum text tokens retained from one rendered option before prompt budgeting.</summary>
-    private const int MaximumTokensPerOption = 48;
+    private const int MinimumTokensPerOption = RlcdInputOptions.MinimumTokensPerOption;
     /// <summary>Minimum prompt tokens retained when the initial prompt budget is small.</summary>
     private const int MinimumPromptTokenCount = 8;
     /// <summary>Number of separator tokens reserved after the appended state tokens.</summary>
@@ -33,21 +29,25 @@ internal static class LayaOnnxInputBuilder
     /// <summary>Model-encoded question type value for noul questions.</summary>
     private const long NoulQuestionTypeId = 2;
 
-    /// <summary>Builds padded input tensors and option-marker metadata for a Laya request.</summary>
+    /// <summary>Builds padded input tensors and option-marker metadata for an RLCD request.</summary>
     /// <param name="request">Decision request to encode.</param>
-    /// <param name="contract">Laya model input contract.</param>
-    /// <param name="tokenizer">Laya tokenizer loaded from the model bundle.</param>
+    /// <param name="contract">RLCD model input contract.</param>
+    /// <param name="tokenizer">RLCD tokenizer loaded from the model bundle.</param>
+    /// <param name="inputOptions">Configurable token limits for prompt and option text.</param>
     /// <param name="cancellationToken">Token used to cancel batch construction.</param>
     /// <returns>Encoded model inputs and request token count.</returns>
-    public static LayaOnnxInputBatch CreateBatch(
+    public static RlcdOnnxInputBatch CreateBatch(
         DecisionRequest request,
-        LayaOnnxModelContract contract,
-        ThemisLayaTokenizer tokenizer,
+        RlcdOnnxModelContract contract,
+        ThemisRlcdTokenizer tokenizer,
+        RlcdInputOptions inputOptions,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         ArgumentNullException.ThrowIfNull(contract, nameof(contract));
         ArgumentNullException.ThrowIfNull(tokenizer, nameof(tokenizer));
+        ArgumentNullException.ThrowIfNull(inputOptions, nameof(inputOptions));
+        inputOptions.ValidateForSequenceLength(contract.SequenceLength);
 
         var state = DecisionRequestStateProjection.ToModelInputJson(request);
         var rows = request.Questions
@@ -56,7 +56,8 @@ internal static class LayaOnnxInputBuilder
                 state,
                 question.Value,
                 contract,
-                tokenizer))
+                tokenizer,
+                inputOptions))
             .ToArray();
         var inputTokens = rows.Sum(row => row.Attention.Count(value => value != 0));
         var markerCount = rows.Max(row => row.MarkerPositions.Count);
@@ -82,7 +83,7 @@ internal static class LayaOnnxInputBuilder
             qtypes[row] = rows[row].QuestionType;
         }
 
-        return new LayaOnnxInputBatch(
+        return new RlcdOnnxInputBatch(
             ids,
             attention,
             markerPositions,
@@ -93,30 +94,31 @@ internal static class LayaOnnxInputBuilder
             inputTokens);
     }
 
-    private static LayaRow BuildRow(
+    private static RlcdRow BuildRow(
         string centralQuestion,
         string state,
         QuestionDefinition question,
-        LayaOnnxModelContract contract,
-        ThemisLayaTokenizer tokenizer)
+        RlcdOnnxModelContract contract,
+        ThemisRlcdTokenizer tokenizer,
+        RlcdInputOptions inputOptions)
     {
         var options = RenderOptions(question);
         var head = tokenizer.EncodeToIds(
             $"{centralQuestion}\n{question.Type.ToString().ToLowerInvariant()} question: {question.Instructions.Replace("[MASK]", " ")}");
         var optionTokens = options
             .Select(option => new[] { tokenizer.MaskTokenId }
-                .Concat(tokenizer.EncodeToIds($" {option.Replace("[MASK]", " ")}").Take(MaximumTokensPerOption))
+                .Concat(tokenizer.EncodeToIds($" {option.Replace("[MASK]", " ")}").Take(inputOptions.MaximumTokensPerOption))
                 .ToArray())
             .ToArray();
-        var budget = PromptAndOptionsTokenBudget - optionTokens.Sum(option => option.Length);
+        var budget = inputOptions.PromptAndOptionsTokenBudget - optionTokens.Sum(option => option.Length);
         if (budget < MinimumPromptTokenBudget)
         {
             var tokensPerOption = Math.Max(
                 MinimumTokensPerOption,
-                (PromptAndOptionsTokenBudget - MinimumPromptTokenBudget) /
+                (inputOptions.PromptAndOptionsTokenBudget - MinimumPromptTokenBudget) /
                 Math.Max(MinimumOptionCountForBudget, optionTokens.Length));
             optionTokens = optionTokens.Select(option => option.Take(tokensPerOption).ToArray()).ToArray();
-            budget = PromptAndOptionsTokenBudget - optionTokens.Sum(option => option.Length);
+            budget = inputOptions.PromptAndOptionsTokenBudget - optionTokens.Sum(option => option.Length);
         }
 
         var ids = new List<int> { tokenizer.ClsTokenId };
@@ -143,7 +145,7 @@ internal static class LayaOnnxInputBuilder
             padded[index] = ids[index];
             attention[index] = AttendedTokenMaskValue;
         }
-        return new LayaRow(
+        return new RlcdRow(
             padded.Select(value => (long)value).ToArray(),
             attention,
             markers.Where(marker => marker < contract.SequenceLength).ToArray(),
@@ -152,7 +154,7 @@ internal static class LayaOnnxInputBuilder
                 QuestionType.Choice => ChoiceQuestionTypeId,
                 QuestionType.Score => ScoreQuestionTypeId,
                 QuestionType.Noul => NoulQuestionTypeId,
-                _ => throw new InvalidDataException($"Unsupported Laya question type '{question.Type}'.")
+                _ => throw new InvalidDataException($"Unsupported RLCD question type '{question.Type}'.")
             });
     }
 
@@ -172,10 +174,10 @@ internal static class LayaOnnxInputBuilder
                 "false: no, the statement does not hold",
                 "true: yes, the statement holds"
             ],
-            _ => throw new InvalidDataException($"Unsupported Laya question type '{question.Type}'.")
+            _ => throw new InvalidDataException($"Unsupported RLCD question type '{question.Type}'.")
         };
 
-    private sealed record LayaRow(
+    private sealed record RlcdRow(
         long[] Ids,
         long[] Attention,
         IReadOnlyList<int> MarkerPositions,

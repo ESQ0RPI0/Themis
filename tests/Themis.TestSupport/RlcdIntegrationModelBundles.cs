@@ -9,8 +9,8 @@ using Themis.Inference.Onnx;
 
 namespace Themis.TestSupport;
 
-/// <summary>Downloads and caches pinned public Laya bundles for integration tests.</summary>
-public static class LayaIntegrationModelBundles
+/// <summary>Downloads and caches pinned public RLCD bundles for integration tests.</summary>
+public static class RlcdIntegrationModelBundles
 {
     private const string RepositoryId = "Mattepiu/laya-onnx";
     private const string RepositoryRevision = "a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44";
@@ -25,19 +25,19 @@ public static class LayaIntegrationModelBundles
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Ensures the requested model bundle is present in the local test cache.</summary>
-    /// <param name="variant">Laya model precision variant to prepare.</param>
+    /// <param name="variant">RLCD model precision variant to prepare.</param>
     /// <param name="cancellationToken">Token used to cancel downloads and packing.</param>
     /// <returns>The absolute path to the prepared model bundle.</returns>
     public static async Task<string> EnsureBundleAsync(
-        LayaIntegrationModelVariant variant,
+        RlcdIntegrationModelVariant variant,
         CancellationToken cancellationToken = default)
     {
         var modelRoot = ResolveModelRoot();
         var (bundleName, modelFile) = variant switch
         {
-            LayaIntegrationModelVariant.Default => (DefaultBundleName, DefaultModelFile),
-            LayaIntegrationModelVariant.Int8 => (Int8BundleName, Int8ModelFile),
-            _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unsupported Laya model variant.")
+            RlcdIntegrationModelVariant.Default => (DefaultBundleName, DefaultModelFile),
+            RlcdIntegrationModelVariant.Int8 => (Int8BundleName, Int8ModelFile),
+            _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unsupported RLCD model variant.")
         };
         var bundlePath = Path.Combine(modelRoot, bundleName);
         var gate = BundleGates.GetOrAdd(bundlePath, static _ => new SemaphoreSlim(1, 1));
@@ -64,7 +64,7 @@ public static class LayaIntegrationModelBundles
                 AllowDownload = true
             };
             await serviceProvider.GetRequiredService<IModelPackerRegistry>()
-                .Get(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey)
+                .Get(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey)
                 .PackAsync(request, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -88,7 +88,7 @@ public static class LayaIntegrationModelBundles
             !string.Equals(source.Revision, RepositoryRevision, StringComparison.Ordinal) ||
             !string.Equals(source.ModelFile, modelFile, StringComparison.Ordinal) ||
             !string.Equals(source.TokenizerFile, TokenizerFile, StringComparison.Ordinal) ||
-            manifest.LayaModelContract is not { } layaContract)
+            manifest.RlcdModelContract is not { } layaContract)
         {
             return false;
         }
@@ -108,7 +108,7 @@ public static class LayaIntegrationModelBundles
             if (!File.Exists(modelPath))
                 return false;
 
-            if (!LayaDirectMlModelCompatibilityPatcher.EnsurePatched(
+            if (!RlcdDirectMlModelCompatibilityPatcher.EnsurePatched(
                     modelPath,
                     layaContract.SequenceLength))
             {
@@ -140,7 +140,7 @@ public static class LayaIntegrationModelBundles
 
         var updatedManifest = manifest with
         {
-            LayaModelContract = layaContract with { MaxOptions = PublishedOptionWidth },
+            RlcdModelContract = layaContract with { MaxOptions = PublishedOptionWidth },
             OutputShapes = outputShapes,
             Files = files
         };

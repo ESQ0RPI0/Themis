@@ -11,18 +11,19 @@ using Themis.Inference.Tokenizers;
 
 namespace Themis.Inference.Gguf;
 
-internal sealed class LayaGgufModelPacker(
+internal sealed class RlcdGgufModelPacker(
     IServiceProvider services,
-    ILogger<LayaGgufModelPacker>? logger = null) : IModelPacker
+    ILogger<RlcdGgufModelPacker>? logger = null) : IModelPacker
 {
-    internal const string DefaultFormatKey = "laya-gguf";
+    internal const string DefaultFormatKey = "rlcd-gguf";
     internal const string DefaultRepository = "fr0stbit3/laya-gguf";
     internal const string DefaultRevision = "ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c";
     internal const string DefaultModelFile = "laya-Q8_0.gguf";
     internal const string DefaultHeadFile = "laya-head.safetensors";
     internal const string DefaultTokenizerFile = "tokenizer.json";
     internal const string DefaultConfigFile = "rl_agent_config.json";
-    internal const string ModelPathEnvironmentVariable = "THEMIS_LAYA_GGUF_MODEL_PATH";
+    internal const string ModelPathEnvironmentVariable = "THEMIS_RLCD_GGUF_MODEL_PATH";
+    internal const string LegacyModelPathEnvironmentVariable = "THEMIS_LAYA_GGUF_MODEL_PATH";
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         WriteIndented = true
@@ -42,7 +43,7 @@ internal sealed class LayaGgufModelPacker(
     };
 
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
-    private readonly ILogger<LayaGgufModelPacker> _logger = logger ?? NullLogger<LayaGgufModelPacker>.Instance;
+    private readonly ILogger<RlcdGgufModelPacker> _logger = logger ?? NullLogger<RlcdGgufModelPacker>.Instance;
 
     public string FormatKey => DefaultFormatKey;
 
@@ -55,7 +56,7 @@ internal sealed class LayaGgufModelPacker(
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ConfigFile);
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(
-                "Packing Laya GGUF bundle with model file {ModelFile} at revision {Revision}",
+                "Packing RLCD GGUF bundle with model file {ModelFile} at revision {Revision}",
                 request.ModelFile,
                 request.Revision);
         var modelFile = string.Equals(request.ModelFile, "laya.onnx", StringComparison.Ordinal)
@@ -63,7 +64,7 @@ internal sealed class LayaGgufModelPacker(
             : request.ModelFile;
         if (!SupportedModelFiles.Contains(modelFile))
             throw new ArgumentException(
-                $"The Laya GGUF packer supports: {string.Join(", ", SupportedModelFiles)}.",
+                $"The RLCD GGUF packer supports: {string.Join(", ", SupportedModelFiles)}.",
                 nameof(request));
         var requiredFiles = RequiredSupportingFiles.Prepend(modelFile).ToArray();
         var tokenizerFile = request.TokenizerFile;
@@ -78,6 +79,7 @@ internal sealed class LayaGgufModelPacker(
 
         var modelRoot = request.ModelRootDirectory ??
                         Environment.GetEnvironmentVariable(ModelPathEnvironmentVariable) ??
+                        Environment.GetEnvironmentVariable(LegacyModelPathEnvironmentVariable) ??
                         GetDefaultModelRoot();
         if (!Path.IsPathRooted(modelRoot))
         {
@@ -145,13 +147,13 @@ internal sealed class LayaGgufModelPacker(
         var tensorFile = SafeTensorFile.Load(Path.Combine(output, DefaultHeadFile), readFloat32Tensors: false);
         var modelConfig = ReadHeadConfiguration(tensorFile);
         ValidateHeadTensors(tensorFile, modelConfig);
-        _ = ThemisLayaTokenizer.Load(Path.Combine(output, tokenizerFile));
+        _ = ThemisRlcdTokenizer.Load(Path.Combine(output, tokenizerFile));
         using var externalConfig = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(output, configFile), cancellationToken)
                 .ConfigureAwait(false));
         ValidateConfigConsistency(externalConfig.RootElement, modelConfig);
 
-        var manifest = new LayaGgufModelManifest
+        var manifest = new RlcdGgufModelManifest
         {
             ModelId = externalConfig.RootElement.TryGetProperty("model_name", out var modelName) &&
                       modelName.ValueKind is JsonValueKind.String
@@ -176,14 +178,18 @@ internal sealed class LayaGgufModelPacker(
                 TokenizerFile = tokenizerFile
             }
         };
+        var manifestJson = JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine;
+        await File.WriteAllTextAsync(
+            Path.Combine(output, "rlcd-gguf-manifest.json"),
+            manifestJson,
+            cancellationToken).ConfigureAwait(false);
         await File.WriteAllTextAsync(
             Path.Combine(output, "laya-gguf-manifest.json"),
-            JsonSerializer.Serialize(manifest, ManifestSerializerOptions) +
-            Environment.NewLine,
+            manifestJson,
             cancellationToken).ConfigureAwait(false);
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(
-                "Packed Laya GGUF bundle {ModelId} with {ArtifactCount} artifacts",
+                "Packed RLCD GGUF bundle {ModelId} with {ArtifactCount} artifacts",
                 manifest.ModelId,
                 manifest.Files.Count);
     }
@@ -200,9 +206,9 @@ internal sealed class LayaGgufModelPacker(
         var fullPath = Path.GetFullPath(Path.Combine(root, relativePath));
         if (!fullPath.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
                 StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Unsafe local Laya GGUF file path '{relativePath}'.");
+            throw new InvalidDataException($"Unsafe local RLCD GGUF file path '{relativePath}'.");
         if (!File.Exists(fullPath))
-            throw new FileNotFoundException($"Local Laya GGUF source is missing '{relativePath}'.", fullPath);
+            throw new FileNotFoundException($"Local RLCD GGUF source is missing '{relativePath}'.", fullPath);
         return fullPath;
     }
 
@@ -211,7 +217,7 @@ internal sealed class LayaGgufModelPacker(
         var fullPath = Path.GetFullPath(Path.Combine(outputRoot, relativePath));
         if (!fullPath.StartsWith(outputRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
                 StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Unsafe Laya GGUF artifact path '{relativePath}'.");
+            throw new InvalidDataException($"Unsafe RLCD GGUF artifact path '{relativePath}'.");
         return fullPath;
     }
 
@@ -224,17 +230,17 @@ internal sealed class LayaGgufModelPacker(
             throw new InvalidDataException($"Model file '{Path.GetFileName(path)}' is not a GGUF file.");
     }
 
-    private static LayaHeadConfiguration ReadHeadConfiguration(SafeTensorFile file)
+    private static RlcdHeadConfiguration ReadHeadConfiguration(SafeTensorFile file)
     {
         if (file.Metadata.ValueKind is not JsonValueKind.Object ||
             !file.Metadata.TryGetProperty("laya.config", out var configText) ||
             configText.ValueKind is not JsonValueKind.String ||
             configText.GetString() is not { } json)
-            throw new InvalidDataException("Laya head is missing its laya.config metadata.");
+            throw new InvalidDataException("RLCD head is missing its laya.config metadata.");
 
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        return new LayaHeadConfiguration(
+        return new RlcdHeadConfiguration(
             GetRequiredInt(root, "max_len"),
             GetRequiredInt(root, "head_max_len"),
             GetRequiredInt(root, "head_layers"),
@@ -243,7 +249,7 @@ internal sealed class LayaGgufModelPacker(
             ReadTemperatureBuckets(root, "temperature_by_options"));
     }
 
-    private static void ValidateHeadTensors(SafeTensorFile file, LayaHeadConfiguration config)
+    private static void ValidateHeadTensors(SafeTensorFile file, RlcdHeadConfiguration config)
     {
         var dimension = config.HiddenSize;
         var feedForward = checked(dimension * 4);
@@ -273,7 +279,7 @@ internal sealed class LayaGgufModelPacker(
         RequireTensor(file, "scorer.3.weight", [1, dimension]);
         RequireTensor(file, "scorer.3.bias", [1]);
         if (config.HiddenSize % 64 != 0)
-            throw new InvalidDataException("Laya head hidden size must be divisible by its 64-wide attention heads.");
+            throw new InvalidDataException("RLCD head hidden size must be divisible by its 64-wide attention heads.");
     }
 
     private static void RequireTensor(SafeTensorFile file, string name, IReadOnlyList<long> shape)
@@ -281,13 +287,13 @@ internal sealed class LayaGgufModelPacker(
         if (!file.Tensors.TryGetValue(name, out var tensor) ||
             !string.Equals(tensor.DataType, "F32", StringComparison.Ordinal) ||
             !tensor.Shape.SequenceEqual(shape))
-            throw new InvalidDataException($"Laya head tensor '{name}' is missing or has an unsupported shape.");
+            throw new InvalidDataException($"RLCD head tensor '{name}' is missing or has an unsupported shape.");
     }
 
     private static SafeTensor GetRequiredFloat32Tensor(SafeTensorFile file, string name)
     {
         if (!file.Tensors.TryGetValue(name, out var tensor) || tensor.DataType != "F32" || tensor.Shape.Count != 2)
-            throw new InvalidDataException($"Laya head tensor '{name}' is missing or invalid.");
+            throw new InvalidDataException($"RLCD head tensor '{name}' is missing or invalid.");
         return tensor;
     }
 
@@ -296,7 +302,7 @@ internal sealed class LayaGgufModelPacker(
         if (!root.TryGetProperty(propertyName, out var value) ||
             !value.TryGetInt32(out var result) ||
             result <= 0)
-            throw new InvalidDataException($"Laya head configuration is missing positive integer '{propertyName}'.");
+            throw new InvalidDataException($"RLCD head configuration is missing positive integer '{propertyName}'.");
         return result;
     }
 
@@ -306,7 +312,7 @@ internal sealed class LayaGgufModelPacker(
             return null;
         var temperatures = value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
         if (temperatures.Any(static temperature => !double.IsFinite(temperature) || temperature <= 0))
-            throw new InvalidDataException($"Laya head configuration contains invalid '{propertyName}' values.");
+            throw new InvalidDataException($"RLCD head configuration contains invalid '{propertyName}' values.");
         return temperatures;
     }
 
@@ -319,17 +325,17 @@ internal sealed class LayaGgufModelPacker(
         var temperatures = value.EnumerateObject()
             .ToDictionary(item => item.Name, item => item.Value.GetDouble(), StringComparer.Ordinal);
         if (temperatures.Values.Any(static temperature => !double.IsFinite(temperature) || temperature <= 0))
-            throw new InvalidDataException($"Laya head configuration contains invalid '{propertyName}' values.");
+            throw new InvalidDataException($"RLCD head configuration contains invalid '{propertyName}' values.");
         return temperatures;
     }
 
-    private static void ValidateConfigConsistency(JsonElement config, LayaHeadConfiguration head)
+    private static void ValidateConfigConsistency(JsonElement config, RlcdHeadConfiguration head)
     {
         if (GetRequiredInt(config, "max_len") != head.SequenceLength ||
             GetRequiredInt(config, "head_max_len") != head.HeadSequenceLength ||
             GetRequiredInt(config, "head_layers") != head.HeadLayers)
             throw new InvalidDataException(
-                "Laya decision configuration does not match the safetensors head metadata.");
+                "RLCD decision configuration does not match the safetensors head metadata.");
     }
 
     private static InferenceArtifactFile CreateFileEntry(string root, string relativePath)
@@ -344,7 +350,7 @@ internal sealed class LayaGgufModelPacker(
         };
     }
 
-    private sealed record LayaHeadConfiguration(
+    private sealed record RlcdHeadConfiguration(
         int SequenceLength,
         int HeadSequenceLength,
         int HeadLayers,

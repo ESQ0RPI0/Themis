@@ -1,6 +1,6 @@
 namespace Themis.Inference.Onnx;
 
-/// <summary>Contains the Laya model's flattened batch inputs and their ONNX tensor shapes.</summary>
+/// <summary>Contains the RLCD model's flattened batch inputs and their ONNX tensor shapes.</summary>
 /// <param name="Ids">Flattened token IDs.</param>
 /// <param name="Attention">Flattened token attention masks.</param>
 /// <param name="MarkerPositions">Flattened option-marker positions.</param>
@@ -9,7 +9,7 @@ namespace Themis.Inference.Onnx;
 /// <param name="InputShape">Two-dimensional shape for token and attention tensors.</param>
 /// <param name="MarkerShape">Two-dimensional shape for marker tensors.</param>
 /// <param name="InputTokens">Number of non-padding input tokens.</param>
-internal sealed record LayaOnnxInputBatch(
+internal sealed record RlcdOnnxInputBatch(
     long[] Ids,
     long[] Attention,
     long[] MarkerPositions,

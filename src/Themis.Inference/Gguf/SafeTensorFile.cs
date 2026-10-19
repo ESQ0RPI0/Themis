@@ -25,14 +25,14 @@ internal sealed class SafeTensorFile
         stream.ReadExactly(lengthBytes);
         var headerLength = BinaryPrimitives.ReadUInt64LittleEndian(lengthBytes);
         if (headerLength is 0 or > MaximumHeaderBytes || headerLength > (ulong)(stream.Length - sizeof(ulong)))
-            throw new InvalidDataException("Laya safetensors header has an invalid length.");
+            throw new InvalidDataException("RLCD safetensors header has an invalid length.");
 
         var headerBytes = new byte[(int)headerLength];
         stream.ReadExactly(headerBytes);
         using var header = JsonDocument.Parse(headerBytes);
         var root = header.RootElement;
         if (root.ValueKind is not JsonValueKind.Object)
-            throw new InvalidDataException("Laya safetensors header must be a JSON object.");
+            throw new InvalidDataException("RLCD safetensors header must be a JSON object.");
 
         var metadata = root.TryGetProperty("__metadata__", out var metadataElement)
             ? metadataElement.Clone()
@@ -45,11 +45,11 @@ internal sealed class SafeTensorFile
                 continue;
             var tensor = ParseTensor(property.Value, dataStart, stream.Length, readFloat32Tensors, stream);
             if (!tensors.TryAdd(property.Name, tensor))
-                throw new InvalidDataException($"Laya safetensors contains duplicate tensor '{property.Name}'.");
+                throw new InvalidDataException($"RLCD safetensors contains duplicate tensor '{property.Name}'.");
         }
 
         if (tensors.Count == 0)
-            throw new InvalidDataException("Laya safetensors contains no tensors.");
+            throw new InvalidDataException("RLCD safetensors contains no tensors.");
         return new SafeTensorFile(tensors, metadata);
     }
 
@@ -69,41 +69,41 @@ internal sealed class SafeTensorFile
             offsetsElement.ValueKind is not JsonValueKind.Array ||
             offsetsElement.GetArrayLength() != 2)
         {
-            throw new InvalidDataException("Laya safetensors contains an invalid tensor descriptor.");
+            throw new InvalidDataException("RLCD safetensors contains an invalid tensor descriptor.");
         }
 
         var shape = shapeElement.EnumerateArray().Select(item =>
         {
             if (!item.TryGetInt64(out var dimension) || dimension < 0)
-                throw new InvalidDataException("Laya safetensors tensor shape is invalid.");
+                throw new InvalidDataException("RLCD safetensors tensor shape is invalid.");
             return dimension;
         }).ToArray();
         var offsets = offsetsElement.EnumerateArray().Select(item =>
         {
             if (!item.TryGetInt64(out var offset) || offset < 0)
-                throw new InvalidDataException("Laya safetensors tensor offsets are invalid.");
+                throw new InvalidDataException("RLCD safetensors tensor offsets are invalid.");
             return offset;
         }).ToArray();
         if (offsets[1] < offsets[0])
-            throw new InvalidDataException("Laya safetensors tensor offsets are invalid.");
+            throw new InvalidDataException("RLCD safetensors tensor offsets are invalid.");
 
         var elementSize = dtype switch
         {
             "F32" => sizeof(float),
             "F16" or "BF16" => sizeof(ushort),
-            _ => throw new InvalidDataException($"Laya safetensors tensor type '{dtype}' is unsupported.")
+            _ => throw new InvalidDataException($"RLCD safetensors tensor type '{dtype}' is unsupported.")
         };
         var elementCount = shape.Aggregate(1L, (count, dimension) => checked(count * dimension));
         var expectedLength = checked(elementCount * elementSize);
         if (offsets[1] - offsets[0] != expectedLength ||
             offsets[1] > fileLength - dataStart)
-            throw new InvalidDataException("Laya safetensors tensor size or offsets do not match its shape.");
+            throw new InvalidDataException("RLCD safetensors tensor size or offsets do not match its shape.");
 
         float[]? values = null;
         if (dtype is "F32" && readFloat32Tensors)
         {
             if (elementCount > int.MaxValue)
-                throw new InvalidDataException("Laya safetensors tensor is too large to load.");
+                throw new InvalidDataException("RLCD safetensors tensor is too large to load.");
             values = new float[(int)elementCount];
             stream.Position = dataStart + offsets[0];
             var byteCount = checked(values.Length * sizeof(float));

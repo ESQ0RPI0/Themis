@@ -11,7 +11,7 @@ routing, and model execution; your application keeps control of its data,
 business rules, and next steps.
 
 For decisions, Themis runs a prepared, compatible ONNX model by default. It also
-supports an optional Laya GGUF bundle through an external llama.cpp embeddings
+supports an optional RLCD GGUF bundle through an external llama.cpp embeddings
 server. The optional `Themis.Inference.OpenVINO` package adds ONNX Runtime's
 OpenVINO plugin for Intel accelerators. Conversational inference is a separate
 path and can use a local Ollama server. Themis does not train models or include
@@ -211,7 +211,7 @@ generated build files under the ignored `artifacts` directory:
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=LayaGgufIntegration&TestCategory!=OpenVINOIntegration"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration"
 ```
 
 Run model integrations separately when network access and the model storage
@@ -240,7 +240,7 @@ in the `EngineUnit` category and run with the model-independent suite.
 The ONNX integrations cache under `THEMIS_MODEL_PATH` when it is set, or under
 `%LOCALAPPDATA%\Rldc\test-models` otherwise. The full-precision default bundle
 is large. The INT8 test uses a separate smaller bundle and is not described as
-FP8 because no compatible public FP8 Laya export was available when these
+FP8 because no compatible public FP8 RLCD export was available when these
 tests were added.
 
 The real-model ONNX integration tests share one artifact bundle and ONNX
@@ -273,13 +273,13 @@ dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
   --filter "TestCategory=DirectMLIntegration"
 ```
 
-The CPU Laya integration test and this Windows ML test use the same pinned
+The CPU RLCD integration test and this Windows ML test use the same pinned
 bundle and typed request. The CPU test reports bundle/fixture setup and
 first/warm inference timings; the GPU test reports provider/model preparation
 and GPU first/warm timings after confirming GPU execution and verifying that
 `LayerNormalization` nodes ran on a GPU provider. This prevents CPU fallback
 from masking DirectML failures. Compare their outputs without machine-specific
-timing thresholds. The Laya ONNX packer corrects the pinned export's stale
+timing thresholds. The RLCD ONNX packer corrects the pinned export's stale
 dynamic reshape metadata using the bundle's sequence length and a batch size of
 one; cached integration bundles receive the same correction. Windows ML
 may install a provider during initialization; DirectML is preferred when
@@ -289,7 +289,7 @@ DirectML inference calls are serialized and use synchronous ONNX Runtime runs
 on background workers instead of `RunAsync`, which can hang with this provider.
 
 The optional OpenVINO integration test registers the plugin, requires an
-OpenVINO GPU or NPU, runs the pinned Laya decision model, and checks the ONNX
+OpenVINO GPU or NPU, runs the pinned RLCD decision model, and checks the ONNX
 profiling trace for OpenVINO-assigned nodes. It is inconclusive when the
 OpenVINO GPU/NPU is unavailable; registration, inference, or device-execution
 failures remain test failures when a device is present:
@@ -311,15 +311,16 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory=OllamaIntegration"
 ```
 
-The optional Laya GGUF integration uses a pre-packed bundle and a compatible
-external llama.cpp embeddings server. Set `THEMIS_LAYA_GGUF_MODEL_PATH` to the
+The optional RLCD GGUF integration uses a pre-packed bundle and a compatible
+external llama.cpp embeddings server. Set `THEMIS_RLCD_GGUF_MODEL_PATH` to the
 bundle directory and optionally override the endpoint with
-`THEMIS_LAYA_GGUF_ENDPOINT`:
+`THEMIS_RLCD_GGUF_ENDPOINT`. The legacy `THEMIS_LAYA_GGUF_*` variables remain
+accepted:
 
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory=LayaGgufIntegration"
+  --filter "TestCategory=RlcdGgufIntegration"
 ```
 
 ## Engine attributes and runtime mappings
@@ -424,7 +425,7 @@ Detailed handler results expose typed input mapping results, each
 
 A `DecisionRequest` represents one state and can already contain multiple
 named questions. Ollama System One sends those questions in one request, and
-BPE-based ONNX contracts batch them in one model run. Laya ONNX keeps its
+BPE-based ONNX contracts batch them in one model run. RLCD ONNX keeps its
 batch-size-one execution path for the exported graph; DirectML also serializes
 session runs.
 
@@ -531,7 +532,7 @@ services.RegisterThemisAsTool("risk", "evaluate_decision", "Evaluates a structur
 JSON request with the typed decision. It does not create a generative MAF agent
 or its tool-selection loop.
 
-The built-in ONNX and Laya GGUF providers, like Ollama System One when used for
+The built-in ONNX and RLCD GGUF providers, like Ollama System One when used for
 themis, return structured decision answers rather than generated chat
 messages or tool-call requests. The GGUF decision path uses llama.cpp to obtain
 token embeddings and applies a local decision head; it does not use a
@@ -565,13 +566,21 @@ manifest model ID:
 services.AddThemis(options =>
 {
     options.ModelBundleDirectory = @"E:\models\mattepiu-laya-onnx";
+    options.Rlcd.PromptAndOptionsTokenBudget = 160;
+    options.Rlcd.MaximumTokensPerOption = 40;
 });
 ```
+
+The default ONNX provider uses `ThemisOptions.Rlcd` to configure text
+preprocessing. The defaults are a combined 192-token prompt/options budget and
+at most 48 tokens per option. The budget must be at least 16, the per-option
+limit must be between 4 and the combined budget, and the combined budget must
+leave four positions within the bundle's declared sequence length.
 
 Requests without an explicit model use that single bundle, regardless of
 language or task routing. An optional `DefaultModel` or an explicit request
 model must match the bundle's manifest `modelId`; it is not the bundle
-directory name. For example, the Laya ONNX packer derives
+directory name. For example, the RLCD ONNX packer derives
 `modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. This direct-bundle setup does
 not require `THEMIS_MODEL_PATH`.
 
@@ -706,8 +715,8 @@ applications can choose their own implementation types, factories, instances,
 and lifetimes.
 
 Model-packer registration is explicit and keyed. Register the built-in ONNX
-packer with `AddThemisOnnxModelPackers()`, the Laya GGUF packer with
-`AddThemisLayaGgufModelPacker()`, or register a custom `IModelPacker` under its
+packer with `AddThemisOnnxModelPackers()`, the RLCD GGUF packer with
+`AddThemisRlcdGgufModelPacker()`, or register a custom `IModelPacker` under its
 format key; requesting an unregistered key fails with a `KeyNotFoundException`
 rather than selecting an implicit default.
 
@@ -727,14 +736,16 @@ dotnet run --project .\examples\Themis.ModelTools -- pack `
   --sequence-length 512 `
   --max-options 32 `
   --allow-download true `
-  --format laya-onnx
+  --format rlcd-onnx
 ```
 
 Hugging Face downloads are opt-in for both model tools and runtime
-acquisition. The `laya-gguf` packer prepares the pinned
+acquisition. The canonical `rlcd-gguf` packer (the legacy `laya-gguf` key also
+works) prepares the pinned
 `fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
 config; see `examples/Themis.ModelTools/README.md` for offline packing and llama.cpp
-setup. GGUF artifacts use `THEMIS_LAYA_GGUF_MODEL_PATH` or
+setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` (the legacy
+`THEMIS_LAYA_GGUF_MODEL_PATH` is also accepted) or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
 Ollama storage.
 
@@ -764,16 +775,18 @@ then reuses the cached bundles from `THEMIS_MODEL_PATH` or
 Every bundle uses `manifest.json` schema version `1` and declares:
 
 - `runtime: "onnx"`;
-- `contractType`, such as `laya-v1` or
-  `transformers-sequence-classification-v1`;
+- `contractType`, such as `typed-heads` or legacy `laya-v1`;
+- the canonical `rlcdContractType: "rlcd-v1"` discriminator for RLCD bundles;
 - ONNX model and tokenizer paths;
 - contract-specific tensor names and dimensions;
 - declared files with optional SHA-256 and byte-length checks.
 
-The Laya contract uses `input_ids`, `attention_mask`, `marker_pos`,
-`marker_mask`, and `qtype`, with decision and action outputs. Themis performs
-Laya preprocessing and maps the marker logits into typed choice, score, and
-noul answers.
+The RLCD contract uses `input_ids`, `attention_mask`, `marker_pos`,
+`marker_mask`, and `qtype`, with decision and action outputs. New bundles use
+`rlcdModelContract`; `layaModelContract` and `contractType: "laya-v1"` are
+retained in packed bundles for compatibility with older consumers. Themis
+performs RLCD inference and maps the marker logits into typed choice, score,
+and noul answers; RLCD training is outside Themis.
 
 Raw ONNX, SafeTensors, arbitrary custom Transformers checkpoints, missing
 tokenizers, unsupported contracts, invalid paths, and missing manifests are
@@ -790,7 +803,7 @@ liability.
 
 That license covers Themis' own work; it does not change the terms for package
 dependencies, model weights, tokenizers, or other external assets. The pinned
-Laya ONNX and GGUF sources declare Apache-2.0, and their model files are
+RLCD ONNX and GGUF sources declare Apache-2.0, and their model files are
 acquired separately rather than shipped in Themis NuGet packages. The built-in
 packers preserve root-level `LICENSE`, `LICENCE`, `NOTICE`, `COPYING`, and
 `COPYRIGHT` files (including common extensions and suffixes) when those files

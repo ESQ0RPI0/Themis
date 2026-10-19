@@ -12,7 +12,7 @@ namespace Themis.Tests.Inference;
 [TestClass]
 [TestCategory("ModelIntegration")]
 [DoNotParallelize]
-public sealed class LayaOnnxIntegrationTests
+public sealed class RlcdOnnxIntegrationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
@@ -20,7 +20,7 @@ public sealed class LayaOnnxIntegrationTests
     public async Task InferAsync_WhenCpuRuntimeIsUsed_ReturnsTypedAnswersAndWaitsForInferenceBeforeDisposal()
     {
         // Arrange
-        var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Default);
+        var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(RlcdIntegrationModelVariant.Default);
         var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         var modelId = bundle.Manifest.ModelId;
         using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
@@ -37,7 +37,7 @@ public sealed class LayaOnnxIntegrationTests
 
         // Act
         var inferenceTask = provider.InferAsync(
-            LayaIntegrationRequests.CreateTypedDecisionRequest(),
+            RlcdIntegrationRequests.CreateTypedDecisionRequest(),
             modelId);
         var firstCompletion = await Task.WhenAny(disposeTaskSource.Task, inferenceTask)
             .WaitAsync(TimeSpan.FromSeconds(30));
@@ -70,7 +70,7 @@ public sealed class LayaOnnxIntegrationTests
     public async Task PredictBatchAsync_WhenCpuRuntimeIsUsed_InfersIndependentRequestsOnTheSharedProvider()
     {
         // Arrange
-        var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Default);
+        var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(RlcdIntegrationModelVariant.Default);
         var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         var modelId = bundle.Manifest.ModelId;
         using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
@@ -81,7 +81,7 @@ public sealed class LayaOnnxIntegrationTests
                 RouteUnspecifiedRequestsToDefaultModel = true
             });
         var requests = Enumerable.Range(0, 2)
-            .Select(index => LayaIntegrationRequests.CreateTypedDecisionRequest() with
+            .Select(index => RlcdIntegrationRequests.CreateTypedDecisionRequest() with
             {
                 State = JsonSerializer.SerializeToElement(new
                 {

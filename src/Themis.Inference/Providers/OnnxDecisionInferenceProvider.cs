@@ -30,7 +30,8 @@ public sealed class OnnxDecisionInferenceProvider :
     private readonly ILogger<OnnxDecisionInferenceProvider> _logger;
     private readonly object _lifecycleLock = new();
     private readonly BpeTokenizer? _tokenizer;
-    private readonly ThemisLayaTokenizer? _layaTokenizer;
+    private readonly ThemisRlcdTokenizer? _rlcdTokenizer;
+    private readonly RlcdInputOptions _rlcdInputOptions;
 
     private int _activeInferenceCount;
     private bool _disposeStarted;
@@ -43,7 +44,7 @@ public sealed class OnnxDecisionInferenceProvider :
     /// <param name="bundle">Validated artifact bundle.</param>
     /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
     public OnnxDecisionInferenceProvider(InferenceArtifactBundle bundle, RunOptions runOptions)
-        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer(), null, null)
+        : this(bundle, runOptions, new OnnxInferenceRuntimeInitializer(), null, null, null)
     {
     }
 
@@ -55,7 +56,7 @@ public sealed class OnnxDecisionInferenceProvider :
         InferenceArtifactBundle bundle,
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer)
-        : this(bundle, runOptions, runtimeInitializer, null, null)
+        : this(bundle, runOptions, runtimeInitializer, null, null, null)
     {
     }
 
@@ -69,7 +70,7 @@ public sealed class OnnxDecisionInferenceProvider :
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory)
-        : this(bundle, runOptions, runtimeInitializer, loggerFactory, null)
+        : this(bundle, runOptions, runtimeInitializer, loggerFactory, null, null)
     {
     }
 
@@ -85,8 +86,27 @@ public sealed class OnnxDecisionInferenceProvider :
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory,
         IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies)
+        : this(bundle, runOptions, runtimeInitializer, loggerFactory, executionProviderPolicies, null)
+    {
+    }
+
+    /// <summary>Initializes an ONNX provider with additional execution-provider policies.</summary>
+    /// <param name="bundle">Validated artifact bundle.</param>
+    /// <param name="runOptions">Options for running the ONNX model. Ownership transfers to the provider.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the session is created.</param>
+    /// <param name="loggerFactory">Optional factory used to create provider and session loggers.</param>
+    /// <param name="executionProviderPolicies">Optional provider-specific selection, session, and run policies.</param>
+    /// <param name="rlcdInputOptions">Optional token-budget policy for RLCD input preprocessing.</param>
+    public OnnxDecisionInferenceProvider(
+        InferenceArtifactBundle bundle,
+        RunOptions runOptions,
+        IInferenceRuntimeInitializer runtimeInitializer,
+        ILoggerFactory? loggerFactory,
+        IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies,
+        RlcdInputOptions? rlcdInputOptions)
     {
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
+        _rlcdInputOptions = rlcdInputOptions ?? new RlcdInputOptions();
         _logger = loggerFactory?.CreateLogger<OnnxDecisionInferenceProvider>()
             ?? NullLogger<OnnxDecisionInferenceProvider>.Instance;
         if (!_bundle.Manifest.Runtime.Equals("onnx", StringComparison.OrdinalIgnoreCase))
@@ -100,23 +120,27 @@ public sealed class OnnxDecisionInferenceProvider :
 
         try
         {
+            var rlcdModelContract = GetRlcdModelContract();
+            if (rlcdModelContract is not null)
+                _rlcdInputOptions.ValidateForSequenceLength(rlcdModelContract.SequenceLength);
+
             var tokenizerPath = _bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile);
             var modelPath = _bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!);
-            var freeDimensionOverrides = _bundle.Manifest.LayaModelContract is not null
+            var freeDimensionOverrides = rlcdModelContract is not null
                 ? new Dictionary<string, long>(StringComparer.Ordinal)
                 {
                     ["batch_size"] = 1
                 }
                 : null;
-            if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
+            if (IsRlcdContract(_bundle.Manifest.RlcdContractType ?? _bundle.Manifest.ContractType))
             {
                 _tokenizer = null;
-                _layaTokenizer = ThemisLayaTokenizer.Load(tokenizerPath);
+                _rlcdTokenizer = ThemisRlcdTokenizer.Load(tokenizerPath);
             }
             else
             {
                 _tokenizer = BpeTokenizerLoader.Load(tokenizerPath);
-                _layaTokenizer = null;
+                _rlcdTokenizer = null;
             }
 
             _sessionExecutor = new OnnxInferenceSessionExecutor(
@@ -234,8 +258,8 @@ public sealed class OnnxDecisionInferenceProvider :
 
         var session = await _sessionExecutor.EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
         var stopwatch = Stopwatch.StartNew();
-        if (_bundle.Manifest.ContractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
-            return WithLatency(await InferLayaAsync(request, session, cancellationToken), stopwatch);
+        if (IsRlcdContract(_bundle.Manifest.RlcdContractType ?? _bundle.Manifest.ContractType))
+            return WithLatency(await InferRlcdAsync(request, session, cancellationToken), stopwatch);
 
         if (_bundle.Manifest.ContractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase))
             return WithLatency(await InferTransformersAsync(request, session, cancellationToken), stopwatch);
@@ -372,15 +396,15 @@ public sealed class OnnxDecisionInferenceProvider :
             new(batch.InputTokens, request.Questions.Count));
     }
 
-    /// <summary>Runs inference for the Laya typed-decision contract.</summary>
+    /// <summary>Runs inference for the RLCD typed-decision contract.</summary>
     /// <remarks>The ONNX session uses preallocated OrtValue inputs and output. DirectML runs use a serialized synchronous invocation.</remarks>
-    private async ValueTask<DecisionResponse> InferLayaAsync(
+    private async ValueTask<DecisionResponse> InferRlcdAsync(
         DecisionRequest request,
         InferenceSession session,
         CancellationToken cancellationToken)
     {
         if (request.Questions.Count == 1)
-            return await InferLayaBatchAsync(request, session, cancellationToken).ConfigureAwait(false);
+            return await InferRlcdBatchAsync(request, session, cancellationToken).ConfigureAwait(false);
 
         // The exported graph's internal shapes assume a single question despite its dynamic batch input.
         var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
@@ -395,7 +419,7 @@ public sealed class OnnxDecisionInferenceProvider :
                     [questionId] = question
                 }
             };
-            var response = await InferLayaBatchAsync(
+            var response = await InferRlcdBatchAsync(
                 singleQuestionRequest,
                 session,
                 cancellationToken).ConfigureAwait(false);
@@ -409,16 +433,16 @@ public sealed class OnnxDecisionInferenceProvider :
             new(inputTokens, request.Questions.Count));
     }
 
-    private async ValueTask<DecisionResponse> InferLayaBatchAsync(
+    private async ValueTask<DecisionResponse> InferRlcdBatchAsync(
         DecisionRequest request,
         InferenceSession session,
         CancellationToken cancellationToken)
     {
-        var contract = _bundle.Manifest.LayaModelContract
-            ?? throw new InvalidDataException("Laya ONNX manifests require layaModelContract.");
-        var tokenizer = _layaTokenizer
-            ?? throw new InvalidDataException("Laya ONNX tokenizer was not initialized.");
-        var batch = LayaOnnxInputBuilder.CreateBatch(request, contract, tokenizer, cancellationToken);
+        var contract = GetRlcdModelContract()
+            ?? throw new InvalidDataException("RLCD ONNX manifests require an rlcdModelContract.");
+        var tokenizer = _rlcdTokenizer
+            ?? throw new InvalidDataException("RLCD ONNX tokenizer was not initialized.");
+        var batch = RlcdOnnxInputBuilder.CreateBatch(request, contract, tokenizer, _rlcdInputOptions, cancellationToken);
         using var tokenIds = OrtValue.CreateTensorValueFromMemory(batch.Ids, batch.InputShape);
         using var attentionMask = OrtValue.CreateTensorValueFromMemory(batch.Attention, batch.InputShape);
         using var markerPositionsValue = OrtValue.CreateTensorValueFromMemory(batch.MarkerPositions, batch.MarkerShape);
@@ -469,7 +493,7 @@ public sealed class OnnxDecisionInferenceProvider :
             contract.DecisionLogitsOutput,
             outputShape,
             outputMetadata.ElementDataType);
-        var answers = OnnxDecisionAnswerMapper.MapLaya(request, logits, contract);
+        var answers = OnnxDecisionAnswerMapper.MapRlcd(request, logits, contract);
 
         return new DecisionResponse(
             answers,
@@ -528,6 +552,17 @@ public sealed class OnnxDecisionInferenceProvider :
             ObjectDisposedException.ThrowIf(_disposeStarted || _disposed, this);
             _activeInferenceCount++;
         }
+    }
+
+    private static bool IsRlcdContract(string contractType) =>
+        contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase) ||
+        contractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase);
+
+    private RlcdOnnxModelContract? GetRlcdModelContract()
+    {
+#pragma warning disable CS0618 // Preserve compatibility with manifests using the legacy contract property.
+        return _bundle.Manifest.RlcdModelContract ?? _bundle.Manifest.LayaModelContract;
+#pragma warning restore CS0618
     }
 
     private void EndInference()

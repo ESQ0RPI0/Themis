@@ -3,12 +3,12 @@ using System.Text;
 
 namespace Themis.Inference.Onnx;
 
-/// <summary>Fixes the pinned Laya export's dynamic reshape metadata for DirectML.</summary>
+/// <summary>Fixes the pinned RLCD export's dynamic reshape metadata for DirectML.</summary>
 /// <remarks>
 /// The export declares dynamic shapes for a graph whose reshape subgraphs assume batch size one.
 /// Concrete shape tensors use the bundle's sequence length, and stale intermediate value metadata is removed.
 /// </remarks>
-internal static class LayaDirectMlModelCompatibilityPatcher
+internal static class RlcdDirectMlModelCompatibilityPatcher
 {
     private const int ModelGraphField = 7;
     private const int GraphNodeField = 1;
@@ -42,7 +42,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
     ];
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    /// <summary>Applies the DirectML shape correction when the known Laya graph is present.</summary>
+    /// <summary>Applies the DirectML shape correction when the known RLCD graph is present.</summary>
     /// <param name="modelPath">ONNX model file to inspect and update.</param>
     /// <param name="sequenceLength">Fixed token sequence length used by the bundle.</param>
     /// <returns>True when the model is now DirectML-compatible; otherwise false for other graph layouts.</returns>
@@ -62,7 +62,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         if (producers.Count == 0)
             return IsAlreadyPatched(graphFields, sequenceLength);
         if (producers.Count != ReplacedShapeTensorNames.Length)
-            throw new InvalidDataException("The Laya ONNX graph contains only part of the known DirectML shape subgraph.");
+            throw new InvalidDataException("The RLCD ONNX graph contains only part of the known DirectML shape subgraph.");
 
         EnsureShapeInitializersAbsent(graphFields);
         var replacementShapes = new Dictionary<string, long[]>(StringComparer.Ordinal)
@@ -104,7 +104,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
                 if (initializerName == ProjectionShapeTensorName)
                 {
                     if (patchedProjectionShape)
-                        throw new InvalidDataException($"The Laya ONNX graph has multiple '{ProjectionShapeTensorName}' initializers.");
+                        throw new InvalidDataException($"The RLCD ONNX graph has multiple '{ProjectionShapeTensorName}' initializers.");
                     rewrittenGraphFields.Add(CreateLengthDelimitedField(
                         GraphInitializerField,
                         RewriteInt64ShapeTensor(
@@ -121,7 +121,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
                     if (patchedFlattenedProjectionShape)
                     {
                         throw new InvalidDataException(
-                            $"The Laya ONNX graph has multiple '{FlattenedProjectionShapeTensorName}' initializers.");
+                            $"The RLCD ONNX graph has multiple '{FlattenedProjectionShapeTensorName}' initializers.");
                     }
 
                     rewrittenGraphFields.Add(CreateLengthDelimitedField(
@@ -143,7 +143,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         if (!patchedProjectionShape || !patchedFlattenedProjectionShape)
         {
             throw new InvalidDataException(
-                "The Laya ONNX graph is missing the expected DirectML projection shape tensors.");
+                "The RLCD ONNX graph is missing the expected DirectML projection shape tensors.");
         }
 
         foreach (var (name, dimensions) in replacementShapes)
@@ -194,10 +194,10 @@ internal static class LayaDirectMlModelCompatibilityPatcher
                 continue;
             if (matchingOutputs.Length != 1 || outputs.Count != 1)
             {
-                throw new InvalidDataException("Each known Laya shape tensor must have a single Concat producer output.");
+                throw new InvalidDataException("Each known RLCD shape tensor must have a single Concat producer output.");
             }
 
-            var operation = ReadRequiredString(nodeFields, NodeOperationField, "Laya shape producer");
+            var operation = ReadRequiredString(nodeFields, NodeOperationField, "RLCD shape producer");
             if (!operation.Equals("Concat", StringComparison.Ordinal))
                 throw new InvalidDataException(
                     $"Shape tensor '{matchingOutputs[0]}' must be produced by Concat, not '{operation}'.");
@@ -205,7 +205,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
             foreach (var output in matchingOutputs)
             {
                 if (!producers.TryAdd(output, field))
-                    throw new InvalidDataException($"The Laya ONNX graph has multiple producers for '{output}'.");
+                    throw new InvalidDataException($"The RLCD ONNX graph has multiple producers for '{output}'.");
             }
         }
 
@@ -297,7 +297,7 @@ internal static class LayaDirectMlModelCompatibilityPatcher
         var actualValues = ReadTensorInt64Values(fields, TensorInt64DataField);
         if (!actualValues.SequenceEqual(expectedValues))
             throw new InvalidDataException(
-                $"Shape initializer '{tensorName}' does not match the expected Laya export.");
+                $"Shape initializer '{tensorName}' does not match the expected RLCD export.");
         if (!ReadTensorInt64Values(fields, TensorDimensionsField).SequenceEqual([expectedValues.Count]))
             throw new InvalidDataException($"Shape initializer '{tensorName}' has an unexpected tensor rank.");
 

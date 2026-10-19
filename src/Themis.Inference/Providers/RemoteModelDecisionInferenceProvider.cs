@@ -5,6 +5,7 @@ using Themis.Common.Responses;
 using Themis.Core;
 using Themis.Core.Interfaces;
 using Themis.Inference.Artifacts;
+using Themis.Inference.Onnx;
 
 namespace Themis.Inference.Providers;
 
@@ -20,6 +21,7 @@ internal sealed class RemoteModelDecisionInferenceProvider :
     private readonly ILogger<RemoteModelDecisionInferenceProvider> _logger;
     private readonly ILoggerFactory? _loggerFactory;
     private readonly IReadOnlyList<IOnnxExecutionProviderPolicy> _executionProviderPolicies;
+    private readonly RlcdInputOptions _rlcdInputOptions;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly InferenceArtifactBundleLoader _bundleLoader = new();
     private readonly Task _initializationTask;
@@ -37,7 +39,7 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         ModelArtifactReference reference,
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory = null)
-        : this(artifactSource, reference, runtimeInitializer, loggerFactory, null)
+        : this(artifactSource, reference, runtimeInitializer, loggerFactory, null, null)
     {
     }
 
@@ -53,12 +55,31 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory,
         IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies)
+        : this(artifactSource, reference, runtimeInitializer, loggerFactory, executionProviderPolicies, null)
+    {
+    }
+
+    /// <summary>Creates a remote ONNX model provider with execution-provider policies and RLCD input limits.</summary>
+    /// <param name="artifactSource">Source used to acquire the model bundle.</param>
+    /// <param name="reference">Remote model reference.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the inference session is created.</param>
+    /// <param name="loggerFactory">Optional factory for provider-specific loggers.</param>
+    /// <param name="executionProviderPolicies">Optional provider-specific selection, session, and run policies.</param>
+    /// <param name="rlcdInputOptions">Optional token-budget policy for RLCD input preprocessing.</param>
+    public RemoteModelDecisionInferenceProvider(
+        IModelArtifactSource artifactSource,
+        ModelArtifactReference reference,
+        IInferenceRuntimeInitializer runtimeInitializer,
+        ILoggerFactory? loggerFactory,
+        IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies,
+        RlcdInputOptions? rlcdInputOptions)
     {
         _artifactSource = artifactSource ?? throw new ArgumentNullException(nameof(artifactSource));
         _reference = reference ?? throw new ArgumentNullException(nameof(reference));
         _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
         _loggerFactory = loggerFactory;
         _executionProviderPolicies = executionProviderPolicies?.ToArray() ?? [];
+        _rlcdInputOptions = rlcdInputOptions ?? new RlcdInputOptions();
         _logger = loggerFactory?.CreateLogger<RemoteModelDecisionInferenceProvider>()
             ?? NullLogger<RemoteModelDecisionInferenceProvider>.Instance;
         _initializationTask = EnsureInitializedAsync(CancellationToken.None);
@@ -149,7 +170,8 @@ internal sealed class RemoteModelDecisionInferenceProvider :
                     new Microsoft.ML.OnnxRuntime.RunOptions(),
                     _runtimeInitializer,
                     _loggerFactory,
-                    _executionProviderPolicies);
+                    _executionProviderPolicies,
+                    _rlcdInputOptions);
                 if (_logger.IsEnabled(LogLevel.Information))
                     _logger.LogInformation("Initialized remote ONNX provider for {ModelId}", _modelId);
             }

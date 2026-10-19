@@ -35,7 +35,7 @@ Before editing:
    extensions. In this repository, the contract is in
    `Themis.Core\ModelPacking.cs`.
 2. Read the closest existing packer and its service registration. In this
-   repository, use `Themis.Inference\Onnx\LayaOnnxModelPacker.cs` as an example,
+   repository, use `Themis.Inference\Onnx\RLCDOnnxModelPacker.cs` as an example,
    not as a format template.
 3. Inspect the model-tools CLI dispatch, existing packer tests, bundle loader,
    and relevant documentation.
@@ -55,7 +55,7 @@ Implement a sealed packer that:
   cancellation token to every cancellable asynchronous operation.
 - Validates required request data before performing expensive work.
 - Uses the target format's real source and output contract; do not assume
-  Hugging Face, ONNX, or the built-in Laya manifest unless the request and
+  Hugging Face, ONNX, or the built-in RLCD manifest unless the request and
   repository require them.
 - Writes only under a validated output root and rejects rooted or traversal
   paths before combining source-relative paths with that root.

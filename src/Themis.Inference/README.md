@@ -1,6 +1,6 @@
 # Themis.Inference
 
-`Themis.Inference` validates prepared ONNX and Laya GGUF bundles, runs typed
+`Themis.Inference` validates prepared ONNX and RLCD GGUF bundles, runs typed
 inference, and provides keyed model packers. `Themis.Inference.Ollama` provides
 separate optional chat and System One decision integrations without depending
 on ONNX Runtime or tokenizers.
@@ -33,24 +33,25 @@ can be packed without registering a downloader when the selected packer
 supports local inputs; the built-in GGUF packer accepts a local artifact
 directory.
 
-## Laya GGUF decisions
+## RLCD GGUF decisions
 
-`AddThemisLayaGgufDecisionInference()` registers a typed decision provider for
-the separate ModernBERT GGUF backbone and Laya safetensors head. It sends
+`AddThemisRlcdGgufDecisionInference()` registers a typed decision provider for
+the separate ModernBERT GGUF backbone and RLCD safetensors head. It sends
 token IDs to an externally managed llama.cpp `/embedding` endpoint and runs
 the two-layer decision head in the .NET process. It neither starts llama.cpp
 nor serves chat completions. For an Ollama-served System One model, register
 the separate `AddThemisOllamaSystemOneDecisionInference()` provider; for Ollama
 chat, use `AddThemisOllama()`.
-The `THEMIS_LAYA_GGUF_MODEL_PATH` environment variable identifies the packed
-bundle directory; when unset, the default is
+The `THEMIS_RLCD_GGUF_MODEL_PATH` environment variable identifies the packed
+bundle directory. The previous `THEMIS_LAYA_GGUF_MODEL_PATH` variable remains
+accepted for compatibility. When both are unset, the default is
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`.
 
 ## Ollama System One decisions
 
 `AddThemisOllamaSystemOneDecisionInference()` adapts Ollama's `/v1/systemone`
 endpoint to `IDecisionInferenceProvider`. It is separate from both the
-Ollama chat provider and the llama.cpp-backed Laya GGUF provider. Ollama must
+Ollama chat provider and the llama.cpp-backed RLCD GGUF provider. Ollama must
 be version 0.35.0 or later, and the selected local model must be trained for
 System One. Ollama-compatible GGUF support does not imply that an arbitrary
 GGUF model implements System One.
@@ -65,7 +66,7 @@ than model inputs. System One does not support tools, streaming, or generation
 controls.
 
 `[IncludePreviousResults]` enriches `DecisionRequest.Extras` while keeping the
-original `State` unchanged. ONNX and Laya GGUF providers project those extras
+original `State` unchanged. ONNX and RLCD GGUF providers project those extras
 into their existing model-input shape; requests without extras retain their
 existing input.
 
@@ -76,7 +77,7 @@ models served by Ollama, including use through the `Themis.Maf` adapter. It is
 not needed for Themis' typed decision inference, and registering it does not
 make the decision models conversational.
 
-The built-in ONNX contracts produce typed decision logits, and the Laya GGUF
+The built-in ONNX contracts produce typed decision logits, and the RLCD GGUF
 provider requests embeddings before applying its typed decision head. Neither
 path performs autoregressive text generation, so neither can produce assistant
 tool calls. The shared tool-call response types and MAF adapter only transport
@@ -122,8 +123,13 @@ manifest schema version 1 accepts these contracts:
 - `transformers-sequence-classification-v1`: BPE tokenizer, token IDs and
   attention mask (optional token type IDs), fixed sequence length, label count,
   and one logits output. Themis maps the declared labels to typed answers.
-- `laya-v1`: token IDs, attention mask, marker positions/mask, question type,
+- `rlcd-v1`: token IDs, attention mask, marker positions/mask, question type,
   decision/action logits, sequence length, and maximum option count.
+
+The loader accepts legacy `contractType: "laya-v1"` manifests and the
+`layaModelContract` property. New bundles declare `rlcdContractType:
+"rlcd-v1"` and `rlcdModelContract`; the built-in packer also writes the legacy
+fields so older consumers can still read the bundle.
 
 All ONNX manifests identify the model and architecture, artifact paths, input
 and output shapes, tokenizer format, and files to validate. Each declared file
@@ -133,14 +139,14 @@ schema versions, runtimes, or contract types.
 
 The built-in answer mapping is part of these contracts: choice logits become
 softmax probabilities; score logits become a probability distribution and an
-expected ordinal score; scalar noul logits use a sigmoid, while Laya's
-two-class noul logits use softmax. Laya bundles may provide temperature
+expected ordinal score; scalar noul logits use a sigmoid, while RLCD's
+two-class noul logits use softmax. RLCD bundles may provide temperature
 calibration by question type or question type and option-count bucket. Themis
 does not infer these semantics from arbitrary graph outputs. The built-in
 packers package/copy model artifacts and write manifests; they do not train or
 convert arbitrary models.
 
-The separate Laya GGUF bundle is also model-specific: it combines a GGUF
+The separate RLCD GGUF bundle is also model-specific: it combines a GGUF
 backbone, a Hugging Face tokenizer/config, and a float32 safetensors head. The
 manifest declares backbone/head/tokenizer/config paths, encoder and head
 sequence lengths, hidden width, head layer count, and optional calibration

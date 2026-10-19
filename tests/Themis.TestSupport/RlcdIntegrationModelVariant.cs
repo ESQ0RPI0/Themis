@@ -1,7 +1,7 @@
 namespace Themis.TestSupport;
 
-/// <summary>Identifies the public Laya ONNX model variant used by integration tests.</summary>
-public enum LayaIntegrationModelVariant
+/// <summary>Identifies the public RLCD ONNX model variant used by integration tests.</summary>
+public enum RlcdIntegrationModelVariant
 {
     /// <summary>The repository's default full-precision ONNX model.</summary>
     Default,

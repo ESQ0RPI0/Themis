@@ -4,8 +4,8 @@ using Themis.Common.Requests;
 
 namespace Themis.TestSupport;
 
-/// <summary>Creates consistent decision requests for cross-runtime Laya integration tests.</summary>
-public static class LayaIntegrationRequests
+/// <summary>Creates consistent decision requests for cross-runtime RLCD integration tests.</summary>
+public static class RlcdIntegrationRequests
 {
     /// <summary>Creates the typed-decision fixture shared by the CPU and Windows ML tests.</summary>
     /// <returns>A request containing choice, score, and noul questions.</returns>

@@ -9,7 +9,7 @@ using Themis.Inference.Gguf;
 namespace Themis.Tests;
 
 [TestClass]
-public sealed class LayaGgufModelTests
+public sealed class RlcdGgufModelTests
 {
     private string _root = string.Empty;
 
@@ -60,27 +60,40 @@ public sealed class LayaGgufModelTests
     }
 
     [TestMethod]
-    public void LayaGgufBundle_WhenManifestAndHashesAreValid_LoadsBundle()
+    public void RlcdGgufBundle_WhenManifestAndHashesAreValid_LoadsBundle()
     {
         CreateBundle();
 
-        using var bundle = LayaGgufBundle.Load(_root);
+        using var bundle = RlcdGgufBundle.Load(_root);
 
         Assert.AreEqual("rl-agent", bundle.Manifest.ModelId);
         Assert.AreEqual(Path.Combine(_root, "laya-Q8_0.gguf"), bundle.GetArtifactPath("laya-Q8_0.gguf"));
     }
 
     [TestMethod]
-    public void LayaGgufBundle_WhenArtifactWasChanged_RejectsBundle()
+    public void RlcdGgufBundle_WhenCanonicalManifestIsProvided_LoadsBundle()
+    {
+        CreateBundle();
+        File.Move(
+            Path.Combine(_root, "laya-gguf-manifest.json"),
+            Path.Combine(_root, "rlcd-gguf-manifest.json"));
+
+        using var bundle = RlcdGgufBundle.Load(_root);
+
+        Assert.AreEqual("rl-agent", bundle.Manifest.ModelId);
+    }
+
+    [TestMethod]
+    public void RlcdGgufBundle_WhenArtifactWasChanged_RejectsBundle()
     {
         CreateBundle();
         File.WriteAllText(Path.Combine(_root, "tokenizer.json"), "changed");
 
-        Assert.ThrowsExactly<InvalidDataException>(() => LayaGgufBundle.Load(_root));
+        Assert.ThrowsExactly<InvalidDataException>(() => RlcdGgufBundle.Load(_root));
     }
 
     [TestMethod]
-    public async Task LayaGgufPacker_WhenGivenLocalArtifacts_CreatesValidatedBundleWithoutDownloader()
+    public async Task RlcdGgufPacker_WhenGivenLocalArtifacts_CreatesValidatedBundleWithoutDownloader()
     {
         var source = Path.Combine(_root, "source");
         var outputRoot = Path.Combine(_root, "output");
@@ -88,7 +101,7 @@ public sealed class LayaGgufModelTests
         Directory.CreateDirectory(outputRoot);
         CreateLocalSourceArtifacts(source);
         using var services = new ServiceCollection().BuildServiceProvider();
-        var packer = new LayaGgufModelPacker(services);
+        var packer = new RlcdGgufModelPacker(services);
 
         await packer.PackAsync(new ModelPackRequest
         {
@@ -97,14 +110,16 @@ public sealed class LayaGgufModelTests
             ModelRootDirectory = outputRoot
         });
 
-        using var bundle = LayaGgufBundle.Load(Path.Combine(outputRoot, "bundle"));
+        using var bundle = RlcdGgufBundle.Load(Path.Combine(outputRoot, "bundle"));
         Assert.AreEqual("fixture-laya", bundle.Manifest.ModelId);
-        Assert.AreEqual(LayaGgufModelPacker.DefaultModelFile, bundle.Manifest.ModelFile);
+        Assert.AreEqual(RlcdGgufModelPacker.DefaultModelFile, bundle.Manifest.ModelFile);
         Assert.AreEqual(64, bundle.Manifest.HiddenSize);
+        Assert.IsTrue(File.Exists(Path.Combine(outputRoot, "bundle", "rlcd-gguf-manifest.json")));
+        Assert.IsTrue(File.Exists(Path.Combine(outputRoot, "bundle", "laya-gguf-manifest.json")));
     }
 
     [TestMethod]
-    public async Task LayaGgufPacker_WhenSourceContainsLicenseNotices_CopiesThemIntoBundle()
+    public async Task RlcdGgufPacker_WhenSourceContainsLicenseNotices_CopiesThemIntoBundle()
     {
         var source = Path.Combine(_root, "source");
         var outputRoot = Path.Combine(_root, "output");
@@ -116,7 +131,7 @@ public sealed class LayaGgufModelTests
         File.WriteAllText(Path.Combine(source, "LICENSE"), licenseText);
         File.WriteAllText(Path.Combine(source, "NOTICE.md"), noticeText);
         using var services = new ServiceCollection().BuildServiceProvider();
-        var packer = new LayaGgufModelPacker(services);
+        var packer = new RlcdGgufModelPacker(services);
 
         await packer.PackAsync(new ModelPackRequest
         {
@@ -126,7 +141,7 @@ public sealed class LayaGgufModelTests
         });
 
         var bundlePath = Path.Combine(outputRoot, "bundle");
-        using var bundle = LayaGgufBundle.Load(bundlePath);
+        using var bundle = RlcdGgufBundle.Load(bundlePath);
         Assert.AreEqual(licenseText, File.ReadAllText(Path.Combine(bundlePath, "LICENSE")));
         Assert.AreEqual(noticeText, File.ReadAllText(Path.Combine(bundlePath, "NOTICE.md")));
         CollectionAssert.AreEquivalent(
@@ -172,7 +187,7 @@ public sealed class LayaGgufModelTests
         foreach (var (name, content) in files)
             File.WriteAllBytes(Path.Combine(_root, name), content);
 
-        var manifest = new LayaGgufModelManifest
+        var manifest = new RlcdGgufModelManifest
         {
             ModelId = "rl-agent",
             ModelFile = "laya-Q8_0.gguf",
@@ -202,11 +217,11 @@ public sealed class LayaGgufModelTests
     private static void CreateLocalSourceArtifacts(string source)
     {
         File.WriteAllBytes(
-            Path.Combine(source, LayaGgufModelPacker.DefaultModelFile),
+            Path.Combine(source, RlcdGgufModelPacker.DefaultModelFile),
             "GGUFfixture"u8.ToArray());
         File.WriteAllText(Path.Combine(source, "tokenizer_config.json"), "{}");
         File.WriteAllText(
-            Path.Combine(source, LayaGgufModelPacker.DefaultConfigFile),
+            Path.Combine(source, RlcdGgufModelPacker.DefaultConfigFile),
             """
             {
               "model_name": "fixture-laya",
@@ -216,7 +231,7 @@ public sealed class LayaGgufModelTests
             }
             """);
         File.WriteAllText(
-            Path.Combine(source, LayaGgufModelPacker.DefaultTokenizerFile),
+            Path.Combine(source, RlcdGgufModelPacker.DefaultTokenizerFile),
             """
             {
               "model": {
@@ -293,7 +308,7 @@ public sealed class LayaGgufModelTests
         }
 
         var serializedHeader = JsonSerializer.SerializeToUtf8Bytes(header);
-        using var stream = File.Create(Path.Combine(source, LayaGgufModelPacker.DefaultHeadFile));
+        using var stream = File.Create(Path.Combine(source, RlcdGgufModelPacker.DefaultHeadFile));
         Span<byte> headerLength = stackalloc byte[sizeof(ulong)];
         BinaryPrimitives.WriteUInt64LittleEndian(headerLength, (ulong)serializedHeader.Length);
         stream.Write(headerLength);

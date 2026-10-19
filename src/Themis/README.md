@@ -132,7 +132,7 @@ original state. Application-defined extras can use their own top-level
 namespace; `rldc` is reserved for framework-owned values. `Task` and
 `Language` remain optional routing hints and are not sent as model context.
 The Ollama adapter maps state plus extras into System One's `state` payload;
-ONNX and Laya GGUF retain their existing input format through a compatibility
+ONNX and RLCD GGUF retain their existing input format through a compatibility
 projection.
 
 ## License

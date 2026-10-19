@@ -74,8 +74,8 @@ public sealed class WinMlGpuIntegrationTests
 
         try
         {
-            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
-                LayaIntegrationModelVariant.Default);
+            var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
+                RlcdIntegrationModelVariant.Default);
             var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             var modelId = bundle.Manifest.ModelId;
             var services = new ServiceCollection();
@@ -103,7 +103,7 @@ public sealed class WinMlGpuIntegrationTests
 
             // Act
             var inferenceTask = inferenceProvider.InferAsync(
-                LayaIntegrationRequests.CreateTypedDecisionRequest(),
+                RlcdIntegrationRequests.CreateTypedDecisionRequest(),
                 modelId);
             var disposeTask = await disposeTaskSource.Task.WaitAsync(TimeSpan.FromSeconds(120));
             var response = await inferenceTask.WaitAsync(TimeSpan.FromSeconds(120));
@@ -182,8 +182,8 @@ public sealed class WinMlGpuIntegrationTests
 
         try
         {
-            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
-                LayaIntegrationModelVariant.Default);
+            var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
+                RlcdIntegrationModelVariant.Default);
             var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             var modelId = bundle.Manifest.ModelId;
             var services = new ServiceCollection();
@@ -195,7 +195,7 @@ public sealed class WinMlGpuIntegrationTests
             using var serviceProvider = services.BuildServiceProvider();
             var runtimeInitializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
             var requests = Enumerable.Range(0, 20)
-                .Select(index => LayaIntegrationRequests.CreateTypedDecisionRequest() with
+                .Select(index => RlcdIntegrationRequests.CreateTypedDecisionRequest() with
                 {
                     State = JsonSerializer.SerializeToElement(new
                     {
@@ -303,10 +303,10 @@ public sealed class WinMlGpuIntegrationTests
         try
         {
             var modelPreparationStopwatch = Stopwatch.StartNew();
-            var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
-                LayaIntegrationModelVariant.Default);
+            var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
+                RlcdIntegrationModelVariant.Default);
             modelPreparationStopwatch.Stop();
-            var request = LayaIntegrationRequests.CreateTypedDecisionRequest();
+            var request = RlcdIntegrationRequests.CreateTypedDecisionRequest();
 
             var services = new ServiceCollection();
             services.AddThemisWinML(new InferenceRuntimeConfiguration
@@ -349,7 +349,7 @@ public sealed class WinMlGpuIntegrationTests
                 $"{string.Join(", ", layerNormalizationProviders)}.");
 
             TestContext.WriteLine(
-                $"model={LayaIntegrationModelVariant.Default},gpu_providers={string.Join(",", usedGpuProviders)},"
+                $"model={RlcdIntegrationModelVariant.Default},gpu_providers={string.Join(",", usedGpuProviders)},"
                 + $"winml_provider_setup_ms={providerSetupStopwatch.Elapsed.TotalMilliseconds:F3},"
                 + $"required_provider={requiredProviderName ?? "any-gpu"},"
                 + $"model_bundle_prepare_ms={modelPreparationStopwatch.Elapsed.TotalMilliseconds:F3},"

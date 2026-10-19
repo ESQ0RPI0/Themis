@@ -32,7 +32,7 @@ public sealed class ThemisEngineIntegrationTests
     [ClassInitialize]
     public static async Task InitializeAsync(TestContext _)
     {
-        var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(LayaIntegrationModelVariant.Default);
+        var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(RlcdIntegrationModelVariant.Default);
         _modelId = new InferenceArtifactBundleLoader().Load(bundlePath).Manifest.ModelId;
 
         var services = new ServiceCollection();

@@ -78,12 +78,12 @@ public sealed class EmailStateOnnxGpuPerformanceTests
         using var process = Process.GetCurrentProcess();
         var beforeModelLoad = MemorySnapshot.Capture(process);
         var modelPreparationStopwatch = Stopwatch.StartNew();
-        var bundlePath = await LayaIntegrationModelBundles.EnsureBundleAsync(
-            LayaIntegrationModelVariant.Default);
+        var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
+            RlcdIntegrationModelVariant.Default);
         var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
         modelPreparationStopwatch.Stop();
-        var maxOptions = bundle.Manifest.LayaModelContract?.MaxOptions
-            ?? throw new InvalidDataException("The GPU benchmark requires a Laya ONNX model contract.");
+        var maxOptions = bundle.Manifest.RlcdModelContract?.MaxOptions
+            ?? throw new InvalidDataException("The GPU benchmark requires a RLCD ONNX model contract.");
         var options = Options.Take(Math.Min(Options.Length, maxOptions)).ToArray();
         var afterProviderLoad = MemorySnapshot.Capture(process);
         var services = new ServiceCollection();

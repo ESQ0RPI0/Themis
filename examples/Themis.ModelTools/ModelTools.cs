@@ -114,14 +114,14 @@ internal static class ModelTools
             "allow-download");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey));
         var modelRoot = ResolveModelRoot(isGguf);
         var source = options.Get("source") ??
                      (isGguf
-                         ? LayaGgufModelPacker.DefaultRepository
+                         ? RlcdGgufModelPacker.DefaultRepository
                          : throw new ArgumentException("Missing required option '--source'."));
         var defaultRevision = isGguf
-            ? LayaGgufModelPacker.DefaultRevision
+            ? RlcdGgufModelPacker.DefaultRevision
             : "main";
         var request = new ModelPackRequest
         {
@@ -129,18 +129,18 @@ internal static class ModelTools
             OutputDirectory = ModelArtifactPath.ResolveUnderRoot(
                 options.Required("output"),
                 modelRoot,
-                isGguf ? LayaGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH"),
+                isGguf ? RlcdGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH"),
             ModelRootDirectory = modelRoot,
             ModelFile = options.Get(
                 "model-file",
                 isGguf
-                    ? LayaGgufModelPacker.DefaultModelFile
+                    ? RlcdGgufModelPacker.DefaultModelFile
                     : "laya.onnx"),
             TokenizerFile = options.Get("tokenizer-file", "tokenizer.json"),
             ConfigFile = options.Get(
                 "config-file",
                 isGguf
-                    ? LayaGgufModelPacker.DefaultConfigFile
+                    ? RlcdGgufModelPacker.DefaultConfigFile
                     : "laya_config.json"),
             ExternalDataFiles = options.GetMany("external-data-file").ToArray(),
             Revision = options.Get("revision", defaultRevision),
@@ -150,7 +150,7 @@ internal static class ModelTools
         };
         var registrations = new ServiceCollection()
             .AddThemisOnnxModelPackers()
-            .AddThemisLayaGgufModelPacker();
+            .AddThemisRlcdGgufModelPacker();
         if (request.AllowDownload)
             registrations.AddThemisHuggingFaceModelDownloader();
         using var services = registrations.BuildServiceProvider();
@@ -169,19 +169,19 @@ internal static class ModelTools
         options.ValidateAllowedOptions("format", "bundle");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey));
         var modelRoot = ResolveModelRoot(isGguf);
 
         var bundlePath = ModelArtifactPath.ResolveUnderRoot(
             options.Required("bundle"),
             modelRoot,
-            isGguf ? LayaGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH");
+            isGguf ? RlcdGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH");
 
         if (isGguf)
         {
-            using var ggufBundle = LayaGgufBundle.Load(bundlePath);
+            using var ggufBundle = RlcdGgufBundle.Load(bundlePath);
             Console.WriteLine(
-                $"Validated Laya GGUF bundle '{ggufBundle.Manifest.ModelId}' and its declared artifacts.");
+                $"Validated RLCD GGUF bundle '{ggufBundle.Manifest.ModelId}' and its declared artifacts.");
             return 0;
         }
 
@@ -223,27 +223,44 @@ internal static class ModelTools
         return 0;
     }
 
-    private static (string Format, bool IsGguf) ResolveFormat(string format)
+    internal static (string Format, bool IsGguf) ResolveFormat(string format)
     {
-        var isGguf = string.Equals(
-            format,
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
-            StringComparison.OrdinalIgnoreCase);
-        if (!isGguf &&
-            !string.Equals(
+#pragma warning disable CS0618 // Continue accepting the legacy format identifiers in the CLI.
+        var isGguf =
+            string.Equals(
+                format,
+                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
+                StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(
+                format,
+                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
+                StringComparison.OrdinalIgnoreCase);
+        var isOnnx =
+            string.Equals(
+                format,
+                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey,
+                StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(
                 format,
                 Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
-                StringComparison.OrdinalIgnoreCase))
+                StringComparison.OrdinalIgnoreCase);
+#pragma warning restore CS0618
+        if (!isGguf && !isOnnx)
         {
             throw new ArgumentException($"Unsupported bundle format '{format}'.");
         }
 
-        return (format, isGguf);
+        return (
+            isGguf
+                ? Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey
+                : Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey,
+            isGguf);
     }
 
     private static string? ResolveModelRoot(bool isGguf) =>
         isGguf
-            ? Environment.GetEnvironmentVariable(LayaGgufModelPacker.ModelPathEnvironmentVariable) ??
+            ? Environment.GetEnvironmentVariable(RlcdGgufModelPacker.ModelPathEnvironmentVariable) ??
+              Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH") ??
               Path.Combine(
                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                   "Rldc",
@@ -267,11 +284,11 @@ internal static class ModelTools
                      [--device cpu|gpu|both] [--chat-model <name>]
                      [--ollama-endpoint <URL>]
           pack --output <directory> [--source <URL, owner/name, or local directory>]
-               [--format laya-onnx|laya-gguf] [--allow-download true]
+               [--format rlcd-onnx|rlcd-gguf|laya-onnx|laya-gguf] [--allow-download true]
                [--model-file <file>] [--tokenizer-file <file>] [--config-file <file>]
                [--revision <revision>]
                [--external-data-file <file>] [--sequence-length 512] [--max-options 32]
-          validate --bundle <directory> [--format laya-onnx|laya-gguf]
+          validate --bundle <directory> [--format rlcd-onnx|rlcd-gguf|laya-onnx|laya-gguf]
 
         Set THEMIS_MODEL_PATH to an absolute model-data directory before packing,
         validating, or running ONNX quick tests. GPU quick tests require the

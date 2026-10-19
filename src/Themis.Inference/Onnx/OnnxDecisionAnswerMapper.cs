@@ -16,16 +16,16 @@ internal static class OnnxDecisionAnswerMapper
     private const int ThreeToFiveOptionBucketMaximum = 5;
     /// <summary>Upper option count for the six-to-ten-option calibration bucket.</summary>
     private const int SixToTenOptionBucketMaximum = 10;
-    /// <summary>Number of logits in the Laya binary noul output: false and true.</summary>
-    private const int LayaNoulLogitCount = 2;
+    /// <summary>Number of logits in the RLCD binary noul output: false and true.</summary>
+    private const int RlcdNoulLogitCount = 2;
     /// <summary>Number of logits in the scalar sigmoid noul output.</summary>
     private const int ScalarNoulLogitCount = 1;
     /// <summary>Index of the single scalar noul logit.</summary>
     private const int ScalarNoulLogitIndex = 0;
-    /// <summary>Index of the negative class in the Laya false/true noul logits.</summary>
-    private const int LayaNoulNegativeClassIndex = 0;
-    /// <summary>Index of the positive class in the Laya false/true noul logits.</summary>
-    private const int LayaNoulPositiveClassIndex = 1;
+    /// <summary>Index of the negative class in the RLCD false/true noul logits.</summary>
+    private const int RlcdNoulNegativeClassIndex = 0;
+    /// <summary>Index of the positive class in the RLCD false/true noul logits.</summary>
+    private const int RlcdNoulPositiveClassIndex = 1;
     /// <summary>Unit numerator in the logistic sigmoid probability formula.</summary>
     private const double ProbabilityNumerator = 1d;
 
@@ -89,29 +89,29 @@ internal static class OnnxDecisionAnswerMapper
         return answers;
     }
 
-    /// <summary>Calibrates Laya logits and maps them to the declared decision answer types.</summary>
+    /// <summary>Calibrates RLCD logits and maps them to the declared decision answer types.</summary>
     /// <param name="request">Decision request associated with the logits.</param>
-    /// <param name="logits">Laya logits grouped by question.</param>
-    /// <param name="contract">Laya model contract containing calibration values.</param>
+    /// <param name="logits">RLCD logits grouped by question.</param>
+    /// <param name="contract">RLCD model contract containing calibration values.</param>
     /// <returns>Answers keyed by question identifier.</returns>
-    public static Dictionary<string, DecisionAnswer> MapLaya(
+    public static Dictionary<string, DecisionAnswer> MapRlcd(
         DecisionRequest request,
         float[][] logits,
-        LayaOnnxModelContract contract)
+        RlcdOnnxModelContract contract)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         ArgumentNullException.ThrowIfNull(logits, nameof(logits));
         ArgumentNullException.ThrowIfNull(contract, nameof(contract));
-        return MapLaya(request, logits, contract.Temperature, contract.TemperatureByOptions);
+        return MapRlcd(request, logits, contract.Temperature, contract.TemperatureByOptions);
     }
 
-    /// <summary>Calibrates Laya logits using optional bundle values and maps typed answers.</summary>
+    /// <summary>Calibrates RLCD logits using optional bundle values and maps typed answers.</summary>
     /// <param name="request">Decision request associated with the logits.</param>
-    /// <param name="logits">Laya logits grouped by question.</param>
+    /// <param name="logits">RLCD logits grouped by question.</param>
     /// <param name="temperature">Optional calibration temperature per question type.</param>
     /// <param name="temperatureByOptions">Optional calibration temperatures grouped by type and option count.</param>
     /// <returns>Answers keyed by question identifier.</returns>
-    public static Dictionary<string, DecisionAnswer> MapLaya(
+    public static Dictionary<string, DecisionAnswer> MapRlcd(
         DecisionRequest request,
         float[][] logits,
         IReadOnlyList<double>? temperature,
@@ -126,9 +126,9 @@ internal static class OnnxDecisionAnswerMapper
         {
             var question = request.Questions[questionIds[index]];
             var optionCount = question.Type == QuestionType.Noul
-                ? LayaNoulLogitCount
-                : ExtractLayaLabels(question.Criteria).Length;
-            var calibrationTemperature = GetLayaTemperature(
+                ? RlcdNoulLogitCount
+                : ExtractRlcdLabels(question.Criteria).Length;
+            var calibrationTemperature = GetRlcdTemperature(
                 question.Type,
                 optionCount,
                 temperature,
@@ -140,14 +140,14 @@ internal static class OnnxDecisionAnswerMapper
             answers[questionIds[index]] = question.Type switch
             {
                 QuestionType.Choice => CreateChoice(
-                    ExtractLayaLabels(question.Criteria),
+                    ExtractRlcdLabels(question.Criteria),
                     calibratedLogits,
                     true),
                 QuestionType.Score => CreateScore(
-                    ExtractLayaLabels(question.Criteria),
+                    ExtractRlcdLabels(question.Criteria),
                     calibratedLogits,
                     true),
-                QuestionType.Noul => CreateLayaNoul(calibratedLogits.Take(LayaNoulLogitCount).ToArray()),
+                QuestionType.Noul => CreateRlcdNoul(calibratedLogits.Take(RlcdNoulLogitCount).ToArray()),
                 _ => throw new InvalidDataException(
                     $"Question '{questionIds[index]}' has unsupported type '{question.Type}'.")
             };
@@ -156,7 +156,7 @@ internal static class OnnxDecisionAnswerMapper
         return answers;
     }
 
-    private static double GetLayaTemperature(
+    private static double GetRlcdTemperature(
         QuestionType questionType,
         int optionCount,
         IReadOnlyList<double>? temperature,
@@ -167,7 +167,7 @@ internal static class OnnxDecisionAnswerMapper
             QuestionType.Choice => "choice",
             QuestionType.Score => "score",
             QuestionType.Noul => "noul",
-            _ => throw new InvalidDataException($"Unsupported Laya question type '{questionType}'.")
+            _ => throw new InvalidDataException($"Unsupported RLCD question type '{questionType}'.")
         };
         var key = $"{typeName}:{(optionCount <= TwoOptionBucketMaximum
             ? "2"
@@ -236,17 +236,17 @@ internal static class OnnxDecisionAnswerMapper
             Math.Max(probability, ProbabilityNumerator - probability));
     }
 
-    private static NoulAnswer CreateLayaNoul(float[] values)
+    private static NoulAnswer CreateRlcdNoul(float[] values)
     {
-        if (values.Length != LayaNoulLogitCount)
-            throw new InvalidDataException("Laya noul logits must contain false and true values.");
+        if (values.Length != RlcdNoulLogitCount)
+            throw new InvalidDataException("RLCD noul logits must contain false and true values.");
         var probabilities = Softmax(values);
         return new NoulAnswer(
-            probabilities[LayaNoulPositiveClassIndex],
-            probabilities[LayaNoulPositiveClassIndex],
+            probabilities[RlcdNoulPositiveClassIndex],
+            probabilities[RlcdNoulPositiveClassIndex],
             Math.Max(
-                probabilities[LayaNoulNegativeClassIndex],
-                probabilities[LayaNoulPositiveClassIndex]));
+                probabilities[RlcdNoulNegativeClassIndex],
+                probabilities[RlcdNoulPositiveClassIndex]));
     }
 
     private static string[] ExtractLabels(JsonElement criteria)
@@ -256,7 +256,7 @@ internal static class OnnxDecisionAnswerMapper
         return criteria.EnumerateObject().Select(property => property.Name).ToArray();
     }
 
-    private static string[] ExtractLayaLabels(JsonElement criteria) =>
+    private static string[] ExtractRlcdLabels(JsonElement criteria) =>
         criteria.ValueKind switch
         {
             JsonValueKind.Object => criteria.EnumerateObject()
@@ -265,7 +265,7 @@ internal static class OnnxDecisionAnswerMapper
             JsonValueKind.Array => criteria.EnumerateArray()
                 .Select((_, index) => $"level {index}")
                 .ToArray(),
-            _ => throw new InvalidDataException("Laya choice and score criteria must be an object or array.")
+            _ => throw new InvalidDataException("RLCD choice and score criteria must be an object or array.")
         };
 
     private static double[] Softmax(float[] values)

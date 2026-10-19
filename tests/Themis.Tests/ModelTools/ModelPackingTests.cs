@@ -10,43 +10,43 @@ namespace Themis.Tests;
 public sealed class ModelPackingTests
 {
     [TestMethod]
-    public void AddThemisModelPackers_WhenBuiltInFormatIsRequested_ReturnsLayaPacker()
+    public void AddThemisModelPackers_WhenBuiltInFormatIsRequested_ReturnsRlcdPacker()
     {
         var services = new ServiceCollection()
             .AddThemisOnnxModelPackers();
         using var provider = services.BuildServiceProvider();
 
         var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey);
 
         Assert.AreEqual(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey,
             packer.FormatKey);
     }
 
     [TestMethod]
-    public void AddThemisLayaGgufModelPacker_WhenBuiltInFormatIsRequested_ReturnsGgufPacker()
+    public void AddThemisRlcdGgufModelPacker_WhenBuiltInFormatIsRequested_ReturnsGgufPacker()
     {
         var services = new ServiceCollection()
-            .AddThemisLayaGgufModelPacker();
+            .AddThemisRlcdGgufModelPacker();
         using var provider = services.BuildServiceProvider();
 
         var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey);
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey);
 
         Assert.AreEqual(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
             packer.FormatKey);
     }
 
     [TestMethod]
-    public async Task LayaGgufPacker_WhenDownloadIsNotAllowed_ExplainsLocalArtifactRequirement()
+    public async Task RlcdGgufPacker_WhenDownloadIsNotAllowed_ExplainsLocalArtifactRequirement()
     {
         var root = CreateTemporaryDirectory();
         using var provider = new ServiceCollection().BuildServiceProvider();
         try
         {
-            var packer = new LayaGgufModelPacker(provider);
+            var packer = new RlcdGgufModelPacker(provider);
             var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
                 packer.PackAsync(new ModelPackRequest
                 {
@@ -64,13 +64,13 @@ public sealed class ModelPackingTests
     }
 
     [TestMethod]
-    public async Task LayaGgufPacker_WhenDownloaderIsMissing_ExplainsRequiredRegistration()
+    public async Task RlcdGgufPacker_WhenDownloaderIsMissing_ExplainsRequiredRegistration()
     {
         var root = CreateTemporaryDirectory();
         using var provider = new ServiceCollection().BuildServiceProvider();
         try
         {
-            var packer = new LayaGgufModelPacker(provider);
+            var packer = new RlcdGgufModelPacker(provider);
             var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
                 packer.PackAsync(new ModelPackRequest
                 {
@@ -108,7 +108,7 @@ public sealed class ModelPackingTests
 
         Assert.ThrowsExactly<KeyNotFoundException>(
             () => provider.GetRequiredService<IModelPackerRegistry>().Get(
-                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey));
+                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey));
     }
 
     [TestMethod]
@@ -128,15 +128,15 @@ public sealed class ModelPackingTests
     public void AddThemisOnnxModelPackers_WhenBuiltInKeyIsCustomized_PreservesCustomImplementation()
     {
         var services = new ServiceCollection()
-            .AddKeyedSingleton<IModelPacker, TestLayaModelPacker>(
-                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey)
+            .AddKeyedSingleton<IModelPacker, TestRlcdModelPacker>(
+                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey)
             .AddThemisOnnxModelPackers();
         using var provider = services.BuildServiceProvider();
 
         var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey);
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey);
 
-        Assert.IsInstanceOfType<TestLayaModelPacker>(packer);
+        Assert.IsInstanceOfType<TestRlcdModelPacker>(packer);
     }
 
     [TestMethod]
@@ -154,7 +154,7 @@ public sealed class ModelPackingTests
             "fp16_onlygpu_unverified/laya_fp16.onnx.data"
         };
 
-        var result = LayaOnnxModelPacker.SelectExternalDataFiles(request, repositoryFiles);
+        var result = RlcdOnnxModelPacker.SelectExternalDataFiles(request, repositoryFiles);
 
         CollectionAssert.AreEqual(new[] { "laya.onnx.data" }, result.ToArray());
     }
@@ -169,7 +169,7 @@ public sealed class ModelPackingTests
             ModelFile = "int8/laya_int8.onnx"
         };
 
-        var result = LayaOnnxModelPacker.SelectExternalDataFiles(
+        var result = RlcdOnnxModelPacker.SelectExternalDataFiles(
             request,
             ["laya.onnx.data", "fp16_onlygpu_unverified/laya_fp16.onnx.data"]);
 
@@ -187,7 +187,7 @@ public sealed class ModelPackingTests
             ExternalDataFiles = ["custom/weights.bin", "custom/weights.bin"]
         };
 
-        var result = LayaOnnxModelPacker.SelectExternalDataFiles(
+        var result = RlcdOnnxModelPacker.SelectExternalDataFiles(
             request,
             ["custom/model.onnx.data", "laya.onnx.data"]);
 
@@ -197,7 +197,7 @@ public sealed class ModelPackingTests
     [TestMethod]
     public void ResolveMaxOptions_WhenGraphHasFixedTwoOptionTensors_CapsTheBundleContract()
     {
-        var result = LayaOnnxModelPacker.ResolveMaxOptions(
+        var result = RlcdOnnxModelPacker.ResolveMaxOptions(
             32,
             [-1, 2],
             [-1, 2],
@@ -209,7 +209,7 @@ public sealed class ModelPackingTests
     [TestMethod]
     public void ResolveMaxOptions_WhenGraphOptionWidthsAreDynamic_PreservesTheRequestLimit()
     {
-        var result = LayaOnnxModelPacker.ResolveMaxOptions(
+        var result = RlcdOnnxModelPacker.ResolveMaxOptions(
             32,
             [-1, -1],
             [-1, -1],
@@ -233,9 +233,9 @@ public sealed class ModelPackingTests
         return path;
     }
 
-    private sealed class TestLayaModelPacker : IModelPacker
+    private sealed class TestRlcdModelPacker : IModelPacker
     {
-        public string FormatKey => Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey;
+        public string FormatKey => Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey;
 
         public Task PackAsync(ModelPackRequest request, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;

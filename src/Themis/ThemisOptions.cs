@@ -1,3 +1,5 @@
+using Themis.Inference.Onnx;
+
 namespace Themis;
 
 /// <summary>Configures the default Themis services.</summary>
@@ -31,4 +33,7 @@ public sealed class ThemisOptions
 
     /// <summary>Gets or sets whether runtime model acquisition may download remote model artifacts; disabled by default.</summary>
     public bool AllowModelDownloads { get; set; }
+
+    /// <summary>Gets or sets RLCD-specific input preprocessing limits used by the default ONNX provider.</summary>
+    public RlcdInputOptions Rlcd { get; set; } = new();
 }

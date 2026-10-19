@@ -1,7 +1,7 @@
 # Themis.ModelTools
 
 `Themis.ModelTools` is the guided, cross-platform CLI for quick CPU checks,
-prepared-model validation, and packing the Laya ONNX/GGUF distributions for
+prepared-model validation, and packing the RLCD ONNX/GGUF distributions for
 Themis. It does not export arbitrary SafeTensors or Transformers checkpoints.
 The CLI remains a repository tool and is not a NuGet package.
 
@@ -65,27 +65,27 @@ dotnet run --project .\examples\Themis.ModelTools -- pack `
 ```
 
 The command downloads the graph, tokenizer, external ONNX data, and optional
-`laya_config.json`, validates the five Laya inputs, discovers graph outputs,
+`laya_config.json`, validates the five RLCD inputs, discovers graph outputs,
 calculates artifact hashes, and writes a Themis `manifest.json`.
-The `--format laya-onnx` option selects the built-in keyed packer. Applications
+The `--format rlcd-onnx` option selects the built-in keyed packer. Applications
 can reference `Themis.Core` for the packing contracts and `Themis.Inference` for
 the ONNX packers, then register another `IModelPacker` under a different
 format key and invoke it through `IModelPackerRegistry`.
 
-## Package Laya GGUF for themis
+## Package RLCD GGUF for themis
 
 `fr0stbit3/laya-gguf` contains a ModernBERT GGUF embedding backbone plus a
 separate `laya-head.safetensors` decision head, tokenizer, and
-`rl_agent_config.json`. The built-in `laya-gguf` packer defaults to the
+`rl_agent_config.json`. The built-in `rlcd-gguf` packer defaults to the
 recommended Q8_0 backbone and pins the repository revision
 `ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c`.
 Use `--model-file laya-F16.gguf`, `laya-Q6_K.gguf`, or `laya-Q4_K_M.gguf` to
 select another published quantization.
 
 ```powershell
-$env:THEMIS_LAYA_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
+$env:THEMIS_RLCD_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
 dotnet run --project .\examples\Themis.ModelTools -- pack `
-  --format laya-gguf `
+  --format rlcd-gguf `
   --output . `
   --allow-download true
 ```
@@ -97,19 +97,20 @@ pass that directory as `--source` and omit `--allow-download`:
 
 ```powershell
 dotnet run --project .\examples\Themis.ModelTools -- pack `
-  --format laya-gguf `
+  --format rlcd-gguf `
   --source 'E:\ModelFiles\laya-gguf' `
   --output .
 ```
 
 The GGUF bundle is separate from `THEMIS_MODEL_PATH` and Ollama's private model
-store. Its path is `THEMIS_LAYA_GGUF_MODEL_PATH`, or
+store. Its path is `THEMIS_RLCD_GGUF_MODEL_PATH` (the previous
+`THEMIS_LAYA_GGUF_MODEL_PATH` is also accepted), or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf` when unset. Validate the bundle without
 running inference:
 
 ```powershell
 dotnet run --project .\examples\Themis.ModelTools -- validate `
-  --format laya-gguf `
+  --format rlcd-gguf `
   --bundle .
 ```
 
@@ -117,7 +118,7 @@ The GGUF is not a chat model. Run an external llama.cpp server with embedding
 output enabled and pooling disabled:
 
 ```powershell
-llama-server -m "$env:THEMIS_LAYA_GGUF_MODEL_PATH\laya-Q8_0.gguf" `
+llama-server -m "$env:THEMIS_RLCD_GGUF_MODEL_PATH\laya-Q8_0.gguf" `
   --embeddings --pooling none -c 2048 -ub 2048 -b 2048 --port 8080
 ```
 
@@ -130,15 +131,16 @@ using Themis.Inference.Gguf;
 services.AddThemis(
     options => options.DefaultModel = "rl-agent",
     configureServices: registrations =>
-        registrations.AddThemisLayaGgufDecisionInference(options =>
+        registrations.AddThemisRlcdGgufDecisionInference(options =>
         {
-            options.BundleDirectory = Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH");
+            options.BundleDirectory = Environment.GetEnvironmentVariable("THEMIS_RLCD_GGUF_MODEL_PATH")
+                ?? Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH");
             options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
         }));
 ```
 
 Themis does not start or configure llama.cpp. The server must use the same GGUF
-backbone as the packed bundle; `LayaGgufDecisionInferenceProvider` sends token
+backbone as the packed bundle; `RLCDGgufDecisionInferenceProvider` sends token
 IDs to its `/embedding` endpoint and runs the separate decision head locally.
 This provider is independent of the Ollama chat provider.
 
@@ -164,7 +166,7 @@ from `Mattepiu/laya-onnx` at revision
 `%LOCALAPPDATA%\Rldc\test-models` otherwise. The default full-precision model
 includes a large external-data file; the INT8 integration case uses the
 smaller `int8/laya_int8.onnx` variant. These tests require network access on
-first use. No compatible public FP8 Laya artifact was available when this
+first use. No compatible public FP8 RLCD artifact was available when this
 test coverage was added.
 
 Validation loads the same manifest and ONNX runtime path used by the SDK and
@@ -183,7 +185,7 @@ dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
 The GPU test requires Windows ML to expose a GPU execution provider, verifies
 actual GPU node execution from the ONNX Runtime profile, and reports provider
 setup plus GPU first/warm latency measurements. Compare these with the CPU
-first/warm measurements reported by `LayaOnnxIntegrationTests` in
+first/warm measurements reported by `RLCDOnnxIntegrationTests` in
 `Themis.Tests`; both use the same pinned model and typed request. The DirectML
 test is inconclusive when DirectML is not available.
 

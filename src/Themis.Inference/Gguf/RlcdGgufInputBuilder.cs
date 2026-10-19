@@ -5,12 +5,12 @@ using Themis.Inference.Tokenizers;
 
 namespace Themis.Inference.Gguf;
 
-internal static class LayaGgufInputBuilder
+internal static class RlcdGgufInputBuilder
 {
-    public static IReadOnlyList<LayaGgufInputRow> CreateRows(
+    public static IReadOnlyList<RlcdGgufInputRow> CreateRows(
         DecisionRequest request,
-        LayaGgufModelManifest manifest,
-        ThemisLayaTokenizer tokenizer,
+        RlcdGgufModelManifest manifest,
+        ThemisRlcdTokenizer tokenizer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -30,12 +30,12 @@ internal static class LayaGgufInputBuilder
         }).ToArray();
     }
 
-    private static LayaGgufInputRow CreateRow(
+    private static RlcdGgufInputRow CreateRow(
         string centralQuestion,
         string state,
         QuestionDefinition question,
-        LayaGgufModelManifest manifest,
-        ThemisLayaTokenizer tokenizer)
+        RlcdGgufModelManifest manifest,
+        ThemisRlcdTokenizer tokenizer)
     {
         var options = RenderOptions(question);
         var instructions = question.Instructions.Replace("[MASK]", " ", StringComparison.Ordinal);
@@ -73,8 +73,8 @@ internal static class LayaGgufInputBuilder
             ids.RemoveRange(manifest.SequenceLength, ids.Count - manifest.SequenceLength);
 
         if (markers.Count != options.Length || markers.Any(marker => marker >= ids.Count))
-            throw new InvalidDataException("Laya option markers do not fit in the model sequence.");
-        return new LayaGgufInputRow(
+            throw new InvalidDataException("RLCD option markers do not fit in the model sequence.");
+        return new RlcdGgufInputRow(
             ids.ToArray(),
             markers.ToArray(),
             question.Type switch
@@ -82,7 +82,7 @@ internal static class LayaGgufInputBuilder
                 QuestionType.Choice => 0,
                 QuestionType.Score => 1,
                 QuestionType.Noul => 2,
-                _ => throw new InvalidDataException($"Unsupported Laya question type '{question.Type}'.")
+                _ => throw new InvalidDataException($"Unsupported RLCD question type '{question.Type}'.")
             });
     }
 
@@ -110,7 +110,7 @@ internal static class LayaGgufInputBuilder
                 $"true: {GetNoulOption(question.Criteria, "true") ?? "yes, the statement holds"}"
             ],
             _ => throw new InvalidDataException(
-                $"Laya {question.Type} criteria must use the supported object or array format.")
+                $"RLCD {question.Type} criteria must use the supported object or array format.")
         };
     }
 

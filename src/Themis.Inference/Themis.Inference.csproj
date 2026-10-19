@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
-    <Description>Prepared ONNX and Laya GGUF inference, bundle validation, and model packing for Themis.</Description>
+    <Description>Prepared ONNX and RLCD GGUF inference, bundle validation, and model packing for Themis.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

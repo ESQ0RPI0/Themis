@@ -3,12 +3,12 @@ using Microsoft.ML.Tokenizers;
 
 namespace Themis.Inference.Tokenizers;
 
-/// <summary>Owns the BPE tokenizer and special-token IDs used by Themis Laya inference.</summary>
-internal sealed class ThemisLayaTokenizer
+/// <summary>Owns the BPE tokenizer and special-token IDs used by Themis RLCD inference.</summary>
+internal sealed class ThemisRlcdTokenizer
 {
     private readonly BpeTokenizer _tokenizer;
 
-    private ThemisLayaTokenizer(
+    private ThemisRlcdTokenizer(
         BpeTokenizer tokenizer,
         int clsTokenId,
         int sepTokenId,
@@ -22,16 +22,16 @@ internal sealed class ThemisLayaTokenizer
         PadTokenId = padTokenId;
     }
 
-    /// <summary>Gets the ID of the Laya classification token.</summary>
+    /// <summary>Gets the ID of the RLCD classification token.</summary>
     public int ClsTokenId { get; }
 
-    /// <summary>Gets the ID of the Laya separator token.</summary>
+    /// <summary>Gets the ID of the RLCD separator token.</summary>
     public int SepTokenId { get; }
 
-    /// <summary>Gets the ID of the Laya mask token.</summary>
+    /// <summary>Gets the ID of the RLCD mask token.</summary>
     public int MaskTokenId { get; }
 
-    /// <summary>Gets the ID of the Laya padding token.</summary>
+    /// <summary>Gets the ID of the RLCD padding token.</summary>
     public int PadTokenId { get; }
 
     /// <summary>Encodes text without automatically adding special tokens.</summary>
@@ -40,10 +40,10 @@ internal sealed class ThemisLayaTokenizer
     public IReadOnlyList<int> EncodeToIds(string text) =>
         _tokenizer.EncodeToIds(text, false, false);
 
-    /// <summary>Loads the BPE tokenizer and required Laya special-token IDs.</summary>
+    /// <summary>Loads the BPE tokenizer and required RLCD special-token IDs.</summary>
     /// <param name="tokenizerPath">Path to the Hugging Face tokenizer JSON file.</param>
-    /// <returns>The initialized Laya tokenizer.</returns>
-    public static ThemisLayaTokenizer Load(string tokenizerPath)
+    /// <returns>The initialized RLCD tokenizer.</returns>
+    public static ThemisRlcdTokenizer Load(string tokenizerPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
         var root = document.RootElement;
@@ -63,9 +63,9 @@ internal sealed class ThemisLayaTokenizer
                 ? id
                 : addedTokens.TryGetValue(token, out id)
                     ? id
-                    : throw new InvalidDataException($"Laya tokenizer is missing required token '{token}'.");
+                    : throw new InvalidDataException($"RLCD tokenizer is missing required token '{token}'.");
 
-        return new ThemisLayaTokenizer(
+        return new ThemisRlcdTokenizer(
             BpeTokenizerLoader.Load(root),
             FindTokenId("[CLS]"),
             FindTokenId("[SEP]"),

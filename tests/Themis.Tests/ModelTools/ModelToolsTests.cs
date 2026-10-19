@@ -48,4 +48,20 @@ public sealed class ModelToolsTests
             Console.SetError(originalError);
         }
     }
+
+    [TestMethod]
+    [DataRow("rlcd-onnx", "rlcd-onnx", false)]
+    [DataRow("laya-onnx", "rlcd-onnx", false)]
+    [DataRow("rlcd-gguf", "rlcd-gguf", true)]
+    [DataRow("laya-gguf", "rlcd-gguf", true)]
+    public void ResolveFormat_WhenCanonicalOrLegacyFormatIsProvided_ReturnsCanonicalRegistryKey(
+        string inputFormat,
+        string expectedFormat,
+        bool expectedIsGguf)
+    {
+        var result = ModelTools.ResolveFormat(inputFormat);
+
+        Assert.AreEqual(expectedFormat, result.Format);
+        Assert.AreEqual(expectedIsGguf, result.IsGguf);
+    }
 }
