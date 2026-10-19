@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch : Add custom exceptions <!-- commit:3e2c36e5de4c42d6963c0774971a38b78ed1cce0 -->
+
 - #minor : Reshuffle of project namings, Obsolete markings established for the next MAJOR release; First parameters of 'default' functions moved to settings <!-- commit:d02cbba8b464acdaf650a6fe2aa9141cf9d76e6d -->
 
 - #minor: OpenVINO inference module added <!-- commit:60c0cb41c099f274a35e2691811796b8d5da5a49 -->
