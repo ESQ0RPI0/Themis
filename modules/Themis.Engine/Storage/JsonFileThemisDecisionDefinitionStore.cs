@@ -1,5 +1,6 @@
 using Themis.Common.Interfaces;
 using Themis.Engine.Mapping;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Storage;
 
@@ -54,7 +55,7 @@ public sealed class JsonFileThemisDecisionDefinitionStore : IThemisDecisionDefin
         {
             var definitions = await ReadAllAsync(cancellationToken).ConfigureAwait(false);
             if (definitions.Any(existing => HasSameIdentity(existing, definition)))
-                throw new InvalidOperationException(
+                throw new ThemisMappingException(
                     $"Decision '{definition.DecisionKey}' already exists in mapping '{definition.MappingKey}'.");
 
             definitions.Add(definition);
@@ -137,7 +138,7 @@ public sealed class JsonFileThemisDecisionDefinitionStore : IThemisDecisionDefin
         CancellationToken cancellationToken)
     {
         var directory = Path.GetDirectoryName(_filePath)
-            ?? throw new InvalidOperationException($"Decision definition path '{_filePath}' has no directory.");
+            ?? throw new ThemisConfigurationException($"Decision definition path '{_filePath}' has no directory.");
         Directory.CreateDirectory(directory);
 
         var temporaryPath = $"{_filePath}.{Guid.NewGuid():N}.tmp";

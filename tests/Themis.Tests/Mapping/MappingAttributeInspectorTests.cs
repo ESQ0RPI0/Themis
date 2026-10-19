@@ -1,4 +1,5 @@
 using Themis.Common.Attributes;
+using Themis.Common.Exceptions;
 
 namespace Themis.Tests;
 
@@ -55,22 +56,22 @@ public sealed class MappingAttributeInspectorTests
     }
 
     [TestMethod]
-    public void GetAttributes_WhenClassIsIgnored_ThrowsInvalidOperationException()
+    public void GetAttributes_WhenClassIsIgnored_ThrowsThemisMappingException()
     {
         var inspector = new MappingAttributeInspector();
 
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisMappingException>(
             () => inspector.GetAttributes(typeof(IgnoredInput)));
     }
 
     [TestMethod]
-    public void GetAttributes_WhenMemberIsIgnored_ThrowsInvalidOperationException()
+    public void GetAttributes_WhenMemberIsIgnored_ThrowsThemisMappingException()
     {
         var inspector = new MappingAttributeInspector();
         var member = typeof(IgnoredMemberInput).GetProperty(nameof(IgnoredMemberInput.Value))
             ?? throw new InvalidOperationException("Test property is missing.");
 
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisMappingException>(
             () => inspector.GetAttributes(typeof(IgnoredMemberInput), member));
     }
 

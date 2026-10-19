@@ -2,6 +2,7 @@ using Themis.Common;
 using Themis.Core;
 using Themis.Engine.Interfaces;
 using Themis.Engine.Mapping;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine;
 
@@ -84,7 +85,7 @@ internal sealed class ThemisProcessor<TInput>(
                         var request = _commandService.PrepareRequest(decision, input, answerHistory);
                         var response = await _router.PredictAsync(request, cancellationToken).ConfigureAwait(false);
                         var answer = decision.Contract.AnswerSelector(response)
-                            ?? throw new InvalidOperationException("A mapping answer selector returned null.");
+                            ?? throw new ThemisMappingException("A mapping answer selector returned null.");
                         answers.Add(answer);
                         answerHistory.Add(answer);
                         finalResult = new ThemisMappingResult<TInput>(

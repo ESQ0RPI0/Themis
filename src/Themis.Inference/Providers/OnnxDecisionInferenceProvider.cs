@@ -11,6 +11,7 @@ using Themis.Inference.Artifacts;
 using Themis.Inference.Onnx;
 using Themis.Inference.Tokenizers;
 using System.Diagnostics;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Providers;
 
@@ -114,7 +115,7 @@ public sealed class OnnxDecisionInferenceProvider :
         ArgumentNullException.ThrowIfNull(runOptions);
         ArgumentNullException.ThrowIfNull(runtimeInitializer);
         var runtimeConfiguration = runtimeInitializer.Configuration
-            ?? throw new InvalidOperationException("The inference runtime returned a null configuration.");
+            ?? throw new ThemisException("The inference runtime returned a null configuration.");
         if (runtimeConfiguration.ProfileFilePrefix is { } profileFilePrefix)
             ArgumentException.ThrowIfNullOrWhiteSpace(profileFilePrefix, nameof(profileFilePrefix));
 

@@ -1,4 +1,5 @@
 using Themis.Engine.Parameterless;
+using Themis.Common.Exceptions;
 
 namespace Themis.Tests;
 
@@ -28,12 +29,12 @@ public sealed class ParameterlessToolRegistryTests
     }
 
     [TestMethod]
-    public void Register_WhenToolNameIsAlreadyRegistered_ThrowsInvalidOperationException()
+    public void Register_WhenToolNameIsAlreadyRegistered_ThrowsThemisException()
     {
         var registry = new ParameterlessToolRegistry();
         registry.Register("status", static () => "ready");
 
-        Assert.ThrowsExactly<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<ThemisException>(() =>
             registry.Register("status", static () => "busy"));
     }
 

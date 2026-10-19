@@ -1,3 +1,5 @@
+using Themis.Common.Exceptions;
+
 namespace Themis.Inference.Artifacts;
 
 /// <summary>Restricts model artifact input and output paths to the configured model-data root.</summary>
@@ -16,13 +18,13 @@ internal static class ModelArtifactPath
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (string.IsNullOrWhiteSpace(modelRoot))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"Set the {modelRootEnvironmentVariable} environment variable to an absolute directory for model data.");
         }
 
         if (!Path.IsPathRooted(modelRoot))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"The {modelRootEnvironmentVariable} environment variable must contain an absolute directory path.");
         }
 

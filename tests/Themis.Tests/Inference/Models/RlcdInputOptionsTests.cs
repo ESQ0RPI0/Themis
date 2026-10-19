@@ -1,4 +1,5 @@
 using Themis.Inference.Onnx;
+using Themis.Common.Exceptions;
 
 namespace Themis.Tests;
 
@@ -18,35 +19,35 @@ public sealed class RlcdInputOptionsTests
     }
 
     [TestMethod]
-    public void ValidateForSequenceLength_WhenBudgetIsBelowMinimum_ThrowsInvalidOperationException()
+    public void ValidateForSequenceLength_WhenBudgetIsBelowMinimum_ThrowsThemisConfigurationException()
     {
         var options = new RlcdInputOptions
         {
             PromptAndOptionsTokenBudget = 15
         };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => options.ValidateForSequenceLength(512));
+        Assert.ThrowsExactly<ThemisConfigurationException>(() => options.ValidateForSequenceLength(512));
     }
 
     [TestMethod]
-    public void ValidateForSequenceLength_WhenOptionLimitIsBelowMinimum_ThrowsInvalidOperationException()
+    public void ValidateForSequenceLength_WhenOptionLimitIsBelowMinimum_ThrowsThemisConfigurationException()
     {
         var options = new RlcdInputOptions
         {
             MaximumTokensPerOption = 3
         };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => options.ValidateForSequenceLength(512));
+        Assert.ThrowsExactly<ThemisConfigurationException>(() => options.ValidateForSequenceLength(512));
     }
 
     [TestMethod]
-    public void ValidateForSequenceLength_WhenBudgetExceedsModelContract_ThrowsInvalidOperationException()
+    public void ValidateForSequenceLength_WhenBudgetExceedsModelContract_ThrowsThemisConfigurationException()
     {
         var options = new RlcdInputOptions
         {
             PromptAndOptionsTokenBudget = 193
         };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => options.ValidateForSequenceLength(196));
+        Assert.ThrowsExactly<ThemisConfigurationException>(() => options.ValidateForSequenceLength(196));
     }
 }

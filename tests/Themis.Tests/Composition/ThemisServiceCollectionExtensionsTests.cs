@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Themis.Common;
+using Themis.Common.Exceptions;
 using Themis.Common.Requests;
 using Themis.Core;
 using Themis.Core.Interfaces;
@@ -17,13 +18,13 @@ namespace Themis.Tests;
 public sealed class ThemisServiceCollectionExtensionsTests
 {
     [TestMethod]
-    public void AddThemis_WhenModelBundleIsMissing_FailsFastOnProviderResolution()
+    public void AddThemis_WhenModelBundleIsMissing_ThrowsThemisConfigurationExceptionOnProviderResolution()
     {
         var services = new ServiceCollection();
         services.AddThemis();
         using var provider = services.BuildServiceProvider();
 
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisConfigurationException>(
             () => provider.GetRequiredService<IDecisionInferenceProvider>());
     }
 
@@ -52,18 +53,18 @@ public sealed class ThemisServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddThemis_WhenBundleDirectoryIsRelative_ThrowsInvalidOperationException()
+    public void AddThemis_WhenBundleDirectoryIsRelative_ThrowsThemisConfigurationException()
     {
         var services = new ServiceCollection();
         services.AddThemis(options => options.ModelBundleDirectory = "models\\prepared");
         using var provider = services.BuildServiceProvider();
 
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisConfigurationException>(
             () => provider.GetRequiredService<IDecisionInferenceProvider>());
     }
 
     [TestMethod]
-    public void AddThemis_WhenDefaultModelDoesNotMatchBundleId_ThrowsInvalidOperationException()
+    public void AddThemis_WhenDefaultModelDoesNotMatchBundleId_ThrowsThemisConfigurationException()
     {
         var bundleDirectory = CreateBundle("mattepiu-laya-onnx");
         try
@@ -76,7 +77,7 @@ public sealed class ThemisServiceCollectionExtensionsTests
             });
             using var provider = services.BuildServiceProvider();
 
-            Assert.ThrowsExactly<InvalidOperationException>(
+            Assert.ThrowsExactly<ThemisConfigurationException>(
                 () => provider.GetRequiredService<ThemisDecisionRouter>());
         }
         finally

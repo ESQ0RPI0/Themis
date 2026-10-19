@@ -1,5 +1,6 @@
 using System.Reflection;
 using Themis.Common;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Mapping;
 
@@ -59,7 +60,7 @@ public sealed class ThemisMemberMappingBuilder<TInput, TMember>
         ArgumentNullException.ThrowIfNull(preHandling);
         EnsureCanConfigure();
         if (_preHandling is not null)
-            throw new InvalidOperationException("A pre-handling check has already been configured.");
+            throw new ThemisMappingException("A pre-handling check has already been configured.");
         _preHandling = (_, _, _) => preHandling;
         return this;
     }
@@ -73,7 +74,7 @@ public sealed class ThemisMemberMappingBuilder<TInput, TMember>
         ArgumentNullException.ThrowIfNull(preHandling);
         EnsureCanConfigure();
         if (_preHandling is not null)
-            throw new InvalidOperationException("A pre-handling check has already been configured.");
+            throw new ThemisMappingException("A pre-handling check has already been configured.");
         _preHandling = preHandling;
         return this;
     }
@@ -87,7 +88,7 @@ public sealed class ThemisMemberMappingBuilder<TInput, TMember>
         ArgumentNullException.ThrowIfNull(postHandling);
         EnsureCanConfigure();
         if (_postHandling is not null)
-            throw new InvalidOperationException("A post-handling check has already been configured.");
+            throw new ThemisMappingException("A post-handling check has already been configured.");
         _postHandling = (_, _, _) => postHandling;
         return this;
     }
@@ -101,7 +102,7 @@ public sealed class ThemisMemberMappingBuilder<TInput, TMember>
         ArgumentNullException.ThrowIfNull(postHandling);
         EnsureCanConfigure();
         if (_postHandling is not null)
-            throw new InvalidOperationException("A post-handling check has already been configured.");
+            throw new ThemisMappingException("A post-handling check has already been configured.");
         _postHandling = postHandling;
         return this;
     }
@@ -112,7 +113,7 @@ public sealed class ThemisMemberMappingBuilder<TInput, TMember>
     {
         EnsureCanConfigure();
         if (_map is null)
-            throw new InvalidOperationException("Select a mapping scenario before completing the member.");
+            throw new ThemisMappingException("Select a mapping scenario before completing the member.");
 
         _builder.Complete(_member, _getValue, _map, _preHandling, _postHandling);
         _completed = true;
@@ -123,12 +124,12 @@ public sealed class ThemisMemberMappingBuilder<TInput, TMember>
     {
         EnsureCanConfigure();
         if (_map is not null)
-            throw new InvalidOperationException("A mapping scenario has already been selected.");
+            throw new ThemisMappingException("A mapping scenario has already been selected.");
     }
 
     private void EnsureCanConfigure()
     {
         if (_completed)
-            throw new InvalidOperationException("A completed member mapping cannot be changed.");
+            throw new ThemisMappingException("A completed member mapping cannot be changed.");
     }
 }

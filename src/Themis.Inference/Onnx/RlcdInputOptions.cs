@@ -1,3 +1,5 @@
+using Themis.Common.Exceptions;
+
 namespace Themis.Inference.Onnx;
 
 /// <summary>Configures the RLCD ONNX request builder's text-token limits.</summary>
@@ -17,20 +19,20 @@ public sealed class RlcdInputOptions
     {
         if (PromptAndOptionsTokenBudget < MinimumPromptTokenBudget)
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"{nameof(PromptAndOptionsTokenBudget)} must be at least {MinimumPromptTokenBudget}.");
         }
         if (MaximumTokensPerOption < MinimumTokensPerOption ||
             MaximumTokensPerOption > PromptAndOptionsTokenBudget)
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"{nameof(MaximumTokensPerOption)} must be between {MinimumTokensPerOption} and " +
                 $"{PromptAndOptionsTokenBudget}.");
         }
         if (sequenceLength <= 0 ||
             PromptAndOptionsTokenBudget > sequenceLength - SequenceLengthOverhead)
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"{nameof(PromptAndOptionsTokenBudget)} must leave room for the model's {sequenceLength}-token " +
                 "sequence contract.");
         }

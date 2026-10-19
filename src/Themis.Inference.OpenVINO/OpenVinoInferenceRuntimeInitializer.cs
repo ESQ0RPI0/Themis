@@ -1,6 +1,7 @@
 using Intel.ML.OnnxRuntime.EP.OpenVINO;
 using Microsoft.ML.OnnxRuntime;
 using Themis.Core.Interfaces;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Extensions;
 
@@ -69,7 +70,7 @@ internal sealed class OpenVinoInferenceRuntimeInitializer : IInferenceRuntimeIni
         var registeredDevices = string.Join(
             ", ",
             devices.Select(static device => $"{device.EpName}:{device.HardwareDevice.Type}"));
-        throw new InvalidOperationException(
+        throw new ThemisException(
             $"The OpenVINO execution provider is required by '{Configuration.ExecutionPreference}', " +
             $"but no matching OpenVINO {requiredDevice} is available. " +
             $"Registered devices: [{registeredDevices}].");

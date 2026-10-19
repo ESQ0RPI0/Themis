@@ -9,6 +9,7 @@ using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
 using Themis.Inference.Models;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Providers;
 
@@ -172,7 +173,7 @@ public sealed class OllamaInferenceProvider : IInferenceProvider
             : request.Model;
         return !string.IsNullOrWhiteSpace(model)
             ? model
-            : throw new InvalidOperationException(
+            : throw new ThemisConfigurationException(
                 "An Ollama model must be provided in the inference request or OllamaOptions.DefaultModel.");
     }
 

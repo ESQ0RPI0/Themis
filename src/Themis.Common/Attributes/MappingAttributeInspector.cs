@@ -1,4 +1,5 @@
 using System.Reflection;
+using Themis.Common.Exceptions;
 
 namespace Themis.Common.Attributes;
 
@@ -16,15 +17,15 @@ internal sealed class MappingAttributeInspector
             throw new ArgumentException($"Member '{member.Name}' does not belong to '{inputType.FullName}'.", nameof(member));
 
         if (inputType.IsDefined(typeof(IgnoreAttribute), true))
-            throw new InvalidOperationException($"Mapping is ignored for input type '{inputType.FullName}'.");
+            throw new ThemisMappingException($"Mapping is ignored for input type '{inputType.FullName}'.");
         if (member?.IsDefined(typeof(IgnoreAttribute), true) is true)
-            throw new InvalidOperationException($"Mapping is ignored for member '{member.Name}'.");
+            throw new ThemisMappingException($"Mapping is ignored for member '{member.Name}'.");
 
         var typeAttributes = inputType.GetCustomAttributes<PermissiveAttribute>(true);
         var memberAttributes = member?.GetCustomAttributes<PermissiveAttribute>(true) ?? [];
         var attributes = typeAttributes.Concat(memberAttributes).ToArray();
         if (attributes.Length == 0)
-            throw new InvalidOperationException(
+            throw new ThemisMappingException(
                 $"Input type '{inputType.FullName}' or member '{member?.Name}' must have a permissive mapping attribute.");
         return attributes;
     }
@@ -45,7 +46,7 @@ internal sealed class MappingAttributeInspector
     {
         ArgumentNullException.ThrowIfNull(member);
         if (member.IsDefined(typeof(IgnoreAttribute), true))
-            throw new InvalidOperationException($"Mapping is ignored for member '{member.Name}'.");
+            throw new ThemisMappingException($"Mapping is ignored for member '{member.Name}'.");
         return member.GetCustomAttribute<RepeatAndAverageAttribute>(true)?.Repetitions ?? 1;
     }
 
@@ -69,7 +70,7 @@ internal sealed class MappingAttributeInspector
         foreach (var attribute in attributes)
         {
             if (attribute.Keys is null || attribute.Keys.Any(string.IsNullOrWhiteSpace))
-                throw new InvalidOperationException("Permissive attribute keys cannot be null or empty.");
+                throw new ThemisMappingException("Permissive attribute keys cannot be null or empty.");
             keys.AddRange(attribute.Keys.Select(static key => key.Trim()));
         }
 

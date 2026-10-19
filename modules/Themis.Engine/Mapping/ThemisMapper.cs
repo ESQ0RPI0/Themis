@@ -7,6 +7,7 @@ using Themis.Common.Attributes;
 using Themis.Common.Interfaces;
 using Themis.Common.Requests;
 using Themis.Engine.Interfaces;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Mapping;
 
@@ -77,14 +78,14 @@ internal sealed class ThemisMapper<TInput>(
         if (_options.EnableStoredDecisionMappings)
         {
             var store = serviceProvider.GetService<IThemisDecisionDefinitionStore>()
-                ?? throw new InvalidOperationException(
+                ?? throw new ThemisMappingException(
                     "Stored decision mappings are enabled, but no IThemisDecisionDefinitionStore is registered.");
             var typeName = typeof(TInput).FullName
-                ?? throw new InvalidOperationException($"Input type '{typeof(TInput)}' has no full name.");
+                ?? throw new ThemisMappingException($"Input type '{typeof(TInput)}' has no full name.");
             var definitions = await store.GetAsync(typeName, mappingKey, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException("The decision definition store returned a null collection.");
+                ?? throw new ThemisMappingException("The decision definition store returned a null collection.");
             if (definitions.Any(static definition => definition is null))
-                throw new InvalidOperationException("The decision definition store returned a null definition.");
+                throw new ThemisMappingException("The decision definition store returned a null definition.");
 
             var decisionKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var definition in definitions.OrderBy(
@@ -93,13 +94,13 @@ internal sealed class ThemisMapper<TInput>(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!decisionKeys.Add(definition.DecisionKey))
-                    throw new InvalidOperationException(
+                    throw new ThemisMappingException(
                         $"Decision key '{definition.DecisionKey}' occurs more than once in mapping '{mappingKey}'.");
 
                 if (!string.Equals(definition.InputType, typeName, StringComparison.Ordinal) ||
                     !string.Equals(definition.MappingKey, mappingKey, StringComparison.Ordinal))
                 {
-                    throw new InvalidOperationException(
+                    throw new ThemisMappingException(
                         $"Decision '{definition.DecisionKey}' does not match input type '{typeName}' and mapping '{mappingKey}'.");
                 }
 
@@ -110,7 +111,7 @@ internal sealed class ThemisMapper<TInput>(
 
             if (profile.Mappings.Count == 0 && storedMappings.Count == 0)
             {
-                throw new InvalidOperationException(
+                throw new ThemisMappingException(
                     $"No code-defined or stored decisions are registered for '{typeName}' with mapping key '{mappingKey}'.");
             }
         }
@@ -139,11 +140,11 @@ internal sealed class ThemisMapper<TInput>(
                     serviceProvider,
                     cancellationToken).ConfigureAwait(false);
             if (request is null)
-                throw new InvalidOperationException(
+                throw new ThemisMappingException(
                     $"Resolver for decision '{definition.DecisionKey}' returned a null request.");
             if (request.Questions is null || !request.Questions.ContainsKey(definition.AnswerKey))
             {
-                throw new InvalidOperationException(
+                throw new ThemisMappingException(
                     $"Request resolver for decision '{definition.DecisionKey}' omitted answer key '{definition.AnswerKey}'.");
             }
 
@@ -170,13 +171,13 @@ internal sealed class ThemisMapper<TInput>(
             .ToArray();
         if (resolvers.Length == 0)
         {
-            throw new InvalidOperationException(
+            throw new ThemisMappingException(
                 $"No stored decision resolver is registered with key '{definition.ResolverKey}'.");
         }
 
         if (resolvers.Length > 1)
         {
-            throw new InvalidOperationException(
+            throw new ThemisMappingException(
                 $"More than one stored decision resolver is registered with key '{definition.ResolverKey}'.");
         }
 
@@ -217,7 +218,7 @@ internal sealed class ThemisMapper<TInput>(
             .ToArray();
         if (members.Length != 1)
         {
-            throw new InvalidOperationException(
+            throw new ThemisMappingException(
                 $"Stored decision target '{memberName}' must identify one public property or field on '{inputType.FullName}'.");
         }
 

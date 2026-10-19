@@ -7,6 +7,7 @@ using Themis.Common.Interfaces;
 using Themis.Common.Requests;
 using Themis.Engine.Interfaces;
 using Themis.Engine.Mapping;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine;
 
@@ -52,11 +53,11 @@ internal sealed class ThemisCommandService<TInput>(
         ArgumentNullException.ThrowIfNull(decision);
         ArgumentNullException.ThrowIfNull(answers);
         if (answers.Count == 0)
-            throw new InvalidOperationException("At least one decision answer is required.");
+            throw new ThemisMappingException("At least one decision answer is required.");
         if (GetRepetitionCount(decision) == 1)
             return answers[0];
         if (answers.Any(static answer => answer is not ScoreAnswer))
-            throw new InvalidOperationException("RepeatAndAverageAttribute requires every response to be a ScoreAnswer.");
+            throw new ThemisMappingException("RepeatAndAverageAttribute requires every response to be a ScoreAnswer.");
 
         var scores = answers.Cast<ScoreAnswer>().ToArray();
         var first = scores[0];
@@ -64,7 +65,7 @@ internal sealed class ThemisCommandService<TInput>(
                                 !score.Probabilities.Keys.ToHashSet(StringComparer.Ordinal)
                                     .SetEquals(first.Probabilities.Keys)))
         {
-            throw new InvalidOperationException("Repeated score answers must have matching legends and probability keys.");
+            throw new ThemisMappingException("Repeated score answers must have matching legends and probability keys.");
         }
 
         var probabilityAverages = first.Probabilities.Keys.ToDictionary(
@@ -126,7 +127,7 @@ internal sealed class ThemisCommandService<TInput>(
     private static void ValidateDirective(ThemisCommandDirective directive)
     {
         if (!Enum.IsDefined(directive))
-            throw new InvalidOperationException($"Unknown command directive '{directive}'.");
+            throw new ThemisMappingException($"Unknown command directive '{directive}'.");
     }
 
     private JsonElement AddCurrentResults(

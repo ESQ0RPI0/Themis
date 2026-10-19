@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using Themis.Common;
 using Themis.Common.Attributes;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Mapping;
 
@@ -23,7 +24,7 @@ public sealed class ThemisMapperBuilder<TInput>
         _key = key.Trim();
         _inspector = inspector ?? throw new ArgumentNullException(nameof(inspector));
         if (typeof(TInput).IsDefined(typeof(IgnoreAttribute), true))
-            throw new InvalidOperationException($"Mapping is ignored for input type '{typeof(TInput).FullName}'.");
+            throw new ThemisMappingException($"Mapping is ignored for input type '{typeof(TInput).FullName}'.");
     }
 
     /// <summary>Selects a property or field to configure for this scenario.</summary>
@@ -55,11 +56,11 @@ public sealed class ThemisMapperBuilder<TInput>
             {
                 var value = getValue(input);
                 var contract = map(input, value, context, serviceProvider)
-                    ?? throw new InvalidOperationException("A mapping scenario returned a null contract.");
+                    ?? throw new ThemisMappingException("A mapping scenario returned a null contract.");
                 var resolvedPreHandling = preHandling?.Invoke(input, value, context)
-                    ?? (preHandling is null ? null : throw new InvalidOperationException("A pre-handling factory returned null."));
+                    ?? (preHandling is null ? null : throw new ThemisMappingException("A pre-handling factory returned null."));
                 var resolvedPostHandling = postHandling?.Invoke(input, value, context)
-                    ?? (postHandling is null ? null : throw new InvalidOperationException("A post-handling factory returned null."));
+                    ?? (postHandling is null ? null : throw new ThemisMappingException("A post-handling factory returned null."));
                 return new ThemisMappedDecision<TInput>(contract.WithHandling(
                     resolvedPreHandling,
                     resolvedPostHandling).BindTargetMember(member));

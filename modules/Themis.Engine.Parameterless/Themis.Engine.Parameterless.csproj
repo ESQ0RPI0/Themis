@@ -9,4 +9,8 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
+  </ItemGroup>
+
 </Project>

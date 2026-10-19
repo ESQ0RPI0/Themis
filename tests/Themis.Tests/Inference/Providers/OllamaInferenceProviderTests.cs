@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Themis.Common;
+using Themis.Common.Exceptions;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Inference.Models;
@@ -53,13 +54,13 @@ public sealed class OllamaInferenceProviderTests
     }
 
     [TestMethod]
-    public async Task CompleteAsync_WhenNoModelIsConfigured_ThrowsInvalidOperationException()
+    public async Task CompleteAsync_WhenNoModelIsConfigured_ThrowsThemisConfigurationException()
     {
         using var httpClient = CreateClient(new FixtureHandler((_, _) =>
             throw new InvalidOperationException("The HTTP handler should not be called.")));
         var provider = new OllamaInferenceProvider(httpClient, new OllamaOptions());
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsExactlyAsync<ThemisConfigurationException>(() =>
             provider.CompleteAsync(
                 new InferenceRequest(string.Empty, [new ChatMessage("user", "Hello")], new()),
                 CancellationToken.None));

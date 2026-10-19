@@ -6,6 +6,7 @@ using Themis.Core;
 using Themis.Core.Interfaces;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Onnx;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Providers;
 
@@ -100,9 +101,9 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
         await _initializationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
         var provider = _provider
-            ?? throw new InvalidOperationException("The remote ONNX provider was not initialized.");
+            ?? throw new ThemisException("The remote ONNX provider was not initialized.");
         var modelId = _modelId
-            ?? throw new InvalidOperationException("The remote ONNX model identifier was not initialized.");
+            ?? throw new ThemisException("The remote ONNX model identifier was not initialized.");
         var response = await provider.InferAsync(request, modelId, cancellationToken).ConfigureAwait(false);
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug(
@@ -124,9 +125,9 @@ internal sealed class RemoteModelDecisionInferenceProvider :
 
         await _initializationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
         var provider = _provider
-            ?? throw new InvalidOperationException("The remote ONNX provider was not initialized.");
+            ?? throw new ThemisException("The remote ONNX provider was not initialized.");
         var modelId = _modelId
-            ?? throw new InvalidOperationException("The remote ONNX model identifier was not initialized.");
+            ?? throw new ThemisException("The remote ONNX model identifier was not initialized.");
         if (provider is IDecisionInferenceBatchInitializer initializer)
             await initializer.PrepareBatchAsync([modelId], cancellationToken).ConfigureAwait(false);
     }

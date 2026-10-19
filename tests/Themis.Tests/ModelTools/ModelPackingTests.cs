@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Themis.Common.Exceptions;
 using Themis.Core.Packing;
 using Themis.Inference.Extensions;
 using Themis.Inference.Gguf;
@@ -40,14 +41,14 @@ public sealed class ModelPackingTests
     }
 
     [TestMethod]
-    public async Task RlcdGgufPacker_WhenDownloadIsNotAllowed_ExplainsLocalArtifactRequirement()
+    public async Task RlcdGgufPacker_WhenDownloadIsNotAllowed_ThrowsThemisConfigurationException()
     {
         var root = CreateTemporaryDirectory();
         using var provider = new ServiceCollection().BuildServiceProvider();
         try
         {
             var packer = new RlcdGgufModelPacker(provider);
-            var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<ThemisConfigurationException>(() =>
                 packer.PackAsync(new ModelPackRequest
                 {
                     Source = "fr0stbit3/laya-gguf",
@@ -64,14 +65,14 @@ public sealed class ModelPackingTests
     }
 
     [TestMethod]
-    public async Task RlcdGgufPacker_WhenDownloaderIsMissing_ExplainsRequiredRegistration()
+    public async Task RlcdGgufPacker_WhenDownloaderIsMissing_ThrowsThemisConfigurationException()
     {
         var root = CreateTemporaryDirectory();
         using var provider = new ServiceCollection().BuildServiceProvider();
         try
         {
             var packer = new RlcdGgufModelPacker(provider);
-            var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<ThemisConfigurationException>(() =>
                 packer.PackAsync(new ModelPackRequest
                 {
                     Source = "fr0stbit3/laya-gguf",
@@ -81,6 +82,7 @@ public sealed class ModelPackingTests
                 }));
 
             StringAssert.Contains(exception.Message, "no IModelDownloader is registered");
+            Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
         }
         finally
         {

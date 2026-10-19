@@ -2,6 +2,7 @@ using System.Reflection;
 using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Mapping;
 
@@ -34,7 +35,7 @@ public sealed class ThemisMappingContract<TInput>
         AnswerSelector = answerSelector ?? (response =>
             response.Answers.TryGetValue(answerKey, out var answer)
                 ? answer
-                : throw new InvalidOperationException($"Response does not contain answer '{answerKey}'."));
+                : throw new ThemisMappingException($"Response does not contain answer '{answerKey}'."));
         PreHandling = preHandling ?? DefaultPreHandling;
         PostHandling = postHandling ?? DefaultPostHandling;
     }
@@ -69,7 +70,7 @@ public sealed class ThemisMappingContract<TInput>
 
     /// <summary>Gets the property or field mapped to this decision request after profile binding.</summary>
     public MemberInfo TargetMember => _targetMember
-        ?? throw new InvalidOperationException("The mapping contract has not been bound to a target member.");
+        ?? throw new ThemisMappingException("The mapping contract has not been bound to a target member.");
 
     /// <summary>Gets the answer key used by the default answer selector.</summary>
     public string AnswerKey { get; }
@@ -90,7 +91,7 @@ public sealed class ThemisMappingContract<TInput>
     {
         ArgumentNullException.ThrowIfNull(targetMember);
         if (_targetMember is not null && _targetMember != targetMember)
-            throw new InvalidOperationException("A mapping contract cannot be rebound to a different member.");
+            throw new ThemisMappingException("A mapping contract cannot be rebound to a different member.");
         return new ThemisMappingContract<TInput>(this, targetMember);
     }
 

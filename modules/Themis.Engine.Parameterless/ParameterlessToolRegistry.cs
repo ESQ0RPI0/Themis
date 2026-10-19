@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Parameterless;
 
@@ -51,6 +52,6 @@ public sealed class ParameterlessToolRegistry
     private void Add(string name, Func<CancellationToken, ValueTask<object?>> function)
     {
         if (!_tools.TryAdd(name, function))
-            throw new InvalidOperationException($"A parameterless tool named '{name}' is already registered.");
+            throw new ThemisException($"A parameterless tool named '{name}' is already registered.");
     }
 }

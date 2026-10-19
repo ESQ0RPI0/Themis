@@ -12,6 +12,7 @@ using Themis.Inference.Extensions;
 using Themis.Inference.Models;
 using Themis.Inference.Ollama.Extensions;
 using Themis.Inference.Providers;
+using Themis.Common.Exceptions;
 
 namespace Themis;
 
@@ -59,18 +60,18 @@ public static class ThemisServiceCollectionExtensions
         {
             var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
             var rlcdInputOptions = options.Rlcd
-                ?? throw new InvalidOperationException("ThemisOptions.Rlcd must not be null.");
+                ?? throw new ThemisConfigurationException("ThemisOptions.Rlcd must not be null.");
             if (!string.IsNullOrWhiteSpace(options.ModelBundleDirectory))
             {
                 if (!string.IsNullOrWhiteSpace(options.Model))
                 {
-                    throw new InvalidOperationException(
+                    throw new ThemisConfigurationException(
                         "Configure either ThemisOptions.ModelBundleDirectory or ThemisOptions.Model, not both.");
                 }
 
                 if (!Path.IsPathRooted(options.ModelBundleDirectory))
                 {
-                    throw new InvalidOperationException(
+                    throw new ThemisConfigurationException(
                         "ThemisOptions.ModelBundleDirectory must be an absolute path to a prepared ONNX bundle.");
                 }
 
@@ -109,7 +110,7 @@ public static class ThemisServiceCollectionExtensions
                     rlcdInputOptions);
             }
 
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 "Themis requires ThemisOptions.ModelBundleDirectory to contain a prepared local ONNX bundle, or " +
                 "ThemisOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
@@ -126,7 +127,7 @@ public static class ThemisServiceCollectionExtensions
                 if (!string.IsNullOrWhiteSpace(defaultModel) &&
                     !defaultModel.Equals(onnxProvider.ModelId, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidOperationException(
+                    throw new ThemisConfigurationException(
                         $"ThemisOptions.DefaultModel '{defaultModel}' must match ONNX bundle modelId '{onnxProvider.ModelId}'.");
                 }
 

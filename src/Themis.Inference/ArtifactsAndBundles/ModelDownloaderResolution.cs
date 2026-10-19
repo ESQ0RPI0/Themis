@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Themis.Core.Interfaces;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Artifacts;
 
@@ -16,7 +17,7 @@ internal static class ModelDownloaderResolution
         }
         catch (InvalidOperationException exception) when (isRegistered is false)
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 "A model download was requested, but no IModelDownloader is registered. " +
                 "Register a downloader with AddThemisHuggingFaceModelDownloader(), or provide the model files locally.",
                 exception);
@@ -27,7 +28,7 @@ internal static class ModelDownloaderResolution
     {
         if (!allowDownloads)
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 "Model downloads are disabled. Provide the model locally, or enable model downloads and register " +
                 "an IModelDownloader before requesting a remote model.");
         }

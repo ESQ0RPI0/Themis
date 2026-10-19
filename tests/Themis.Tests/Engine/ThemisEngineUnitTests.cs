@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Themis.Common;
 using Themis.Common.Answers;
 using Themis.Common.Attributes;
+using Themis.Common.Exceptions;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
@@ -276,7 +277,7 @@ public sealed class ThemisEngineUnitTests
     }
 
     [TestMethod]
-    public void Complete_WhenMappingScenarioIsNotSelected_ThrowsInvalidOperationException()
+    public void Complete_WhenMappingScenarioIsNotSelected_ThrowsThemisMappingException()
     {
         // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
@@ -289,11 +290,11 @@ public sealed class ThemisEngineUnitTests
             .Complete();
 
         // Assert
-        Assert.ThrowsExactly<InvalidOperationException>(act);
+        Assert.ThrowsExactly<ThemisMappingException>(act);
     }
 
     [TestMethod]
-    public async Task HandleOneDetailedAsync_WhenMappingKeyIsMissing_ThrowsInvalidOperationException()
+    public async Task HandleOneDetailedAsync_WhenMappingKeyIsMissing_ThrowsThemisMappingException()
     {
         // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
@@ -306,11 +307,11 @@ public sealed class ThemisEngineUnitTests
             handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car")));
 
         // Assert
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(act);
+        await Assert.ThrowsExactlyAsync<ThemisMappingException>(act);
     }
 
     [TestMethod]
-    public async Task HandleOneDetailedAsync_WhenMultipleMappingsExistWithoutKey_ThrowsInvalidOperationException()
+    public async Task HandleOneDetailedAsync_WhenMultipleMappingsExistWithoutKey_ThrowsThemisMappingException()
     {
         // Arrange
         var inference = new RecordingDecisionInferenceProvider((_, _) =>
@@ -334,11 +335,11 @@ public sealed class ThemisEngineUnitTests
             handler => handler.HandleOneDetailedAsync(new VehicleInput(1, "car")));
 
         // Assert
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(act);
+        await Assert.ThrowsExactlyAsync<ThemisMappingException>(act);
     }
 
     [TestMethod]
-    public void Complete_WhenMemberWasAlreadyCompletedForKey_ThrowsInvalidOperationException()
+    public void Complete_WhenMemberWasAlreadyCompletedForKey_ThrowsThemisMappingException()
     {
         // Arrange
         using var provider = CreateServiceProvider(new RecordingDecisionInferenceProvider((_, _) =>
@@ -361,7 +362,7 @@ public sealed class ThemisEngineUnitTests
             .Complete();
 
         // Assert
-        Assert.ThrowsExactly<InvalidOperationException>(completeDuplicateMapping);
+        Assert.ThrowsExactly<ThemisMappingException>(completeDuplicateMapping);
     }
 
     [TestMethod]

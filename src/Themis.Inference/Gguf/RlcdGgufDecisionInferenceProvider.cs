@@ -10,6 +10,7 @@ using Themis.Common.Responses;
 using Themis.Core.Interfaces;
 using Themis.Inference.Onnx;
 using Themis.Inference.Tokenizers;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Gguf;
 
@@ -36,14 +37,14 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _logger = logger ?? NullLogger.Instance;
         ArgumentNullException.ThrowIfNull(options);
-        var configuration = options.Value ?? throw new InvalidOperationException("RLCD GGUF options are missing.");
+        var configuration = options.Value ?? throw new ThemisConfigurationException("RLCD GGUF options are missing.");
         _embeddingsEndpoint = configuration.EmbeddingsEndpoint;
         if (!_embeddingsEndpoint.IsAbsoluteUri ||
             (_embeddingsEndpoint.Scheme is not "http" and not "https") ||
             !string.IsNullOrEmpty(_embeddingsEndpoint.Query) ||
             !string.IsNullOrEmpty(_embeddingsEndpoint.Fragment))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 "RlcdGgufOptions.EmbeddingsEndpoint must be an absolute HTTP or HTTPS URI without a query or fragment.");
         }
 
@@ -208,7 +209,7 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         }
 
         if (!Path.IsPathRooted(path))
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"{RlcdGgufModelPacker.ModelPathEnvironmentVariable} must contain an absolute bundle directory path.");
         return Path.GetFullPath(path);
     }

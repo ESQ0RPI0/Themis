@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Themis.Core.Interfaces;
 using Themis.Inference.Models;
 using Themis.Inference.Providers;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Ollama.Extensions;
 
@@ -72,7 +73,7 @@ public static class OllamaServiceCollectionExtensions
             !string.IsNullOrEmpty(endpoint.Query) ||
             !string.IsNullOrEmpty(endpoint.Fragment))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 "OllamaOptions.Endpoint must be an absolute HTTP or HTTPS base address without a query or fragment.");
         }
 

@@ -1,3 +1,5 @@
+using Themis.Common.Exceptions;
+
 namespace Themis;
 
 /// <summary>Validates the environment-owned root for model artifacts and cache files.</summary>
@@ -17,13 +19,13 @@ internal static class ThemisModelStorage
     {
         if (string.IsNullOrWhiteSpace(environmentDirectory))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"Set the {EnvironmentVariable} environment variable to an absolute directory for model data.");
         }
 
         if (!Path.IsPathRooted(environmentDirectory))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"The {EnvironmentVariable} environment variable must contain an absolute directory path.");
         }
 
@@ -33,7 +35,7 @@ internal static class ThemisModelStorage
             ArgumentException.ThrowIfNullOrWhiteSpace(configuredDirectory);
             if (!PathEquals(fullEnvironmentDirectory, Path.GetFullPath(configuredDirectory)))
             {
-                throw new InvalidOperationException(
+                throw new ThemisConfigurationException(
                     $"ThemisOptions.ModelStorageDirectory must match the {EnvironmentVariable} environment variable.");
             }
         }

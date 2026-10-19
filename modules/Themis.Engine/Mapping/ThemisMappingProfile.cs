@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Collections.Concurrent;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Mapping;
 
@@ -16,7 +17,7 @@ internal sealed class ThemisMappingProfile<TInput> : IThemisMappingProfile
     {
         ArgumentNullException.ThrowIfNull(mapping);
         if (!_members.TryAdd(mapping.Member, 0))
-            throw new InvalidOperationException(
+            throw new ThemisMappingException(
                 $"Member '{mapping.Member.Name}' for input '{typeof(TInput).FullName}' is already completed.");
 
         _mappings.Enqueue(mapping);

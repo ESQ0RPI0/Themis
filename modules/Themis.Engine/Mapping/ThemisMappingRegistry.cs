@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Themis.Common.Exceptions;
 
 namespace Themis.Engine.Mapping;
 
@@ -14,7 +15,7 @@ internal sealed class ThemisMappingRegistry
         var profileKey = (typeof(TInput), NormalizeKey(key));
         var profile = _profiles.GetOrAdd(profileKey, static _ => new ThemisMappingProfile<TInput>());
         if (profile is not ThemisMappingProfile<TInput> typedProfile)
-            throw new InvalidOperationException(
+            throw new ThemisMappingException(
                 $"Mapping registry entry for '{typeof(TInput).FullName}' has an incompatible input type.");
 
         typedProfile.Register(mapping);
@@ -48,11 +49,11 @@ internal sealed class ThemisMappingRegistry
             if (candidates.Length == 1)
                 return (GetTypedProfile<TInput>(candidates[0].Profile), candidates[0].Key);
             if (candidates.Length > 1)
-                throw new InvalidOperationException(
+                throw new ThemisMappingException(
                     $"Input type '{typeof(TInput).FullName}' has multiple keyed mappings; supply a mapping key.");
         }
 
-        throw new InvalidOperationException(
+        throw new ThemisMappingException(
             $"No mapping for '{typeof(TInput).FullName}' is registered with key '{normalizedKey}'.");
     }
 
@@ -61,6 +62,6 @@ internal sealed class ThemisMappingRegistry
 
     private static ThemisMappingProfile<TInput> GetTypedProfile<TInput>(IThemisMappingProfile profile) =>
         profile as ThemisMappingProfile<TInput>
-        ?? throw new InvalidOperationException(
+        ?? throw new ThemisMappingException(
             $"Mapping registry entry for '{typeof(TInput).FullName}' has an incompatible input type.");
 }

@@ -1,29 +1,31 @@
+using Themis.Common.Exceptions;
+
 namespace Themis.Tests;
 
 [TestClass]
 public sealed class ThemisModelStorageTests
 {
     [TestMethod]
-    public void ResolveRequiredRoot_WhenEnvironmentDirectoryIsMissing_ThrowsInvalidOperationException()
+    public void ResolveRequiredRoot_WhenEnvironmentDirectoryIsMissing_ThrowsThemisConfigurationException()
     {
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisConfigurationException>(
             () => ThemisModelStorage.ResolveRequiredRoot(null, null));
     }
 
     [TestMethod]
-    public void ResolveRequiredRoot_WhenEnvironmentDirectoryIsRelative_ThrowsInvalidOperationException()
+    public void ResolveRequiredRoot_WhenEnvironmentDirectoryIsRelative_ThrowsThemisConfigurationException()
     {
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisConfigurationException>(
             () => ThemisModelStorage.ResolveRequiredRoot("models", null));
     }
 
     [TestMethod]
-    public void ResolveRequiredRoot_WhenConfiguredDirectoryDiffers_ThrowsInvalidOperationException()
+    public void ResolveRequiredRoot_WhenConfiguredDirectoryDiffers_ThrowsThemisConfigurationException()
     {
         var environmentPath = Path.Combine(Path.GetTempPath(), "themis-models");
         var configuredPath = Path.Combine(Path.GetTempPath(), "other-models");
 
-        Assert.ThrowsExactly<InvalidOperationException>(
+        Assert.ThrowsExactly<ThemisConfigurationException>(
             () => ThemisModelStorage.ResolveRequiredRoot(environmentPath, configuredPath));
     }
 

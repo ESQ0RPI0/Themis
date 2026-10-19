@@ -2,6 +2,7 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.Extensions.Logging;
 using Themis.Core.Interfaces;
 using System.Diagnostics;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Providers;
 
@@ -255,7 +256,7 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
                 return new InferenceSession(_modelPath, sessionOptions);
             }
 
-            throw new InvalidOperationException(
+            throw new ThemisException(
                 $"The inference runtime requires an accelerator, but no execution provider is available for " +
                 $"'{_runtimeConfiguration.ExecutionPreference}'.");
         }
@@ -268,7 +269,7 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         var executionProviderOptions = executionProviderPolicy is null
             ? new Dictionary<string, string>(StringComparer.Ordinal)
             : executionProviderPolicy.GetExecutionProviderOptions(selectedDevice)
-                ?? throw new InvalidOperationException(
+                ?? throw new ThemisException(
                     $"Policy for execution provider '{selectedDevice.EpName}' returned null options.");
 
         sessionOptions.AppendExecutionProvider(

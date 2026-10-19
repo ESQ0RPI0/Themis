@@ -8,6 +8,7 @@ using Themis.Core.Interfaces;
 using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Tokenizers;
+using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Gguf;
 
@@ -83,7 +84,7 @@ internal sealed class RlcdGgufModelPacker(
                         GetDefaultModelRoot();
         if (!Path.IsPathRooted(modelRoot))
         {
-            throw new InvalidOperationException(
+            throw new ThemisConfigurationException(
                 $"{ModelPathEnvironmentVariable} must contain an absolute directory path.");
         }
 
