@@ -94,15 +94,18 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         try
         {
             var rows = RlcdGgufInputBuilder.CreateRows(request, _bundle.Manifest, _tokenizer, cancellationToken);
+            // Send every question's tokens together so the embedding server handles one request per decision.
+            var tokenSequences = rows.Select(static row => row.TokenIds).ToArray();
+            var embeddingsByQuestion = await GetEmbeddingsAsync(tokenSequences, cancellationToken)
+                .ConfigureAwait(false);
             var logits = new float[rows.Count][];
             var inputTokens = 0;
             for (var index = 0; index < rows.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var row = rows[index];
-                var embeddings = await GetEmbeddingsAsync(row.TokenIds, cancellationToken).ConfigureAwait(false);
                 logits[index] = _head.Score(
-                    embeddings,
+                    embeddingsByQuestion[index],
                     row.MarkerPositions,
                     row.QuestionType,
                     cancellationToken);
@@ -154,13 +157,13 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         _disposed = true;
     }
 
-    private async Task<IReadOnlyList<float[]>> GetEmbeddingsAsync(
-        IReadOnlyList<int> tokenIds,
+    private async Task<IReadOnlyList<IReadOnlyList<float[]>>> GetEmbeddingsAsync(
+        IReadOnlyList<IReadOnlyList<int>> tokenSequences,
         CancellationToken cancellationToken)
     {
         using var response = await _httpClient.PostAsJsonAsync(
             _embeddingsEndpoint,
-            new EmbeddingsRequest([tokenIds]),
+            new EmbeddingsRequest(tokenSequences),
             cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
@@ -175,22 +178,28 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         using var document = await JsonDocument.ParseAsync(
             await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false),
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        var embeddings = LlamaCppEmbeddingResponseParser.Read(document.RootElement);
-        if (embeddings.Count != tokenIds.Count)
+        var embeddingsByQuestion = LlamaCppEmbeddingResponseParser.ReadBatch(
+            document.RootElement,
+            tokenSequences.Count);
+        for (var questionIndex = 0; questionIndex < tokenSequences.Count; questionIndex++)
         {
-            throw new InvalidDataException(
-                $"The llama.cpp embeddings endpoint returned {embeddings.Count} token vectors for " +
-                $"{tokenIds.Count} input tokens.");
+            var embeddings = embeddingsByQuestion[questionIndex];
+            if (embeddings.Count != tokenSequences[questionIndex].Count)
+            {
+                throw new InvalidDataException(
+                    $"The llama.cpp embeddings endpoint returned {embeddings.Count} token vectors for " +
+                    $"{tokenSequences[questionIndex].Count} input tokens in question {questionIndex}.");
+            }
+
+            foreach (var embedding in embeddings)
+            {
+                if (embedding.Length != _bundle.Manifest.HiddenSize ||
+                    embedding.Any(static value => !float.IsFinite(value)))
+                    throw new InvalidDataException("The llama.cpp endpoint returned an invalid RLCD token embedding.");
+            }
         }
 
-        foreach (var embedding in embeddings)
-        {
-            if (embedding.Length != _bundle.Manifest.HiddenSize ||
-                embedding.Any(static value => !float.IsFinite(value)))
-                throw new InvalidDataException("The llama.cpp endpoint returned an invalid RLCD token embedding.");
-        }
-
-        return embeddings;
+        return embeddingsByQuestion;
     }
 
     private static string ResolveBundleDirectory(string? configuredDirectory)

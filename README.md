@@ -439,17 +439,22 @@ resolve scoped application data.
 Detailed handler results expose typed input mapping results, each
 `DecisionAnswer`, and its original response.
 
-### Independent inference batches
+### Inference batching
 
-A `DecisionRequest` represents one state and can already contain multiple
-named questions. Ollama System One sends those questions in one request, and
-BPE-based ONNX contracts batch them in one model run. RLCD ONNX keeps its
-batch-size-one execution path for the exported graph; DirectML also serializes
-session runs.
+A `DecisionRequest` represents one state and can contain multiple named
+questions. Ollama System One sends those questions in one request, BPE-based
+ONNX contracts batch them in one model run, and RLCD GGUF sends their token
+sequences together to the llama.cpp embeddings endpoint. RLCD ONNX batches
+questions only when the bundle's `rlcdModelContract.supportsQuestionBatching`
+capability is enabled; it defaults to false because dynamic input dimensions
+alone do not prove that the graph supports batches. The DirectML batch-size-one
+override applies only when that capability is disabled.
 
-To evaluate separate states, use the router batch API. It routes every request
-independently, preserves result order, and reports request-specific inference
-failures on each result:
+These are same-state question batches. To evaluate separate states, use the
+router batch API: it routes every request independently with bounded
+concurrency, preserves result order, and reports request-specific inference
+failures on each result. This API does not imply that a provider makes one
+vectorized model call across those states:
 
 ```csharp
 var outcomes = await router.PredictBatchAsync(requests, maxConcurrency: 4);
@@ -773,6 +778,19 @@ calculates hashes, and writes `manifest.json`. It does not convert the model.
 Publish the resulting directory to a versioned Hugging Face repository or
 place it below `ModelStorageDirectory`.
 
+For a fused Laya export named `model.onnx`, pass `--model-file model.onnx
+--config-file rl_agent_config.json`. The packer recognizes the named `logits`
+and `act_logits` outputs and includes the matching `model.onnx.data` sidecar
+when present. Batching is an artifact contract, not a Laya config setting:
+`rlcdModelContract.supportsQuestionBatching` defaults to `false`; set it to
+`true` in the packed manifest only after validating batches larger than one
+against the graph and each claimed execution provider. If the capability is
+disabled, the DirectML path keeps its batch-size-one compatibility override.
+If an action-logits output is present, each answer includes its model-specific
+signal under `extras.laya.actionProbability`; without that output, the Laya
+namespace is omitted. Answer-level `extras` is an arbitrary JSON extension
+point for provider-specific metadata.
+
 Validate a prepared bundle and run choice, score, and noul fixtures:
 
 ```powershell
@@ -804,7 +822,10 @@ The RLCD contract uses `input_ids`, `attention_mask`, `marker_pos`,
 `rlcdModelContract`; `layaModelContract` and `contractType: "laya-v1"` are
 retained in packed bundles for compatibility with older consumers. Themis
 performs RLCD inference and maps the marker logits into typed choice, score,
-and noul answers; RLCD training is outside Themis.
+and noul answers. The optional `supportsQuestionBatching` capability defaults
+to false; enable it only for a batch-validated graph. The optional action head
+is exposed under `extras.laya.actionProbability` on each answer when the ONNX
+graph provides that output. RLCD training is outside Themis.
 
 Raw ONNX, SafeTensors, arbitrary custom Transformers checkpoints, missing
 tokenizers, unsupported contracts, invalid paths, and missing manifests are

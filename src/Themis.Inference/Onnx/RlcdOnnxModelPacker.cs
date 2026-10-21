@@ -1,9 +1,8 @@
-using System.Security.Cryptography;
-using System.Text.Json;
-using Microsoft.ML.OnnxRuntime;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.ML.OnnxRuntime;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Themis.Core;
 using Themis.Core.Interfaces;
 using Themis.Core.Packing;
@@ -87,13 +86,18 @@ internal sealed class RlcdOnnxModelPacker(
         if (session.OutputMetadata.Count == 0)
             throw new InvalidDataException("ONNX graph does not declare outputs.");
 
-        var outputNames = session.OutputMetadata.Keys.ToArray();
+        var (decisionLogitsOutput, actionLogitsOutput) =
+            ResolveOutputNames(session.OutputMetadata.Keys.ToArray());
         var maxOptions = ResolveMaxOptions(
             request.MaxOptions,
             session.InputMetadata["marker_pos"].Dimensions,
             session.InputMetadata["marker_mask"].Dimensions,
-            session.OutputMetadata[outputNames[0]].Dimensions);
-        var temperatures = await ReadCalibrationAsync(output, copiedFiles, cancellationToken).ConfigureAwait(false);
+            session.OutputMetadata[decisionLogitsOutput].Dimensions);
+        var calibration = await ReadCalibrationAsync(
+            output,
+            copiedFiles,
+            request.ConfigFile,
+            cancellationToken).ConfigureAwait(false);
 #pragma warning disable CS0618
         var contract = new LayaOnnxModelContract
         {
@@ -102,12 +106,12 @@ internal sealed class RlcdOnnxModelPacker(
             MarkerPositionsInput = "marker_pos",
             MarkerMaskInput = "marker_mask",
             QuestionTypeInput = "qtype",
-            DecisionLogitsOutput = outputNames[0],
-            ActionLogitsOutput = outputNames.Length > 1 ? outputNames[1] : outputNames[0],
+            DecisionLogitsOutput = decisionLogitsOutput,
+            ActionLogitsOutput = actionLogitsOutput,
             SequenceLength = request.SequenceLength,
             MaxOptions = maxOptions,
-            Temperature = temperatures?.Temperature,
-            TemperatureByOptions = temperatures?.TemperatureByOptions
+            Temperature = calibration?.Temperature,
+            TemperatureByOptions = calibration?.TemperatureByOptions
         };
 #pragma warning restore CS0618
         var manifest = new InferenceArtifactManifest
@@ -130,7 +134,7 @@ internal sealed class RlcdOnnxModelPacker(
             OutputShapes = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
             {
                 ["decision"] = [1, maxOptions],
-                ["action"] = [1, 2]
+                ["action"] = [1, ResolveActionLogitWidth(session, decisionLogitsOutput, actionLogitsOutput)]
             },
             Files = copiedFiles.Distinct(StringComparer.Ordinal).Select(path => new InferenceArtifactFile
             {
@@ -213,6 +217,63 @@ internal sealed class RlcdOnnxModelPacker(
         return Math.Min(requestedMaxOptions, modelMaxOptions);
     }
 
+    // Prefer the export's semantic head names; otherwise preserve the legacy output ordering.
+    internal static (string DecisionLogitsOutput, string ActionLogitsOutput) ResolveOutputNames(
+        IReadOnlyCollection<string> outputNames)
+    {
+        ArgumentNullException.ThrowIfNull(outputNames);
+        if (outputNames.Count == 0)
+            throw new InvalidDataException("ONNX graph does not declare outputs.");
+
+        var actionOutput = outputNames.FirstOrDefault(static name =>
+            name.Equals("act_logits", StringComparison.OrdinalIgnoreCase));
+        var decisionOutput = outputNames.FirstOrDefault(static name =>
+                                 name.Equals("logits", StringComparison.OrdinalIgnoreCase))
+                             ?? outputNames.FirstOrDefault(name =>
+                                 !name.Equals(actionOutput, StringComparison.Ordinal))
+                             ?? outputNames.First();
+        actionOutput ??= outputNames.FirstOrDefault(name =>
+            !name.Equals(decisionOutput, StringComparison.Ordinal));
+        actionOutput ??= decisionOutput;
+        return (decisionOutput, actionOutput);
+    }
+
+    internal static string? ResolveConfigFileName(
+        IReadOnlyCollection<string> files,
+        string requestedConfigFile)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requestedConfigFile);
+        var requestedName = Path.GetFileName(requestedConfigFile);
+        // Honor the selected model's config first, but still load the historical Laya config when needed.
+        return files.FirstOrDefault(file =>
+                   file.Equals(requestedName, StringComparison.OrdinalIgnoreCase))
+               ?? files.FirstOrDefault(static file =>
+                   file.Equals("laya_config.json", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static int ResolveActionLogitWidth(
+        InferenceSession session,
+        string decisionLogitsOutput,
+        string actionOutput)
+    {
+        if (actionOutput.Equals(decisionLogitsOutput, StringComparison.Ordinal) ||
+            !session.OutputMetadata.TryGetValue(actionOutput, out var metadata))
+        {
+            return 2;
+        }
+
+        if (!metadata.IsTensor ||
+            metadata.Dimensions.Length != 2 ||
+            metadata.Dimensions[1] > 0 && metadata.Dimensions[1] != 2)
+        {
+            throw new InvalidDataException(
+                $"ONNX action output '{actionOutput}' must be a rank-2 tensor with two logits.");
+        }
+
+        return metadata.Dimensions[1] > 0 ? metadata.Dimensions[1] : 2;
+    }
+
     private static int GetSecondDimension(IReadOnlyList<int> dimensions, string tensorName)
     {
         if (dimensions.Count < 2)
@@ -240,9 +301,10 @@ internal sealed class RlcdOnnxModelPacker(
     private static async Task<Calibration?> ReadCalibrationAsync(
         string output,
         IReadOnlyList<string> files,
+        string requestedConfigFile,
         CancellationToken cancellationToken)
     {
-        var configFile = files.FirstOrDefault(static file => file.Equals("laya_config.json", StringComparison.OrdinalIgnoreCase));
+        var configFile = ResolveConfigFileName(files, requestedConfigFile);
         if (configFile is null)
             return null;
         using var document = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, configFile), cancellationToken).ConfigureAwait(false));

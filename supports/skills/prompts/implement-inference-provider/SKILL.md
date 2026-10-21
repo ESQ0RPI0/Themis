@@ -87,6 +87,44 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
    documentation with prerequisites, provider/driver requirements, setup,
    diagnostics, and the GitHub issue-reporting path.
 
+## Typed answers and provider-specific extras
+
+- Keep the shared `ChoiceAnswer`, `ScoreAnswer`, and `NoulAnswer` fields limited
+  to semantics that are stable across models. Do not add a fixed typed-answer
+  property merely because one model emits an auxiliary head.
+- Put model/provider-specific answer metadata in the optional per-answer
+  `DecisionAnswer.Extras` JSON value. It can carry arbitrary JSON; namespace
+  values whose meaning is model-specific, for example
+  `extras.laya.actionProbability`.
+- Keep output tensor names and shapes in the artifact/model contract. An
+  `ActionLogitsOutput` mapping tells the provider which tensor to read; it is
+  distinct from the consumer-facing answer metadata produced from that tensor.
+- Omit `extras` when the provider supplies no additional metadata. Test that
+  arbitrary JSON values serialize correctly, model-specific keys are
+  namespaced, and ordinary typed answers retain their existing fields.
+- Treat moving a field into `extras` as a JSON shape change. Check whether the
+  old shape has shipped and document or stage a compatibility transition when
+  consumers may already depend on it.
+
+## Batching contracts
+
+- Distinguish multiple questions for one state from batches of independent
+  states. They use different APIs and can have different output, usage, and
+  failure boundaries. A router's bounded concurrency is not proof of one
+  vectorized provider call.
+- Batch within a request only when the model contract and runtime/transport
+  support the exact shape. A dynamic batch dimension or a server endpoint that
+  accepts arrays is not sufficient evidence by itself; default to per-item
+  execution when support is unknown.
+- When batching is supported, preserve input order and identity, variable
+  sequence lengths, per-item output shapes, token/usage accounting,
+  cancellation, and the existing error contract. Validate missing, duplicate,
+  or out-of-range response indices rather than silently shifting results.
+- Keep the capability model-neutral and artifact-scoped. Do not use one
+  example model's configuration field or naming convention as a shared
+  provider rule. Validate every claimed execution-provider or transport path
+  independently.
+
 ## Vendor and provider guidance
 
 ONNX Runtime providers such as Windows ML/DirectML, NVIDIA CUDA or TensorRT,

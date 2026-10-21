@@ -20,6 +20,10 @@ internal static class OnnxDecisionAnswerMapper
     private const int RlcdNoulLogitCount = 2;
     /// <summary>Number of logits in the scalar sigmoid noul output.</summary>
     private const int ScalarNoulLogitCount = 1;
+    /// <summary>Number of logits in Laya's act/escalate output.</summary>
+    private const int RlcdActionLogitCount = 2;
+    /// <summary>Index of the action class whose probability is surfaced in answers.</summary>
+    private const int RlcdActionProbabilityIndex = 0;
     /// <summary>Index of the single scalar noul logit.</summary>
     private const int ScalarNoulLogitIndex = 0;
     /// <summary>Index of the negative class in the RLCD false/true noul logits.</summary>
@@ -97,12 +101,30 @@ internal static class OnnxDecisionAnswerMapper
     public static Dictionary<string, DecisionAnswer> MapRlcd(
         DecisionRequest request,
         float[][] logits,
-        RlcdOnnxModelContract contract)
+        RlcdOnnxModelContract contract) =>
+        MapRlcd(request, logits, contract, null);
+
+    /// <summary>Calibrates RLCD logits, maps typed answers, and optionally includes action-head probabilities.</summary>
+    /// <param name="request">Decision request associated with the logits.</param>
+    /// <param name="logits">RLCD decision logits grouped by question.</param>
+    /// <param name="contract">RLCD model contract containing calibration values.</param>
+    /// <param name="actionLogits">Optional action logits grouped by question.</param>
+    /// <returns>Answers keyed by question identifier.</returns>
+    public static Dictionary<string, DecisionAnswer> MapRlcd(
+        DecisionRequest request,
+        float[][] logits,
+        RlcdOnnxModelContract contract,
+        float[][]? actionLogits)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         ArgumentNullException.ThrowIfNull(logits, nameof(logits));
         ArgumentNullException.ThrowIfNull(contract, nameof(contract));
-        return MapRlcd(request, logits, contract.Temperature, contract.TemperatureByOptions);
+        return MapRlcd(
+            request,
+            logits,
+            contract.Temperature,
+            contract.TemperatureByOptions,
+            actionLogits);
     }
 
     /// <summary>Calibrates RLCD logits using optional bundle values and maps typed answers.</summary>
@@ -110,18 +132,23 @@ internal static class OnnxDecisionAnswerMapper
     /// <param name="logits">RLCD logits grouped by question.</param>
     /// <param name="temperature">Optional calibration temperature per question type.</param>
     /// <param name="temperatureByOptions">Optional calibration temperatures grouped by type and option count.</param>
+    /// <param name="actionLogits">Optional action logits grouped by question.</param>
     /// <returns>Answers keyed by question identifier.</returns>
     public static Dictionary<string, DecisionAnswer> MapRlcd(
         DecisionRequest request,
         float[][] logits,
         IReadOnlyList<double>? temperature,
-        IReadOnlyDictionary<string, double>? temperatureByOptions)
+        IReadOnlyDictionary<string, double>? temperatureByOptions,
+        float[][]? actionLogits = null)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         ArgumentNullException.ThrowIfNull(logits, nameof(logits));
 
         var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
         var questionIds = request.Questions.Keys.ToArray();
+        if (actionLogits is not null && actionLogits.Length != questionIds.Length)
+            throw new InvalidDataException("RLCD action logits do not match the request question count.");
+
         for (var index = 0; index < questionIds.Length; index++)
         {
             var question = request.Questions[questionIds[index]];
@@ -137,7 +164,7 @@ internal static class OnnxDecisionAnswerMapper
             var calibratedLogits = logits[index]
                 .Select(value => (float)(value / calibrationTemperature))
                 .ToArray();
-            answers[questionIds[index]] = question.Type switch
+            DecisionAnswer answer = question.Type switch
             {
                 QuestionType.Choice => CreateChoice(
                     ExtractRlcdLabels(question.Criteria),
@@ -151,9 +178,31 @@ internal static class OnnxDecisionAnswerMapper
                 _ => throw new InvalidDataException(
                     $"Question '{questionIds[index]}' has unsupported type '{question.Type}'.")
             };
+            answers[questionIds[index]] = actionLogits is null
+                ? answer
+                : AddActionProbability(answer, actionLogits[index]);
         }
 
         return answers;
+    }
+
+    private static DecisionAnswer AddActionProbability(DecisionAnswer answer, float[] logits)
+    {
+        if (logits.Length != RlcdActionLogitCount)
+            throw new InvalidDataException("Laya act/escalate logits must contain two values.");
+        // This auxiliary Laya signal is distinct from confidence in the typed answer.
+        var actionProbability = Softmax(logits)[RlcdActionProbabilityIndex];
+        var layaExtras = JsonSerializer.SerializeToElement(
+            new Dictionary<string, double>(StringComparer.Ordinal)
+            {
+                ["actionProbability"] = actionProbability
+            });
+        var extras = JsonSerializer.SerializeToElement(
+            new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+            {
+                ["laya"] = layaExtras
+            });
+        return answer with { Extras = extras };
     }
 
     private static double GetRlcdTemperature(

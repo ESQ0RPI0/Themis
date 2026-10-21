@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
 using Themis.Common.Exceptions;
 using Themis.Core.Packing;
 using Themis.Inference.Extensions;
@@ -218,6 +219,44 @@ public sealed class ModelPackingTests
             [-1, -1]);
 
         Assert.AreEqual(32, result);
+    }
+
+    [TestMethod]
+    public void ResolveOutputNames_WhenFusedLayaNamesArePresent_MapsDecisionAndActionOutputsByName()
+    {
+        var result = RlcdOnnxModelPacker.ResolveOutputNames(["act_logits", "logits"]);
+
+        Assert.AreEqual("logits", result.DecisionLogitsOutput);
+        Assert.AreEqual("act_logits", result.ActionLogitsOutput);
+    }
+
+    [TestMethod]
+    public void ResolveOutputNames_WhenLegacyNamesArePresent_PreservesOutputOrder()
+    {
+        var result = RlcdOnnxModelPacker.ResolveOutputNames(["logits", "linear_123"]);
+
+        Assert.AreEqual("logits", result.DecisionLogitsOutput);
+        Assert.AreEqual("linear_123", result.ActionLogitsOutput);
+    }
+
+    [TestMethod]
+    public void ResolveConfigFileName_WhenRequestedConfigExists_UsesRequestedFile()
+    {
+        var result = RlcdOnnxModelPacker.ResolveConfigFileName(
+            ["rl_agent_config.json", "laya_config.json"],
+            "models/rl_agent_config.json");
+
+        Assert.AreEqual("rl_agent_config.json", result);
+    }
+
+    [TestMethod]
+    public void ResolveConfigFileName_WhenRequestedConfigIsMissing_PreservesLegacyFallback()
+    {
+        var result = RlcdOnnxModelPacker.ResolveConfigFileName(
+            ["laya_config.json"],
+            "rl_agent_config.json");
+
+        Assert.AreEqual("laya_config.json", result);
     }
 
     private sealed class TestModelPacker : IModelPacker

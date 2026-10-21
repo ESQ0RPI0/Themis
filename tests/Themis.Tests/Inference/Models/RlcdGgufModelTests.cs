@@ -1,7 +1,12 @@
 using System.Buffers.Binary;
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Themis.Common;
+using Themis.Common.Requests;
 using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Gguf;
@@ -166,12 +171,104 @@ public sealed class RlcdGgufModelTests
     }
 
     [TestMethod]
+    public void LlamaCppEmbeddingResponseParser_WhenBatchResultsAreOutOfOrder_RestoresInputOrder()
+    {
+        using var response = JsonDocument.Parse(
+            """[{"index":1,"embedding":[[3,4]]},{"index":0,"embedding":[[1,2],[5,6]]}]""");
+
+        var embeddings = LlamaCppEmbeddingResponseParser.ReadBatch(response.RootElement, 2);
+
+        Assert.HasCount(2, embeddings);
+        Assert.HasCount(2, embeddings[0]);
+        Assert.HasCount(1, embeddings[1]);
+        CollectionAssert.AreEqual(new[] { 1f, 2f }, embeddings[0][0]);
+        CollectionAssert.AreEqual(new[] { 3f, 4f }, embeddings[1][0]);
+    }
+
+    [TestMethod]
+    public void LlamaCppEmbeddingResponseParser_WhenBatchIndexIsDuplicated_ThrowsInvalidData()
+    {
+        using var response = JsonDocument.Parse(
+            """[{"index":0,"embedding":[[1,2]]},{"index":0,"embedding":[[3,4]]}]""");
+
+        Assert.ThrowsExactly<InvalidDataException>(
+            () => LlamaCppEmbeddingResponseParser.ReadBatch(response.RootElement, 2));
+    }
+
+    [TestMethod]
+    public void LlamaCppEmbeddingResponseParser_WhenBatchIndexIsOutOfRange_ThrowsInvalidData()
+    {
+        using var response = JsonDocument.Parse(
+            """[{"index":0,"embedding":[[1,2]]},{"index":2,"embedding":[[3,4]]}]""");
+
+        Assert.ThrowsExactly<InvalidDataException>(
+            () => LlamaCppEmbeddingResponseParser.ReadBatch(response.RootElement, 2));
+    }
+
+    [TestMethod]
     public void LlamaCppEmbeddingResponseParser_WhenEmbeddingIsMissing_ThrowsInvalidData()
     {
         using var response = JsonDocument.Parse("""{"data":[]}""");
 
         Assert.ThrowsExactly<InvalidDataException>(
             () => LlamaCppEmbeddingResponseParser.Read(response.RootElement));
+    }
+
+    [TestMethod]
+    public async Task RlcdGgufDecisionInferenceProvider_WhenRequestHasMultipleQuestions_SendsOneEmbeddingBatch()
+    {
+        var source = Path.Combine(_root, "source");
+        var outputRoot = Path.Combine(_root, "output");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(outputRoot);
+        CreateLocalSourceArtifacts(source);
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var packer = new RlcdGgufModelPacker(services);
+        await packer.PackAsync(new ModelPackRequest
+        {
+            Source = source,
+            OutputDirectory = "bundle",
+            ModelRootDirectory = outputRoot
+        });
+        var handler = new BatchedEmbeddingsHandler();
+        using var httpClient = new HttpClient(handler);
+        using var provider = new RlcdGgufDecisionInferenceProvider(
+            httpClient,
+            Options.Create(new RlcdGgufOptions
+            {
+                BundleDirectory = Path.Combine(outputRoot, "bundle"),
+                EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding")
+            }));
+        using var state = JsonDocument.Parse("""{"ticket":"duplicate invoice"}""");
+        var request = new DecisionRequest(
+            state.RootElement.Clone(),
+            "Which response is appropriate?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["billing"] = new(
+                    QuestionType.Choice,
+                    "Which team should handle this?",
+                    JsonSerializer.SerializeToElement(new Dictionary<string, string>
+                    {
+                        ["billing"] = "invoices",
+                        ["technical"] = "software issues"
+                    })),
+                ["urgent"] = new(
+                    QuestionType.Choice,
+                    "Is this urgent?",
+                    JsonSerializer.SerializeToElement(new Dictionary<string, string>
+                    {
+                        ["yes"] = "Urgent",
+                        ["no"] = "Not urgent"
+                    }))
+            });
+
+        var response = await provider.InferAsync(request, "fixture-laya", CancellationToken.None);
+
+        Assert.AreEqual(1, handler.RequestCount);
+        Assert.AreEqual(2, handler.InputCount);
+        Assert.AreEqual(handler.InputTokenCount, response.Usage.InputTokens);
+        Assert.HasCount(2, response.Answers);
     }
 
     private void CreateBundle()
@@ -319,6 +416,43 @@ public sealed class RlcdGgufModelTests
             var count = (int)Math.Min(offset, zeroBuffer.Length);
             stream.Write(zeroBuffer[..count]);
             offset -= count;
+        }
+    }
+
+    private sealed class BatchedEmbeddingsHandler : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        public int InputCount { get; private set; }
+
+        public int InputTokenCount { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            var requestContent = request.Content
+                ?? throw new InvalidDataException("The test request did not contain JSON content.");
+            using var document = await JsonDocument.ParseAsync(
+                await requestContent.ReadAsStreamAsync(cancellationToken),
+                cancellationToken: cancellationToken);
+            var content = document.RootElement.GetProperty("content");
+            InputCount = content.GetArrayLength();
+            InputTokenCount = 0;
+            var results = content.EnumerateArray().Select((tokens, index) =>
+            {
+                InputTokenCount = checked(InputTokenCount + tokens.GetArrayLength());
+                var embeddings = Enumerable.Range(0, tokens.GetArrayLength())
+                    .Select(_ => new float[64])
+                    .ToArray();
+                return new { index, embedding = embeddings };
+            }).ToArray();
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(results)
+            };
         }
     }
 }

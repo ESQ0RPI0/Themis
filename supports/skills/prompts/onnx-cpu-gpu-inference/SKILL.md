@@ -27,6 +27,31 @@ For an implementation task, deliver a focused fix, tests for the affected provid
 6. Keep CPU execution correct while changing GPU behavior. Preserve default CPU availability, batching where supported, cancellation checks, answer contracts, and disposal coordination.
 7. Validate the exact change with focused unit/packing tests, a CPU smoke test, and provider-specific GPU integration tests. Use an ONNX Runtime profile to prove that target operations ran on the expected provider.
 
+## Batching contract
+
+Treat same-state question batching separately from router batching across
+independent states. For an ONNX graph, enable multi-question input only through
+an explicit artifact-contract capability after validating the actual graph
+with a batch larger than one; dynamic input metadata does not prove internal
+shape subgraphs are batch-safe. Preserve answer ordering, token accounting,
+cancellation, and typed outputs. Apply a provider-specific batch-size override
+only when the artifact contract requires it, and validate batching separately
+on CPU and each claimed execution provider.
+
+## Typed answers and model-specific outputs
+
+- Keep shared typed-answer fields model-neutral. Represent an auxiliary output
+  that is specific to one model/provider in the optional per-answer
+  `DecisionAnswer.Extras` JSON value, not as a new property on every answer
+  subtype.
+- `Extras` can contain arbitrary JSON. Use a model/provider namespace when the
+  metadata's meaning is not universal, and omit it when the graph does not
+  provide that output. Test the serialized answer shape as well as the numeric
+  mapping.
+- Keep ONNX tensor names, ranks, and shapes in the artifact contract; answer
+  `extras` is consumer-facing metadata and does not replace that tensor
+  mapping. Treat moving a field into `extras` as a consumer JSON-shape change.
+
 ## Themis implementation reference
 
 The paths and behavior below describe the current Themis implementation. Use them to locate relevant code in Themis; for other repositories, discover the equivalent contracts and verify every detail before applying it.
@@ -37,10 +62,10 @@ The paths and behavior below describe the current Themis implementation. Use the
 - `Themis.Inference\Providers\OnnxInferenceRuntimeInitializer.cs` leaves the standard ONNX Runtime setup in place. `Themis.Inference.WinML\WinMlInferenceRuntimeInitializer.cs` registers certified Windows ML execution providers. `AddThemisWinML()` defaults to requiring an accelerator.
 - `InferenceRuntimeConfiguration` is runtime-neutral. `RuntimeDefault` leaves provider selection to ONNX Runtime. `PreferAccelerator` considers GPU/NPU devices and permits the default runtime when none is found. `RequireAccelerator` requires GPU/NPU; `RequireGpu` requires a GPU. DirectML has a built-in selection priority; another provider package can register a policy with a higher or lower priority. Confirm the repository's current enum and selection code before repeating these semantics.
 - The session executor applies `ProfileFilePrefix` by enabling ONNX Runtime profiling on session options. For an explicit device preference, it enumerates ONNX Runtime execution-provider devices and appends the selected device. A missing device falls back only for `PreferAccelerator`; required accelerator/GPU preferences fail explicitly.
-- `DirectMlOnnxExecutionProviderPolicy` applies basic graph optimization, sequential execution, disabled memory patterns, supplied free-dimension overrides, and serialized worker-thread execution. RLCD passes a `batch_size = 1` override; do not apply it to another contract without model evidence. Other providers use their registered policy or generic session defaults.
+- `DirectMlOnnxExecutionProviderPolicy` applies basic graph optimization, sequential execution, disabled memory patterns, supplied free-dimension overrides, and serialized worker-thread execution. RLCD passes a `batch_size = 1` override only when its artifact has not declared validated question batching; do not apply it to another contract without model evidence. Other providers use their registered policy or generic session defaults.
 - CPU `RunAndCollectAsync` invokes synchronous `session.Run` directly. Preallocated-`OrtValue` execution runs synchronous `session.Run` through a worker task. Provider policies can request worker-thread or serialized execution. Cancellation can stop setup or waiting/scheduling, but cannot interrupt a synchronous ONNX call already in progress.
 - The provider's active-inference tracking ensures disposal waits for running calls before disposing the session, run options, and owned bundle. Preserve ownership and provider lifecycle if extracting or changing runtime components.
-- RLCD inference processes multiple questions one at a time because the current exported graph has batch-one internal assumptions. That is a model-specific workaround, not a general ONNX batching rule.
+- The pinned RLCD ONNX graph defaults to per-question inference because its internal shapes assume batch size one. This is a model-specific safeguard, not a general ONNX batching rule; other RLCD artifacts may opt into batching through the generic contract only after graph validation.
 - Current contract-specific input paths are distinct: Transformers sequence classification uses BPE token IDs, attention masks, optional token-type IDs, and one logits output; typed-head ONNX uses named tensor inputs and maps choice, score, and noul logits; RLCD uses its RLCD tokenizer, token/attention tensors, marker positions/masks, question-type IDs, and decision logits. Re-read each contract before reusing its tensor layout.
 
 ## Extending ONNX execution providers
@@ -94,6 +119,13 @@ test bundles. They describe these specific contracts, not arbitrary models:
   probability; score returns the selected ordinal and the
   probability-weighted expected ordinal. Scalar noul logits use the logistic
   sigmoid; RLCD's false/true pair uses softmax.
+- The Laya ONNX act/escalate head is model-specific metadata, not a universal
+  RLCD answer type or the confidence in a choice/score/noul answer. Themis
+  exposes the act class's softmax probability as
+  `extras.laya.actionProbability` on each answer when that output is present.
+  The application decides whether and how to use that signal; inference does
+  not itself execute or escalate an action. Preserve the model's output
+  mapping in its artifact contract while keeping this value in answer extras.
 - Router names such as `english`, `multilingual`, and `themis` are
   aliases, not claims that a bundle supports those model families. A local
   `OnnxDecisionInferenceProvider` rejects a requested model ID that differs

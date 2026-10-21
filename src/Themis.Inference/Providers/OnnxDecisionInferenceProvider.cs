@@ -127,7 +127,7 @@ public sealed class OnnxDecisionInferenceProvider :
 
             var tokenizerPath = _bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile);
             var modelPath = _bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!);
-            var freeDimensionOverrides = rlcdModelContract is not null
+            var freeDimensionOverrides = rlcdModelContract is { SupportsQuestionBatching: false }
                 ? new Dictionary<string, long>(StringComparer.Ordinal)
                 {
                     ["batch_size"] = 1
@@ -404,10 +404,13 @@ public sealed class OnnxDecisionInferenceProvider :
         InferenceSession session,
         CancellationToken cancellationToken)
     {
-        if (request.Questions.Count == 1)
+        if (request.Questions.Count == 1 ||
+            ShouldBatchRlcdQuestions(
+                GetRlcdModelContract()
+                    ?? throw new InvalidDataException("RLCD ONNX manifests require an rlcdModelContract.")))
             return await InferRlcdBatchAsync(request, session, cancellationToken).ConfigureAwait(false);
 
-        // The exported graph's internal shapes assume a single question despite its dynamic batch input.
+        // Keep the request sequential unless the RLCD artifact declares validated question batching.
         var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
         var inputTokens = 0;
         foreach (var (questionId, question) in request.Questions)
@@ -432,6 +435,12 @@ public sealed class OnnxDecisionInferenceProvider :
             answers,
             _bundle.Manifest.ModelId,
             new(inputTokens, request.Questions.Count));
+    }
+
+    internal static bool ShouldBatchRlcdQuestions(RlcdOnnxModelContract contract)
+    {
+        ArgumentNullException.ThrowIfNull(contract);
+        return contract.SupportsQuestionBatching;
     }
 
     private async ValueTask<DecisionResponse> InferRlcdBatchAsync(
@@ -478,13 +487,53 @@ public sealed class OnnxDecisionInferenceProvider :
             OrtAllocator.DefaultInstance,
             outputMetadata.ElementDataType,
             outputShape);
+        // Older bundles can omit a separate action head or map both heads to the same output.
+        var actionOutputMetadata = !contract.ActionLogitsOutput.Equals(
+                                       contract.DecisionLogitsOutput,
+                                       StringComparison.Ordinal) &&
+                                   session.OutputMetadata.TryGetValue(
+                                       contract.ActionLogitsOutput,
+                                       out var declaredActionOutput)
+            ? declaredActionOutput
+            : null;
+        if (actionOutputMetadata is not null &&
+            (!actionOutputMetadata.IsTensor ||
+             actionOutputMetadata.Dimensions.Length != 2 ||
+             actionOutputMetadata.Dimensions[1] > 0 && actionOutputMetadata.Dimensions[1] != 2))
+        {
+            throw new InvalidDataException(
+                $"ONNX action output '{contract.ActionLogitsOutput}' must be a rank-2 tensor with two logits.");
+        }
+
+        long[]? actionOutputShape = null;
+        OrtValue? actionOutputValue = null;
+        if (actionOutputMetadata is { } actionMetadata)
+        {
+            actionOutputShape =
+            [
+                request.Questions.Count,
+                actionMetadata.Dimensions[1] > 0 ? actionMetadata.Dimensions[1] : 2
+            ];
+            actionOutputValue = OrtValue.CreateAllocatedTensorValue(
+                OrtAllocator.DefaultInstance,
+                actionMetadata.ElementDataType,
+                actionOutputShape);
+        }
+
+        using var actionOutput = actionOutputValue;
+        IReadOnlyCollection<string> outputNames = actionOutput is null
+            ? [contract.DecisionLogitsOutput]
+            : [contract.DecisionLogitsOutput, contract.ActionLogitsOutput];
+        IReadOnlyCollection<OrtValue> outputValues = actionOutput is null
+            ? [output]
+            : [output, actionOutput];
 
         await _sessionExecutor.RunIntoOutputValuesAsync(
             session,
             inputNames,
             inputValues,
-            [contract.DecisionLogitsOutput],
-            [output],
+            outputNames,
+            outputValues,
             cancellationToken).ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -494,7 +543,21 @@ public sealed class OnnxDecisionInferenceProvider :
             contract.DecisionLogitsOutput,
             outputShape,
             outputMetadata.ElementDataType);
-        var answers = OnnxDecisionAnswerMapper.MapRlcd(request, logits, contract);
+        float[][]? actionLogits = null;
+        if (actionOutput is not null)
+        {
+            var metadata = actionOutputMetadata
+                ?? throw new InvalidDataException("ONNX action output metadata was not initialized.");
+            var shape = actionOutputShape
+                ?? throw new InvalidDataException("ONNX action output shape was not initialized.");
+            actionLogits = OnnxTensorOutputReader.ReadOrtOutput(
+                actionOutput,
+                contract.ActionLogitsOutput,
+                shape,
+                metadata.ElementDataType);
+        }
+
+        var answers = OnnxDecisionAnswerMapper.MapRlcd(request, logits, contract, actionLogits);
 
         return new DecisionResponse(
             answers,

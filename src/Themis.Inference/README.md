@@ -124,7 +124,8 @@ manifest schema version 1 accepts these contracts:
   attention mask (optional token type IDs), fixed sequence length, label count,
   and one logits output. Themis maps the declared labels to typed answers.
 - `rlcd-v1`: token IDs, attention mask, marker positions/mask, question type,
-  decision/action logits, sequence length, and maximum option count.
+  decision/action logits, sequence length, maximum option count, and an
+  optional opt-in capability for multi-question batching.
 
 The loader accepts legacy `contractType: "laya-v1"` manifests and the
 `layaModelContract` property. New bundles declare `rlcdContractType:
@@ -142,9 +143,20 @@ softmax probabilities; score logits become a probability distribution and an
 expected ordinal score; scalar noul logits use a sigmoid, while RLCD's
 two-class noul logits use softmax. RLCD bundles may provide temperature
 calibration by question type or question type and option-count bucket. Themis
-does not infer these semantics from arbitrary graph outputs. The built-in
-packers package/copy model artifacts and write manifests; they do not train or
-convert arbitrary models.
+does not infer these semantics from arbitrary graph outputs. When an RLCD ONNX
+graph declares a separate action-logits output, Themis also exposes the first
+class's softmax probability under each answer's optional
+`extras.laya.actionProbability` field. The answer-level `extras` value can hold
+arbitrary JSON for provider-specific metadata without adding fields to every
+typed answer.
+The built-in packer reads `rl_agent_config.json` as well as the legacy
+`laya_config.json` for calibration. Multi-question batching is declared by
+`rlcdModelContract.supportsQuestionBatching` in the bundle manifest, defaults
+to `false`, and must be enabled only after validating the graph with a batch
+larger than one. ONNX dynamic dimensions alone are not evidence of safe
+batching. The DirectML batch-size-one compatibility override applies only
+when this capability is disabled. The built-in packers package/copy model
+artifacts and write manifests; they do not train or convert arbitrary models.
 
 The separate RLCD GGUF bundle is also model-specific: it combines a GGUF
 backbone, a Hugging Face tokenizer/config, and a float32 safetensors head. The

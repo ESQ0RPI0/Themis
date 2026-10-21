@@ -58,9 +58,13 @@ public sealed class RlcdOnnxIntegrationTests
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["choice"]);
         Assert.IsInstanceOfType<ScoreAnswer>(response.Answers["score"]);
         Assert.IsInstanceOfType<NoulAnswer>(response.Answers["noul"]);
+        Assert.IsNotNull(response.Answers["choice"].Extras);
+        Assert.IsNotNull(response.Answers["score"].Extras);
+        Assert.IsNotNull(response.Answers["noul"].Extras);
 
         var runCompletedIndex = Array.IndexOf(eventSequence, "stopped:InferenceSession.Run");
         var disposeStartedIndex = Array.IndexOf(eventSequence, "started:InferenceSession.Dispose");
+        Assert.AreEqual(3, eventSequence.Count(entry => entry == "started:InferenceSession.Run"));
         Assert.IsGreaterThanOrEqualTo(0, runCompletedIndex);
         Assert.IsGreaterThanOrEqualTo(0, disposeStartedIndex);
         Assert.IsGreaterThan(runCompletedIndex, disposeStartedIndex);

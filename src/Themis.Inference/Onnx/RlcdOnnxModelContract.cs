@@ -41,6 +41,11 @@ public record RlcdOnnxModelContract
     [JsonPropertyName("maxOptions")]
     public required int MaxOptions { get; init; }
 
+    /// <summary>Gets whether the validated graph supports multiple questions in one inference call.</summary>
+    /// <remarks>Defaults to false; dynamic input dimensions alone do not establish batch support.</remarks>
+    [JsonPropertyName("supportsQuestionBatching")]
+    public bool SupportsQuestionBatching { get; init; }
+
     /// <summary>Gets the optional question-type calibration temperatures.</summary>
     [JsonPropertyName("temperature")]
     public IReadOnlyList<double>? Temperature { get; init; }
