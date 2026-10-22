@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch: GGUF module introduced, move out of main Inference module; Shared module introduced for cross-inference settings and functions <!-- commit:6ed6e362c87713cba1e09182d6e3c4f4fade6082 -->
+
 - [RELEASE] #patch: Performance improvements <!-- commit:335c1c105951a1356039f6e76166f47ed95e53a9 -->
 
 - [RELEASE] #patch: Proxy ChatClient for Maf module added <!-- commit:89bdca2ec2e5243aa37be1f7c72f86597ddd22c6 -->
