@@ -54,6 +54,36 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Registers a keyed decision-contract proxy around a host-provided chat client.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Key used to resolve the constrained decision client.</param>
+    /// <param name="innerServiceKey">Key of the host-provided chat client to wrap.</param>
+    /// <param name="configureThemis">Optional Themis options configuration callback.</param>
+    /// <param name="configureServices">Optional callback for registering or replacing Themis services.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisDecisionMafProxy(
+        this IServiceCollection services,
+        string serviceKey,
+        string innerServiceKey,
+        Action<ThemisOptions>? configureThemis = null,
+        Action<IServiceCollection>? configureServices = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(innerServiceKey);
+        if (string.Equals(serviceKey, innerServiceKey, StringComparison.Ordinal))
+            throw new ArgumentException(
+                "The decision proxy and its inner chat client must use different service keys.",
+                nameof(innerServiceKey));
+
+        services.AddThemis(configureThemis, configureServices);
+        services.TryAddKeyedSingleton<IChatClient>(serviceKey, (provider, _) =>
+            new ThemisDecisionMafProxy(
+                provider.GetRequiredKeyedService<IChatClient>(innerServiceKey),
+                provider.GetRequiredService<Themis.Common.Interfaces.IJsonWrapper>()));
+        return services;
+    }
+
     /// <summary>Registers a keyed Themis decision agent pinned to one model.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <param name="serviceKey">Key used to resolve the agent.</param>

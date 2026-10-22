@@ -97,6 +97,31 @@ must use the same decision-request shape. The resulting function returns the
 echoed request and typed decision response. This tool does not itself provide
 a generative agent or perform the outer agent's tool-selection loop.
 
+## Constraining a host chat client
+
+When an application already has a `Microsoft.Extensions.AI.IChatClient`, keep
+that client registered under its own key and add an opt-in Maf proxy under a
+different key:
+
+```csharp
+services.AddKeyedSingleton<IChatClient>("remote", (_, _) => remoteChatClient);
+services.AddThemisDecisionMafProxy("remote-decision", "remote");
+
+var decisionClient = serviceProvider
+    .GetRequiredKeyedService<IChatClient>("remote-decision");
+```
+
+The proxy invokes the registered client, but only accepts the same single-user
+JSON `DecisionRequest` contract as the keyed decision client. It supplies a
+question-specific JSON Schema response format, maps validated probability
+output to typed Choice, Score, and Noul answers, and returns the original
+request with a `DecisionResponse` in the `decision` field. The proxy rejects
+invalid requests or output, unsupported generation options, and streaming.
+The underlying chat client must support structured JSON responses; output is
+validated even when a client does not enforce the supplied schema. The proxy
+does not replace the host's original client or the `IInferenceProvider`-based
+conversational adapter.
+
 Use the factory's callback to configure the chat-backed agent:
 
 ```csharp
