@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Performance improvements <!-- commit:335c1c105951a1356039f6e76166f47ed95e53a9 -->
+
 - [RELEASE] #patch: Proxy ChatClient for Maf module added <!-- commit:89bdca2ec2e5243aa37be1f7c72f86597ddd22c6 -->
 - #minor: Foundry module introduced; Inference Response contract added for customized clients <!-- commit:03dea9abed1d64d945dcbaae6ccc01e9cb2f438e -->
 
