@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #minor : Rlcd 'head' logits support introduced; Update for Decision contract; Engine-level batching introduced <!-- commit:0088420e583ea0a30394de8a272916772dc4bdf8 -->
+
 - #patch : Add custom exceptions <!-- commit:3e2c36e5de4c42d6963c0774971a38b78ed1cce0 -->
 
 - #minor : Reshuffle of project namings, Obsolete markings established for the next MAJOR release; First parameters of 'default' functions moved to settings <!-- commit:d02cbba8b464acdaf650a6fe2aa9141cf9d76e6d -->
