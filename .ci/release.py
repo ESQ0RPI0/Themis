@@ -27,6 +27,7 @@ PACKAGES = (
     ("src/Themis.Core/Themis.Core.csproj", "Themis.Core"),
     ("src/Themis.Inference/Themis.Inference.csproj", "Themis.Inference"),
     ("src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj", "Themis.Inference.Ollama"),
+    ("src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj", "Themis.Inference.Foundry"),
     ("src/Themis/Themis.csproj", "Themis"),
     ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),
     ("src/Themis.Inference.WinML/Themis.Inference.WinML.csproj", "Themis.Inference.WinML"),

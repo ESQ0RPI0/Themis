@@ -25,6 +25,15 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_foundry_provider_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj",
+                "Themis.Inference.Foundry",
+            ),
+            PACKAGES,
+        )
+
     def test_agent_skills_package_is_published(self) -> None:
         self.assertIn(
             (

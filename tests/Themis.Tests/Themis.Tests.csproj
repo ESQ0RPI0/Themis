@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\modules\Themis.Engine.Parameterless\Themis.Engine.Parameterless.csproj" />
     <ProjectReference Include="..\..\src\Themis\Themis.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Foundry\Themis.Inference.Foundry.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.OpenVINO\Themis.Inference.OpenVINO.csproj" />
     <ProjectReference Include="..\..\modules\Themis.Maf\Themis.Maf.csproj" />
     <ProjectReference Include="..\..\examples\Themis.ModelTools\Themis.ModelTools.csproj" />

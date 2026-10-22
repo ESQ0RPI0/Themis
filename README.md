@@ -33,6 +33,7 @@ transitively. Add another package only when you need that integration:
 | `Themis` | The usual starting point: dependency-injection registration and default runtime configuration. |
 | `Themis.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
 | `Themis.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
+| `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
