@@ -1,17 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Themis.Core.Interfaces;
 
 namespace Themis.Inference.Gguf;
 
-/// <summary>Registers typed RLCD GGUF inference backed by an external llama.cpp server.</summary>
+/// <summary>Compatibility registration methods for RLCD GGUF inference.</summary>
+[Obsolete("Use Themis.Inference.Gguf.Runtime.RlcdGgufServiceCollectionExtensions.AddThemisRlcdGgufDecisionInference from the Themis.Inference.Gguf package. This compatibility API will be removed in the next major version.")]
 public static class RlcdGgufServiceCollectionExtensions
 {
-    private const string HttpClientName = "Themis.RlcdGguf";
-
-    /// <summary>Registers the RLCD GGUF decision provider.</summary>
+    /// <summary>Registers RLCD GGUF inference using the compatibility options type.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional bundle and endpoint configuration.</param>
     /// <returns>The same service collection for chaining.</returns>
@@ -20,17 +16,14 @@ public static class RlcdGgufServiceCollectionExtensions
         Action<RlcdGgufOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddOptions<RlcdGgufOptions>();
-        if (configure is not null)
-            services.Configure(configure);
-
-        services.AddHttpClient(HttpClientName);
-        services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
-            new RlcdGgufDecisionInferenceProvider(
-                provider.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName),
-                provider.GetRequiredService<IOptions<RlcdGgufOptions>>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()
-                    ?.CreateLogger<RlcdGgufDecisionInferenceProvider>()));
-        return services;
+        var legacyOptions = new RlcdGgufOptions();
+        configure?.Invoke(legacyOptions);
+        return Runtime.RlcdGgufServiceCollectionExtensions.AddThemisRlcdGgufDecisionInference(
+            services,
+            options =>
+            {
+                options.BundleDirectory = legacyOptions.BundleDirectory;
+                options.EmbeddingsEndpoint = legacyOptions.EmbeddingsEndpoint;
+            });
     }
 }

@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using Themis.Inference.Gguf;
+using Themis.Inference.Gguf.Runtime;
 
 namespace Themis.Benchmarks;
 

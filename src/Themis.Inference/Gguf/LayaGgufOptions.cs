@@ -1,5 +1,5 @@
 namespace Themis.Inference.Gguf;
 
-/// <summary>Legacy options name for RLCD GGUF inference.</summary>
-[Obsolete("This legacy API is deprecated and will be removed in a future major version. Use RlcdGgufOptions instead.")]
+/// <summary>Compatibility options type for legacy Laya GGUF inference.</summary>
+[Obsolete("Replace this legacy Laya options type with Themis.Inference.Gguf.Runtime.RlcdGgufOptions from the Themis.Inference.Gguf package. This compatibility API will be removed in the next major version.")]
 public sealed class LayaGgufOptions : RlcdGgufOptions;

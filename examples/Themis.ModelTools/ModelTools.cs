@@ -8,6 +8,7 @@ using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Gguf;
+using Themis.Inference.Gguf.Runtime;
 using Themis.Inference.Providers;
 
 /// <summary>Dispatches user-facing model preparation, validation, and smoke-test commands.</summary>
@@ -149,8 +150,8 @@ internal static class ModelTools
             AllowDownload = options.GetBool("allow-download", false)
         };
         var registrations = new ServiceCollection()
-            .AddThemisOnnxModelPackers()
-            .AddThemisRlcdGgufModelPacker();
+            .AddThemisOnnxModelPackers();
+        GgufModelPackerServiceCollectionExtensions.AddThemisRlcdGgufModelPacker(registrations);
         if (request.AllowDownload)
             registrations.AddThemisHuggingFaceModelDownloader();
         using var services = registrations.BuildServiceProvider();
@@ -229,11 +230,11 @@ internal static class ModelTools
         var isGguf =
             string.Equals(
                 format,
-                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
+                GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
                 StringComparison.OrdinalIgnoreCase) ||
             string.Equals(
                 format,
-                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
+                GgufModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
                 StringComparison.OrdinalIgnoreCase);
         var isOnnx =
             string.Equals(
@@ -252,7 +253,7 @@ internal static class ModelTools
 
         return (
             isGguf
-                ? Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey
+                ? GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey
                 : Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey,
             isGguf);
     }

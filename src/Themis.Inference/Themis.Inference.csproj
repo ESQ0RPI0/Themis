@@ -5,15 +5,22 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
-    <Description>Prepared ONNX and RLCD GGUF inference, bundle validation, and model packing for Themis.</Description>
+    <Description>Prepared ONNX inference, bundle validation, and model packing for Themis.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Themis.Benchmarks" />
+    <Compile Remove="ArtifactsAndBundles\InferenceArtifactFile.cs" />
+    <Compile Remove="ArtifactsAndBundles\InferenceArtifactSource.cs" />
+    <Compile Remove="ArtifactsAndBundles\ModelArtifactPath.cs" />
+    <Compile Remove="Tokenizers\BpeTokenizerLoader.cs" />
+    <Compile Remove="Onnx\OnnxDecisionAnswerMapper.cs" />
     <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
     <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
     <ProjectReference Include="..\Themis.Inference.Ollama\Themis.Inference.Ollama.csproj" />
+    <ProjectReference Include="..\Themis.Inference.Shared\Themis.Inference.Shared.csproj" />
+    <ProjectReference Include="..\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />
     <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.13" />

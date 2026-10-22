@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Themis.Common;
 using Themis.Common.Answers;
+using Themis.Inference.Decisions;
 using Themis.Inference.Onnx;
 using Themis.TestSupport;
 
@@ -17,7 +18,12 @@ public sealed class OnnxDecisionAnswerMapperTests
         float[][] decisionLogits = [[0f, 1f], [0f, 1f], [0f, 1f]];
         float[][] actionLogits = [[3f, 1f], [3f, 1f], [3f, 1f]];
 
-        var answers = OnnxDecisionAnswerMapper.MapRlcd(request, decisionLogits, contract, actionLogits);
+        var answers = DecisionAnswerMapper.MapRlcd(
+            request,
+            decisionLogits,
+            contract.Temperature,
+            contract.TemperatureByOptions,
+            actionLogits);
 
         const double expectedProbability = 0.8807970779778823;
         Assert.AreEqual(expectedProbability, ReadSerializedActionProbability(answers["choice"]), 0.000001);
@@ -31,10 +37,11 @@ public sealed class OnnxDecisionAnswerMapperTests
         var request = RlcdIntegrationRequests.CreateTypedDecisionRequest();
         float[][] decisionLogits = [[0f, 1f], [0f, 1f], [0f, 1f]];
 
-        var answer = OnnxDecisionAnswerMapper.MapRlcd(
+        var answer = DecisionAnswerMapper.MapRlcd(
             request,
             decisionLogits,
-            CreateContract())["choice"];
+            null,
+            null)["choice"];
         using var document = JsonDocument.Parse(JsonSerializer.Serialize<DecisionAnswer>(answer));
 
         Assert.IsFalse(document.RootElement.TryGetProperty("extras", out _));

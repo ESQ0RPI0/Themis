@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Themis.Common;
 using Themis.Common.Requests;
-using Themis.Inference.Gguf;
+using Themis.Inference.Gguf.Runtime;
 
 namespace Themis.Tests;
 

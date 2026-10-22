@@ -9,7 +9,7 @@ using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
-using Themis.Inference.Gguf;
+using Themis.Inference.Gguf.Runtime;
 
 namespace Themis.Tests;
 

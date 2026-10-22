@@ -126,7 +126,7 @@ Register the typed-decision provider through Themis' service callback; set the
 router's default model to the bundle's `rl-agent` model identifier:
 
 ```csharp
-using Themis.Inference.Gguf;
+using Themis.Inference.Gguf.Runtime;
 
 services.AddThemis(
     options => options.DefaultModel = "rl-agent",

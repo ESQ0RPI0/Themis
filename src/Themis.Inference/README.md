@@ -1,14 +1,22 @@
 # Themis.Inference
 
-`Themis.Inference` validates prepared ONNX and RLCD GGUF bundles, runs typed
-inference, and provides keyed model packers. `Themis.Inference.Ollama` provides
-separate optional chat and System One decision integrations without depending
-on ONNX Runtime or tokenizers.
+`Themis.Inference` provides the default ONNX Runtime path, prepared-model
+validation, typed inference, and ONNX packers. GGUF decision inference, packing,
+and llama.cpp chat live in the separate `Themis.Inference.Gguf` package.
+`Themis.Inference.Ollama` provides optional chat and System One decision
+integrations without depending on ONNX Runtime or tokenizers.
 
 The package targets `net10.0` and provides the default ONNX Runtime path.
 Windows applications can add the optional `Themis.Inference.WinML` package and
 call `AddThemisWinML()` from `Themis.Inference.Extensions` to enable Windows ML
 execution-provider discovery.
+
+During the compatibility period, `Themis.Inference` references
+`Themis.Inference.Gguf` so existing GGUF provider and packer facades remain
+available. New code should add `Themis.Inference.Gguf` directly and use
+`Themis.Inference.Gguf.Runtime`; the compatibility facades are obsolete and
+will be removed in the next major version. The GGUF package does not depend on
+ONNX Runtime.
 
 For compatibility, the Themis composition root continues to expose
 `AddThemisOllama()`. Chat-only applications can reference
@@ -35,11 +43,24 @@ directory.
 
 ## RLCD GGUF decisions
 
-`AddThemisRlcdGgufDecisionInference()` registers a typed decision provider for
-the separate ModernBERT GGUF backbone and RLCD safetensors head. It sends
-token IDs to an externally managed llama.cpp `/embedding` endpoint and runs
-the two-layer decision head in the .NET process. It neither starts llama.cpp
-nor serves chat completions. For an Ollama-served System One model, register
+Use `Themis.Inference.Gguf` and `Themis.Inference.Gguf.Runtime` for new GGUF
+code. `AddThemisRlcdGgufDecisionInference()` registers the typed decision
+provider for the model-specific GGUF backbone and RLCD safetensors head. It
+sends token IDs to an externally managed llama.cpp `/embedding` endpoint and
+runs the two-layer decision head in the .NET process. It neither starts
+llama.cpp nor serves chat completions.
+
+## llama.cpp chat
+
+The same optional package provides `AddThemisLlamaCppChat()` for conversational
+inference through the external llama.cpp OpenAI-compatible
+`/v1/chat/completions` endpoint. This is separate from the model-specific RLCD
+embedding/decision-head path and does not imply that arbitrary GGUF models have
+typed-decision semantics. See the
+[GGUF package guide](../Themis.Inference.Gguf/README.md) for the pinned Qwen3
+proof-of-concept and opt-in live test.
+
+For an Ollama-served System One model, register
 the separate `AddThemisOllamaSystemOneDecisionInference()` provider; for Ollama
 chat, use `AddThemisOllama()`.
 The `THEMIS_RLCD_GGUF_MODEL_PATH` environment variable identifies the packed

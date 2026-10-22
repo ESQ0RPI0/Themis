@@ -1,4 +1,4 @@
-namespace Themis.Inference.Gguf;
+namespace Themis.Inference.Gguf.Runtime;
 
 /// <summary>Describes one tensor's scalar type, shape, and optional decoded values.</summary>
 internal sealed record SafeTensor(

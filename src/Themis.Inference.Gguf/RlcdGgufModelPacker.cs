@@ -10,7 +10,7 @@ using Themis.Inference.Artifacts;
 using Themis.Inference.Tokenizers;
 using Themis.Common.Exceptions;
 
-namespace Themis.Inference.Gguf;
+namespace Themis.Inference.Gguf.Runtime;
 
 internal sealed class RlcdGgufModelPacker(
     IServiceProvider services,

@@ -8,6 +8,7 @@ using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
 using Themis.Inference.Artifacts;
+using Themis.Inference.Decisions;
 using Themis.Inference.Onnx;
 using Themis.Inference.Tokenizers;
 using System.Diagnostics;
@@ -304,7 +305,7 @@ public sealed class OnnxDecisionInferenceProvider :
             var score = OnnxTensorOutputReader.ReadOutput(results, contract.ScoreLogitsOutput);
             var noul = OnnxTensorOutputReader.ReadOutput(results, contract.NoulLogitsOutput);
 
-            answers = OnnxDecisionAnswerMapper.MapTypedHeads(request, choice, score, noul);
+            answers = DecisionAnswerMapper.MapTypedHeads(request, choice, score, noul);
         }
 
         return WithLatency(new DecisionResponse(
@@ -389,7 +390,7 @@ public sealed class OnnxDecisionInferenceProvider :
             contract.LogitsOutput,
             outputShape,
             outputMetadata.ElementDataType);
-        var answers = OnnxDecisionAnswerMapper.MapSequenceClassification(request, logits);
+        var answers = DecisionAnswerMapper.MapSequenceClassification(request, logits);
 
         return new DecisionResponse(
             answers,
@@ -557,7 +558,12 @@ public sealed class OnnxDecisionInferenceProvider :
                 metadata.ElementDataType);
         }
 
-        var answers = OnnxDecisionAnswerMapper.MapRlcd(request, logits, contract, actionLogits);
+        var answers = DecisionAnswerMapper.MapRlcd(
+            request,
+            logits,
+            contract.Temperature,
+            contract.TemperatureByOptions,
+            actionLogits);
 
         return new DecisionResponse(
             answers,

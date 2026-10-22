@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Themis.Inference.Gguf;
+namespace Themis.Inference.Gguf.Runtime;
 
 internal sealed class RlcdGgufBundle : IDisposable
 {

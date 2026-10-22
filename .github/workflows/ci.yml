@@ -42,7 +42,7 @@ jobs:
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
           --configuration Release
           --artifacts-path ./artifacts
-          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration"
+          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration"
       - name: Run OpenVINO hardware integration tests
         run: >-
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj

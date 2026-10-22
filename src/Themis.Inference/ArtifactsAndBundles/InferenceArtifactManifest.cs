@@ -58,7 +58,7 @@ public sealed record InferenceArtifactManifest
 
     /// <summary>Gets the legacy optional RLCD ONNX tensor contract.</summary>
     [JsonPropertyName("layaModelContract")]
-    [Obsolete("This legacy API is deprecated and will be removed in a future major version. Use RlcdModelContract instead.")]
+    [Obsolete("Use Themis.Inference.Artifacts.InferenceArtifactManifest.RlcdModelContract from the Themis.Inference package for new code. This serialized Laya alias remains for compatibility and will be removed in the next major version.")]
 #pragma warning disable CS0618 // Retain the legacy CLR type for compatibility with existing manifests.
     public LayaOnnxModelContract? LayaModelContract { get; init; }
 #pragma warning restore CS0618

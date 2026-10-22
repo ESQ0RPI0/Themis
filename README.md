@@ -12,7 +12,10 @@ business rules, and next steps.
 
 For decisions, Themis runs a prepared, compatible ONNX model by default. It also
 supports an optional RLCD GGUF bundle through an external llama.cpp embeddings
-server. The optional `Themis.Inference.OpenVINO` package adds ONNX Runtime's
+server. A separate optional `Themis.Inference.Gguf` package also provides
+llama.cpp chat-completions inference; its Qwen3 example and model/server pins
+are documented in the [package guide](src/Themis.Inference.Gguf/README.md).
+The optional `Themis.Inference.OpenVINO` package adds ONNX Runtime's
 OpenVINO plugin for Intel accelerators. Conversational inference is a separate
 path and can use a local Ollama server. Themis does not train models or include
 model weights in its NuGet packages; model files and their licenses remain
@@ -33,6 +36,7 @@ transitively. Add another package only when you need that integration:
 | `Themis` | The usual starting point: dependency-injection registration and default runtime configuration. |
 | `Themis.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
 | `Themis.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
+| `Themis.Inference.Gguf` | RLCD GGUF decision inference, GGUF packing, and llama.cpp chat-completions inference without ONNX Runtime. |
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
@@ -212,7 +216,7 @@ generated build files under the ignored `artifacts` directory:
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration"
 ```
 
 Run model integrations separately when network access and the model storage
@@ -340,6 +344,17 @@ accepted:
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=RlcdGgufIntegration"
+```
+
+The optional llama.cpp chat integration uses an externally managed server and
+does not download model weights. Set `THEMIS_LLAMACPP_CHAT_ENDPOINT` to its
+OpenAI-compatible chat-completions URL and optionally set
+`THEMIS_LLAMACPP_CHAT_MODEL` to the configured server alias:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=LlamaCppChatIntegration"
 ```
 
 ## Engine attributes and runtime mappings
@@ -556,19 +571,20 @@ services.RegisterThemisAsTool("risk", "evaluate_decision", "Evaluates a structur
 JSON request with the typed decision. It does not create a generative MAF agent
 or its tool-selection loop.
 
-The built-in ONNX and RLCD GGUF providers, like Ollama System One when used for
+The ONNX and RLCD GGUF decision providers, like Ollama System One when used for
 themis, return structured decision answers rather than generated chat
 messages or tool-call requests. The GGUF decision path uses llama.cpp to obtain
 token embeddings and applies a local decision head; it does not use a
 text-generation endpoint. `Themis.Engine` orchestrates themis, so an
-Engine-level tool loop cannot add tool calling to these models. Tool calling
-requires a conversational generation provider implementing `IInferenceProvider`
-(the built-in Ollama provider supports it); ONNX/GGUF tool calling would require
-a generative model/provider, not an Engine-only change.
+Engine-level tool loop cannot add tool calling to these decision providers.
+Tool calling requires a conversational generation provider implementing
+`IInferenceProvider`; the Ollama and llama.cpp chat providers support it.
 
 Tool calls, JSON response formats, and true streaming are opt-in through
 `ThemisMafOptions`; all are disabled by default to preserve the existing
-text-only, buffered behavior. The built-in Ollama provider supports all three.
+text-only, buffered behavior. The Ollama provider supports tools, JSON response
+formats, and streaming; the llama.cpp provider supports tools and JSON response
+formats but does not implement streaming.
 Requests for unsupported content, tool modes, response formats, or provider
 capabilities fail with a descriptive `NotSupportedException` instead of being
 silently dropped. `ChatOptions.ModelId`, temperature, maximum output tokens,

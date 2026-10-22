@@ -4,6 +4,7 @@ using Themis.Common.Exceptions;
 using Themis.Core.Packing;
 using Themis.Inference.Extensions;
 using Themis.Inference.Gguf;
+using Themis.Inference.Gguf.Runtime;
 using Themis.Inference.Onnx;
 
 namespace Themis.Tests;
@@ -29,16 +30,32 @@ public sealed class ModelPackingTests
     [TestMethod]
     public void AddThemisRlcdGgufModelPacker_WhenBuiltInFormatIsRequested_ReturnsGgufPacker()
     {
-        var services = new ServiceCollection()
-            .AddThemisRlcdGgufModelPacker();
+        var services = new ServiceCollection();
+        GgufModelPackerServiceCollectionExtensions.AddThemisRlcdGgufModelPacker(services);
         using var provider = services.BuildServiceProvider();
 
         var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey);
+            GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey);
 
         Assert.AreEqual(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
+            GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
             packer.FormatKey);
+    }
+
+    [TestMethod]
+    public void AddThemisRlcdGgufModelPacker_WhenCalledThroughCompatibilityApi_RegistersGgufPacker()
+    {
+        var services = new ServiceCollection();
+#pragma warning disable CS0618 // Verify the compatibility API remains available until the next major version.
+        Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions
+            .AddThemisRlcdGgufModelPacker(services);
+        using var provider = services.BuildServiceProvider();
+        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
+            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey);
+#pragma warning restore CS0618
+
+        Assert.AreEqual(GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey, packer.FormatKey);
+        Assert.IsInstanceOfType<RlcdGgufModelPacker>(packer);
     }
 
     [TestMethod]

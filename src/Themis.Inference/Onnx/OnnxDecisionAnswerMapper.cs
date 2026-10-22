@@ -3,10 +3,10 @@ using Themis.Common.Answers;
 using Themis.Common.Requests;
 using System.Text.Json;
 
-namespace Themis.Inference.Onnx;
+namespace Themis.Inference.Decisions;
 
-/// <summary>Maps ONNX logits into the typed decision answers declared by each model contract.</summary>
-internal static class OnnxDecisionAnswerMapper
+/// <summary>Maps typed inference outputs to Themis decision answers.</summary>
+internal static class DecisionAnswerMapper
 {
     /// <summary>Fallback calibration temperature when a bundle does not provide one.</summary>
     private const double DefaultTemperature = 1d;
@@ -91,40 +91,6 @@ internal static class OnnxDecisionAnswerMapper
         }
 
         return answers;
-    }
-
-    /// <summary>Calibrates RLCD logits and maps them to the declared decision answer types.</summary>
-    /// <param name="request">Decision request associated with the logits.</param>
-    /// <param name="logits">RLCD logits grouped by question.</param>
-    /// <param name="contract">RLCD model contract containing calibration values.</param>
-    /// <returns>Answers keyed by question identifier.</returns>
-    public static Dictionary<string, DecisionAnswer> MapRlcd(
-        DecisionRequest request,
-        float[][] logits,
-        RlcdOnnxModelContract contract) =>
-        MapRlcd(request, logits, contract, null);
-
-    /// <summary>Calibrates RLCD logits, maps typed answers, and optionally includes action-head probabilities.</summary>
-    /// <param name="request">Decision request associated with the logits.</param>
-    /// <param name="logits">RLCD decision logits grouped by question.</param>
-    /// <param name="contract">RLCD model contract containing calibration values.</param>
-    /// <param name="actionLogits">Optional action logits grouped by question.</param>
-    /// <returns>Answers keyed by question identifier.</returns>
-    public static Dictionary<string, DecisionAnswer> MapRlcd(
-        DecisionRequest request,
-        float[][] logits,
-        RlcdOnnxModelContract contract,
-        float[][]? actionLogits)
-    {
-        ArgumentNullException.ThrowIfNull(request, nameof(request));
-        ArgumentNullException.ThrowIfNull(logits, nameof(logits));
-        ArgumentNullException.ThrowIfNull(contract, nameof(contract));
-        return MapRlcd(
-            request,
-            logits,
-            contract.Temperature,
-            contract.TemperatureByOptions,
-            actionLogits);
     }
 
     /// <summary>Calibrates RLCD logits using optional bundle values and maps typed answers.</summary>
