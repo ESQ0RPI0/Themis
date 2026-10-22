@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Proxy ChatClient for Maf module added <!-- commit:89bdca2ec2e5243aa37be1f7c72f86597ddd22c6 -->
+- #minor: Foundry module introduced; Inference Response contract added for customized clients <!-- commit:03dea9abed1d64d945dcbaae6ccc01e9cb2f438e -->
+
 - #minor : Rlcd 'head' logits support introduced; Update for Decision contract; Engine-level batching introduced <!-- commit:0088420e583ea0a30394de8a272916772dc4bdf8 -->
 
 - #patch : Add custom exceptions <!-- commit:3e2c36e5de4c42d6963c0774971a38b78ed1cce0 -->
