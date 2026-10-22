@@ -3,6 +3,9 @@
     <Project Path="examples/Themis.ModelTools/Themis.ModelTools.csproj" />
     <Project Path="examples/Themis.ModelTools.WinML/Themis.ModelTools.WinML.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Themis.Benchmarks/Themis.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/modules/">
     <Project Path="modules/Themis.Engine/Themis.Engine.csproj" />
     <Project Path="modules/Themis.Engine.Parameterless/Themis.Engine.Parameterless.csproj" />

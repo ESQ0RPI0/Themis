@@ -55,8 +55,8 @@ internal static class OnnxTensorOutputReader
         var width = checked((int)shape[1]);
         return elementDataType switch
         {
-            TensorElementType.Float => ConvertTensor(output.GetTensorDataAsSpan<float>().ToArray(), rows, width, static value => value),
-            TensorElementType.Float16 => ConvertTensor(output.GetTensorDataAsSpan<Float16>().ToArray(), rows, width, static value => value.ToFloat()),
+            TensorElementType.Float => ConvertTensor(output.GetTensorDataAsSpan<float>(), rows, width, static value => value),
+            TensorElementType.Float16 => ConvertTensor(output.GetTensorDataAsSpan<Float16>(), rows, width, static value => value.ToFloat()),
             _ => throw new InvalidDataException(
                 $"ONNX output '{outputName}' must be a float32 or float16 rank-2 tensor; " +
                 $"runtime element type was '{elementDataType}'.")
@@ -78,17 +78,14 @@ internal static class OnnxTensorOutputReader
         if (tensor.Rank != 2)
             throw new InvalidDataException($"ONNX output '{outputName}' must have rank 2.");
         var values = tensor.ToArray();
-        var width = tensor.Dimensions[1];
-        return Enumerable.Range(0, tensor.Dimensions[0])
-            .Select(row => values
-                .Skip(row * width)
-                .Take(width)
-                .Select(convert)
-                .ToArray())
-            .ToArray();
+        return ConvertTensor(values, tensor.Dimensions[0], tensor.Dimensions[1], convert);
     }
 
-    private static float[][] ConvertTensor<T>(T[] values, int rows, int width, Func<T, float> convert)
+    private static float[][] ConvertTensor<T>(
+        ReadOnlySpan<T> values,
+        int rows,
+        int width,
+        Func<T, float> convert)
     {
         var result = new float[rows][];
         for (var row = 0; row < rows; row++)

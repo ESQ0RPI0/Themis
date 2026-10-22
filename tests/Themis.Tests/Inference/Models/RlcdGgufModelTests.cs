@@ -206,6 +206,29 @@ public sealed class RlcdGgufModelTests
     }
 
     [TestMethod]
+    public void RlcdGgufDecisionHead_WhenScoring_LeavesInputEmbeddingsUnchanged()
+    {
+        var source = Path.Combine(_root, "source");
+        Directory.CreateDirectory(source);
+        CreateLocalSourceArtifacts(source);
+        var embedding = Enumerable.Range(0, 64).Select(static value => (float)value).ToArray();
+        var originalEmbedding = embedding.ToArray();
+        var head = new RlcdGgufDecisionHead(
+            Path.Combine(source, RlcdGgufModelPacker.DefaultHeadFile),
+            hiddenSize: 64,
+            layerCount: 1);
+
+        var logits = head.Score(
+            [embedding],
+            [0],
+            questionType: 0,
+            CancellationToken.None);
+
+        CollectionAssert.AreEqual(originalEmbedding, embedding);
+        CollectionAssert.AreEqual(new[] { 0f }, logits);
+    }
+
+    [TestMethod]
     public void LlamaCppEmbeddingResponseParser_WhenEmbeddingIsMissing_ThrowsInvalidData()
     {
         using var response = JsonDocument.Parse("""{"data":[]}""");

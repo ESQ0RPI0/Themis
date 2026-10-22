@@ -145,7 +145,8 @@ internal sealed class RlcdGgufDecisionHead
             _hiddenSize,
             cancellationToken);
 
-        var residual = Add(states, projected);
+        AddInPlace(states, projected);
+        var residual = states;
         normalized = LayerNorm(
             residual,
             GetWeight(prefix + "norm2.weight"),
@@ -172,7 +173,8 @@ internal sealed class RlcdGgufDecisionHead
             _hiddenSize,
             _hiddenSize * FeedForwardExpansionFactor,
             cancellationToken);
-        return Add(residual, feedForward);
+        AddInPlace(residual, feedForward);
+        return residual;
     }
 
     /// <summary>Computes scaled dot-product attention independently for each transformer head.</summary>
@@ -181,6 +183,7 @@ internal sealed class RlcdGgufDecisionHead
         var sequenceLength = qkv.Length;
         var headSize = _hiddenSize / _attentionHeadCount;
         var result = new float[sequenceLength][];
+        var scores = new float[sequenceLength];
         // Scale query-key dot products by sqrt(head width) before softmax to control their magnitude.
         var scale = 1f / MathF.Sqrt(headSize);
         for (var queryIndex = 0; queryIndex < sequenceLength; queryIndex++)
@@ -190,7 +193,6 @@ internal sealed class RlcdGgufDecisionHead
             for (var head = 0; head < _attentionHeadCount; head++)
             {
                 var headOffset = head * headSize;
-                var scores = new float[sequenceLength];
                 var maximum = float.NegativeInfinity;
                 for (var keyIndex = 0; keyIndex < sequenceLength; keyIndex++)
                 {
@@ -303,19 +305,14 @@ internal sealed class RlcdGgufDecisionHead
         return total;
     }
 
-    /// <summary>Adds two equally shaped row-major tensors element by element.</summary>
-    private static float[][] Add(float[][] left, float[][] right)
+    /// <summary>Adds values elementwise into an owned row-major tensor.</summary>
+    private static void AddInPlace(float[][] target, float[][] values)
     {
-        var result = new float[left.Length][];
-        for (var row = 0; row < left.Length; row++)
+        for (var row = 0; row < target.Length; row++)
         {
-            var values = new float[left[row].Length];
-            for (var dimension = 0; dimension < values.Length; dimension++)
-                values[dimension] = left[row][dimension] + right[row][dimension];
-            result[row] = values;
+            for (var dimension = 0; dimension < target[row].Length; dimension++)
+                target[row][dimension] += values[row][dimension];
         }
-
-        return result;
     }
 
     /// <summary>Approximates GELU as x times the standard-normal cumulative distribution.</summary>

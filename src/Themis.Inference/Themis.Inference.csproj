@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Themis.Benchmarks" />
     <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
     <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
     <ProjectReference Include="..\Themis.Inference.Ollama\Themis.Inference.Ollama.csproj" />
