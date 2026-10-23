@@ -76,6 +76,7 @@ public sealed class OpenVinoIntegrationTests
             var configuration = new InferenceRuntimeConfiguration
             {
                 ExecutionPreference = InferenceExecutionPreference.RequireAccelerator,
+                RequiredExecutionProviderName = executionProviderName,
                 ProfileFilePrefix = profilePrefix
             };
             var services = new ServiceCollection();

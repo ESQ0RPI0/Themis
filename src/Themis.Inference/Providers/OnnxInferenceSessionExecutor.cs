@@ -49,6 +49,10 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         _runOptions = runOptions ?? throw new ArgumentNullException(nameof(runOptions));
         _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
         _runtimeConfiguration = runtimeConfiguration ?? throw new ArgumentNullException(nameof(runtimeConfiguration));
+        if (_runtimeConfiguration.RequiredExecutionProviderName is { } requiredExecutionProviderName)
+            ArgumentException.ThrowIfNullOrWhiteSpace(
+                requiredExecutionProviderName,
+                nameof(runtimeConfiguration.RequiredExecutionProviderName));
         _modelId = string.IsNullOrWhiteSpace(modelId)
             ? throw new ArgumentException("A model identifier is required.", nameof(modelId))
             : modelId;
@@ -230,24 +234,43 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
     private InferenceSession CreateSession()
     {
         using var sessionOptions = new SessionOptions();
+        var requiredExecutionProviderName = _runtimeConfiguration.RequiredExecutionProviderName;
         if (_runtimeConfiguration.ProfileFilePrefix is not null)
         {
             sessionOptions.ProfileOutputPathPrefix = _runtimeConfiguration.ProfileFilePrefix;
             sessionOptions.EnableProfiling = true;
         }
 
-        if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.RuntimeDefault)
+        if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.RuntimeDefault &&
+            requiredExecutionProviderName is null)
             return new InferenceSession(_modelPath, sessionOptions);
 
         var ortEnvironment = OrtEnv.Instance();
-        var selectedDevice = ortEnvironment.GetEpDevices()
-            .Where(device => IsEligibleDevice(device, _runtimeConfiguration.ExecutionPreference))
+        var availableDevices = ortEnvironment.GetEpDevices();
+        var selectedDevice = availableDevices
+            .Where(device =>
+                requiredExecutionProviderName is null ||
+                device.EpName.Equals(requiredExecutionProviderName, StringComparison.OrdinalIgnoreCase))
+            .Where(device =>
+                _runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.RuntimeDefault ||
+                IsEligibleDevice(device, _runtimeConfiguration.ExecutionPreference))
             .OrderByDescending(device => GetPolicy(device.EpName)?.GetSelectionPriority(device) ?? 0)
             .ThenByDescending(static device => device.HardwareDevice.Type is OrtHardwareDeviceType.GPU)
             .FirstOrDefault();
 
         if (selectedDevice is null)
         {
+            if (requiredExecutionProviderName is not null)
+            {
+                var registeredDevices = string.Join(
+                    ", ",
+                    availableDevices.Select(static device => $"{device.EpName}:{device.HardwareDevice.Type}"));
+                throw new ThemisException(
+                    $"No ONNX Runtime device matches the required execution provider " +
+                    $"'{requiredExecutionProviderName}' and execution preference " +
+                    $"'{_runtimeConfiguration.ExecutionPreference}'. Registered devices: [{registeredDevices}].");
+            }
+
             if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.PreferAccelerator)
             {
                 _logger.LogWarning(

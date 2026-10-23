@@ -13,6 +13,7 @@ public sealed class WinMlRegistrationTests
         var configuration = new InferenceRuntimeConfiguration
         {
             ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+            RequiredExecutionProviderName = "DmlExecutionProvider",
             ProfileFilePrefix = "winml-test-profile"
         };
         var services = new ServiceCollection();
@@ -22,6 +23,9 @@ public sealed class WinMlRegistrationTests
         var initializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
 
         Assert.AreSame(configuration, initializer.Configuration);
+        Assert.AreEqual(
+            "DmlExecutionProvider",
+            initializer.Configuration.RequiredExecutionProviderName);
     }
 
     [TestMethod]

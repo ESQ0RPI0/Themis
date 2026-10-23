@@ -61,6 +61,8 @@ provides Windows x64 and Linux x64 native assets. Intel GPU/NPU execution has
 not been validated on every supported device/driver combination; check the
 OpenVINO package guide and publish with the matching runtime identifier to
 include native assets. Verify execution on target hardware.
+See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
+for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
 assemblies or dependencies. The repository also contains `Themis.Engine`
 (application-input mapping and queued command handling) and `Themis.ModelTools`

@@ -1,0 +1,83 @@
+# GPU and accelerator support
+
+Themis does not make every package GPU-aware. GPU execution is an optional
+inference-runtime capability; common contracts, routing, and CPU inference
+remain vendor-neutral. A registered provider or successful inference call
+does not establish GPU support. For each claimed combination, validate the
+provider's native assets and prerequisites, run a representative model, and
+inspect the runtime profile to confirm that model nodes executed on the
+requested device.
+
+## Current Themis integration status
+
+| Platform and provider | Themis status | Evidence and limits |
+| --- | --- | --- |
+| Windows ML / DirectML | Implemented in `Themis.Inference.WinML`; DirectML has a provider policy and an explicit integration-test category. | Tests require a GPU provider and verify GPU profile placement; the DirectML test requires `DmlExecutionProvider`. The repository documents this path for Radeon RX 6000-series hardware. This is not a blanket certification of AMD, NVIDIA, or Intel devices. |
+| Intel OpenVINO | Implemented as the optional `Themis.Inference.OpenVINO` package, with Windows x64 and Linux x64 upstream assets. | Integration tests verify OpenVINO profile placement when a compatible GPU/NPU is present. The package guide currently says Intel accelerator hardware has not been validated in this repository. |
+| NVIDIA CUDA / TensorRT | No dedicated Themis provider package. | CUDA has an ONNX Runtime .NET NuGet package, but its CUDA/cuDNN versions and native assets must align with Themis' managed ONNX Runtime. Windows ML 2.x lists TensorRT RTX for RTX 30-series and newer. Neither path is validated by Themis yet. |
+| AMD MIGraphX | No dedicated Themis package. Windows ML 2.x lists MIGraphX for RDNA 3+ devices. | Validate the runtime/package on the actual Windows/Linux target and the model graph; the Windows ML catalog notes that this provider is not supported for GenAI scenarios. ONNX Runtime's legacy ROCm execution provider was removed in 1.23; do not treat ROCm as the current default path. |
+| Apple Core ML / MLX | No Themis integration; deferred. | These require Apple-specific runtime hosting, native integration, or a sidecar. There is no approved Apple consumer workload or target-device validation, and MLX is not an ONNX execution-provider policy. |
+| Unity Sentis / ML-Agents | No Themis provider; out of scope for the current .NET application. | Sentis executes inside a Unity application, while ML-Agents is a Unity agent/training toolkit. The referenced Hugging Face filter's two model repositories expose model-card metadata only, with no weights; neither is a general Themis inference runtime. |
+| Qualcomm QNN / AMD Vitis AI | No standalone Themis integration; future NPU plan only. | These are NPU paths, not GPU coverage. The plan is gated on a concrete embedded device and representative consumer model. |
+| WebGPU | No Themis support claim. | Windows ML lists this provider as experimental; keep it out of the supported matrix until its package, runtime, model, and hardware behavior stabilize and are validated. |
+
+DirectML remains available and broadly targets DirectX 12-capable GPUs, but
+ONNX Runtime describes it as being in sustained engineering and points new
+Windows execution-provider work toward Windows ML. Windows ML's dynamic
+provider catalog requires compatible Windows 11 24H2+ devices and drivers.
+Dynamic availability varies by provider and hardware; it is not proof that a
+particular model can run on that provider.
+
+## Selecting a registered ONNX Runtime provider
+
+`InferenceRuntimeConfiguration.ExecutionPreference` expresses whether a GPU
+or accelerator is preferred or required. If several execution providers are
+registered and a consumer needs a specific one, set
+`RequiredExecutionProviderName` to its ONNX Runtime `EpName`:
+
+```csharp
+services.AddThemisWinML(new InferenceRuntimeConfiguration
+{
+    ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+    RequiredExecutionProviderName = "DmlExecutionProvider"
+});
+```
+
+Provider names are case-insensitive. When set, the named provider is required;
+an unavailable provider or a device that conflicts with
+`ExecutionPreference` causes an explicit failure rather than CPU fallback.
+When unset, Themis retains its existing preference and provider-policy
+selection behavior. Provider-specific session/run constraints still require a
+matching `IOnnxExecutionProviderPolicy`; selecting an execution provider name
+does not configure or certify that provider.
+
+## Validation required for support claims
+
+- Record the target OS, RID/architecture, TFM, managed and native runtime
+  versions, provider, GPU/NPU model, driver, model revision, and supported
+  input shapes.
+- Run the same model and typed request on CPU and the target accelerator.
+  Verify answer semantics, batching/shape limits, cancellation, and disposal.
+- Require the intended provider in hardware integration tests. Inspect ONNX
+  Runtime profiles for device-assigned nodes and for any operation whose
+  placement is required; legitimate graph partitioning may still use CPU.
+- Treat missing hardware as inconclusive, not a pass. Report startup and warm
+  latency as diagnostics unless a stable, workload-specific threshold has
+  been approved.
+- Validate clean restore/build/package-consumer behavior for each claimed
+  TFM/RID. Keep vendor dependencies in optional packages and preserve the
+  approved framework support policy.
+
+## Implementation plans
+
+- [Windows GPU providers](plans/windows-gpu-provider-implementation-plan.md)
+- [Linux GPU providers](plans/linux-gpu-provider-implementation-plan.md)
+- [Embedded NPU providers](plans/embedded-npu-provider-implementation-plan.md)
+
+## References
+
+- [ONNX Runtime execution providers](https://onnxruntime.ai/docs/execution-providers/)
+- [CUDA execution provider](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
+- [ROCm and MIGraphX execution providers](https://onnxruntime.ai/docs/execution-providers/ROCm-ExecutionProvider.html)
+- [DirectML execution provider](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html)
+- [Windows ML execution-provider catalog](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers)

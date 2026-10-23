@@ -3,6 +3,7 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.Windows.AI.MachineLearning;
 using Themis.Common;
 using Themis.Common.Answers;
+using Themis.Common.Exceptions;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core;
@@ -38,6 +39,41 @@ public sealed class WinMlGpuIntegrationTests
     public async Task InferAsync_WhenDirectMlIsAvailable_ExecutesModelNodesOnDirectMlAndReportsTimings()
     {
         await RunGpuIntegrationAsync(DirectMlExecutionProviderName);
+    }
+
+    [TestMethod]
+    [TestCategory("WinMLIntegration")]
+    public async Task InferAsync_WhenRequiredProviderIsUnavailable_ThrowsThemisException()
+    {
+        const string unavailableProviderName = "Themis.Tests.UnavailableExecutionProvider";
+
+        // Arrange
+        var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
+            RlcdIntegrationModelVariant.Default,
+            CancellationToken.None);
+        var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+        var services = new ServiceCollection();
+        services.AddThemisWinML(new InferenceRuntimeConfiguration
+        {
+            ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+            RequiredExecutionProviderName = unavailableProviderName
+        });
+        using var serviceProvider = services.BuildServiceProvider();
+        var runtimeInitializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
+        using var inferenceProvider = new OnnxDecisionInferenceProvider(
+            bundle,
+            new RunOptions(),
+            runtimeInitializer);
+
+        // Act
+        var exception = await Assert.ThrowsExactlyAsync<ThemisException>(
+            async () => await inferenceProvider.InferAsync(
+                RlcdIntegrationRequests.CreateTypedDecisionRequest(),
+                bundle.Manifest.ModelId,
+                CancellationToken.None).ConfigureAwait(false));
+
+        // Assert
+        StringAssert.Contains(exception.Message, unavailableProviderName);
     }
 
     [TestMethod]
@@ -312,6 +348,7 @@ public sealed class WinMlGpuIntegrationTests
             services.AddThemisWinML(new InferenceRuntimeConfiguration
             {
                 ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+                RequiredExecutionProviderName = requiredProviderName,
                 ProfileFilePrefix = profilePrefix
             });
             using var serviceProvider = services.BuildServiceProvider();

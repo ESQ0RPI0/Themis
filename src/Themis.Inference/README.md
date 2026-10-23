@@ -206,6 +206,20 @@ composition root passes registered policies to local and remote ONNX providers.
 Use `PreferAccelerator`, `RequireAccelerator`, or `RequireGpu` when the policy
 must explicitly select a discovered device; `RuntimeDefault` deliberately
 leaves selection and session creation to ONNX Runtime.
+When Windows ML or another runtime registers several execution providers, set
+`RequiredExecutionProviderName` to the exact ONNX Runtime provider name to
+select one deterministically. The named provider is mandatory: if it is not
+registered, inference fails rather than falling back to CPU. The execution
+preference still enforces the selected device type.
+
+```csharp
+services.AddThemisWinML(new InferenceRuntimeConfiguration
+{
+    ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+    RequiredExecutionProviderName = "DmlExecutionProvider"
+});
+```
+
 The built-in DirectML policy preserves DirectML's current session and
 serialized-run requirements. Unrecognized execution providers use the generic
 ONNX session defaults; they are not automatically validated or supported by
