@@ -1,0 +1,22 @@
+<Project>
+  <Target Name="ThemisCudaPreferLinuxGpuRuntime" AfterTargets="ResolvePackageAssets"
+          Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
+    <ItemGroup>
+      <_ThemisCudaOnnxRuntime Include="@(NativeCopyLocalItems)"
+                              Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                         '%(Filename)%(Extension)' == 'libonnxruntime.so'" />
+      <_ThemisCudaProvider Include="@(NativeCopyLocalItems)"
+                            Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                       '%(Filename)%(Extension)' == 'libonnxruntime_providers_cuda.so'" />
+    </ItemGroup>
+    <Error Condition="'@(_ThemisCudaOnnxRuntime)' == ''"
+           Text="Themis CUDA requires the Linux GPU ONNX Runtime native library for linux-x64." />
+    <Error Condition="'@(_ThemisCudaProvider)' == ''"
+           Text="Themis CUDA requires the CUDA execution-provider library for linux-x64." />
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+                            Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime' and
+                                       '%(AssetType)' == 'native'" />
+    </ItemGroup>
+  </Target>
+</Project>

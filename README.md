@@ -40,6 +40,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
+| `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
@@ -61,6 +62,11 @@ provides Windows x64 and Linux x64 native assets. Intel GPU/NPU execution has
 not been validated on every supported device/driver combination; check the
 OpenVINO package guide and publish with the matching runtime identifier to
 include native assets. Verify execution on target hardware.
+`Themis.Inference.Cuda` is also an optional `net10.0` package, limited to
+Linux x64 native assets. It selects ONNX Runtime's CUDA provider and requires
+a compatible NVIDIA driver, CUDA, and cuDNN installation. Linux GPU execution
+has not yet been validated on target hardware. See the package guide and GPU
+support matrix before deployment.
 See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
 for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
