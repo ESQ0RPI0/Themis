@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor : MIGraphX module introduced <!-- commit:da16a78d51500210ac7b91b2f377c7e15323efd8 -->
+
 - [RELEASE] #minor: CUDA module introduced <!-- commit:79adc848687ace22d5ea9e11d0932eeb7606a708 -->
 
 - [RELEASE] #patch: doc exeuction provider requirement added; doc for GPUs support <!-- commit:2355dc8560d67989bcf1b04cdc814395821bf0ac -->
