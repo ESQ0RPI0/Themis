@@ -44,6 +44,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
 | `Themis.Inference.MIGraphX` | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
 | `Themis.Inference.WebGpu` | Optional native WebGPU plugin prototype for ONNX inference on Linux x64 (not in the current NuGet release set). |
+| `Themis.Inference.CoreML` | Optional Core ML execution-provider prototype for Apple Silicon (not in the current NuGet release set). |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
@@ -91,6 +92,13 @@ The target system must provide a Vulkan loader. The package is not in the
 automated NuGet release set while hardware, package, and licensing validation
 remains outstanding; WebGPU hardware execution is not a support claim. See
 its [guide](src/Themis.Inference.WebGpu/README.md) and the GPU support matrix.
+`Themis.Inference.CoreML` is an optional `net10.0` prototype for macOS 12+
+arm64 (Neural Engine selection requires macOS 13+). The host must provide a
+matching ONNX Runtime native library built with Core ML support; this package
+does not bundle native assets and is excluded from automated NuGet releases
+pending Apple-hosted, signing, package, and hardware validation. See its
+[guide](src/Themis.Inference.CoreML/README.md) and the GPU support matrix; this
+is not a support claim.
 See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
 for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime

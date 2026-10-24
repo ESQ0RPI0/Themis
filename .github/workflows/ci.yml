@@ -40,6 +40,13 @@ jobs:
           --artifacts-path ./artifacts
           --output ./artifacts/webgpu-prototype-packages
           --no-build
+      - name: Pack Core ML prototype for validation
+        run: >-
+          dotnet pack ./src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --output ./artifacts/coreml-prototype-packages
+          --no-build
       - name: Pack and validate agent skills package
         run: |
           dotnet pack ./supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/packages --no-build

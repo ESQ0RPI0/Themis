@@ -21,6 +21,7 @@
     <Project Path="src/Themis.Inference.WinML/Themis.Inference.WinML.csproj" />
     <Project Path="src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj" />
     <Project Path="src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj" />
+    <Project Path="src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj" />
     <Project Path="src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj" />
     <Project Path="src/Themis.Inference.Shared/Themis.Inference.Shared.csproj" />
     <Project Path="src/Themis.Inference.Gguf/Themis.Inference.Gguf.csproj" />

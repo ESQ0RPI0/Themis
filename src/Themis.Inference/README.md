@@ -253,6 +253,16 @@ For the native ONNX Runtime WebGPU plugin prototype on Linux x64, add
 system Vulkan loader. The WebGPU integration has not been validated on target
 hardware and is not a device/model support claim.
 
+For Apple Silicon, add the optional
+[`Themis.Inference.CoreML`](../Themis.Inference.CoreML/README.md) prototype and
+call `AddThemisCoreML()`. The host must load a matching macOS arm64 ONNX
+Runtime native library built with Core ML support (`--use_coreml`); the
+prototype does not bundle or replace that library. It prefers an exposed
+Neural Engine over GPU and matches `MLComputeUnits` to the selected device, but
+does not guarantee accelerator placement for any model node. Apple-hosted
+package, signing, and hardware-profile validation remain outstanding, and the
+prototype is not in the automated NuGet release set.
+
 This boundary allows optional provider packages for technologies such as
 NVIDIA CUDA/TensorRT or Qualcomm QNN without putting their native dependencies
 in the base package. A vendor package should own its runtime registration,

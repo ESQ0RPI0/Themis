@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Foundry\Themis.Inference.Foundry.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.OpenVINO\Themis.Inference.OpenVINO.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.CoreML\Themis.Inference.CoreML.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.MIGraphX\Themis.Inference.MIGraphX.csproj" />
     <ProjectReference Include="..\..\modules\Themis.Maf\Themis.Maf.csproj" />
     <ProjectReference Include="..\..\examples\Themis.ModelTools\Themis.ModelTools.csproj" />
