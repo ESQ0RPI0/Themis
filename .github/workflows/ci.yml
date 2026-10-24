@@ -33,6 +33,13 @@ jobs:
         run: python .ci/check_support_policy.py
       - name: Build solution
         run: dotnet build ./Themis.slnx --configuration Release --artifacts-path ./artifacts
+      - name: Pack WebGPU prototype for validation
+        run: >-
+          dotnet pack ./src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --output ./artifacts/webgpu-prototype-packages
+          --no-build
       - name: Pack and validate agent skills package
         run: |
           dotnet pack ./supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/packages --no-build
@@ -43,6 +50,12 @@ jobs:
           --configuration Release
           --artifacts-path ./artifacts
           --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+      - name: Run WebGPU provider tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=WebGpuIntegration"
       - name: Run OpenVINO hardware integration tests
         run: >-
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj

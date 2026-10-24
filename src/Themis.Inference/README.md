@@ -247,6 +247,12 @@ by default and does not fall back to CPU unless configured with
 `PreferAccelerator`. The AMD hardware path has not been validated in this
 repository.
 
+For the native ONNX Runtime WebGPU plugin prototype on Linux x64, add
+[`Themis.Inference.WebGpu`](../Themis.Inference.WebGpu/README.md) and call
+`AddThemisWebGpu()`. It uses the upstream WebGPU plugin package and requires a
+system Vulkan loader. The WebGPU integration has not been validated on target
+hardware and is not a device/model support claim.
+
 This boundary allows optional provider packages for technologies such as
 NVIDIA CUDA/TensorRT or Qualcomm QNN without putting their native dependencies
 in the base package. A vendor package should own its runtime registration,

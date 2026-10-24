@@ -43,6 +43,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
 | `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
 | `Themis.Inference.MIGraphX` | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
+| `Themis.Inference.WebGpu` | Optional native WebGPU plugin prototype for ONNX inference on Linux x64 (not in the current NuGet release set). |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
@@ -83,6 +84,13 @@ MIGraphX hardware path has not been validated in this repository. The
 registered plugin remains loaded for the process lifetime. See the package
 [guide](src/Themis.Inference.MIGraphX/README.md) and GPU support matrix before
 deployment.
+`Themis.Inference.WebGpu` is an optional Linux x64 prototype using
+`Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.4.0. The plugin package declares ONNX
+Runtime 1.24.4 as its minimum compatible core version; Themis uses 1.31.0.
+The target system must provide a Vulkan loader. The package is not in the
+automated NuGet release set while hardware, package, and licensing validation
+remains outstanding; WebGPU hardware execution is not a support claim. See
+its [guide](src/Themis.Inference.WebGpu/README.md) and the GPU support matrix.
 See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
 for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
@@ -348,6 +356,17 @@ profile; it is inconclusive when the plugin or GPU is unavailable:
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=MIGraphXIntegration"
+```
+
+The optional WebGPU integration test targets Linux x64 with a system Vulkan
+loader. It requires a WebGPU GPU, checks typed answers, and verifies
+WebGPU-assigned nodes in the ONNX Runtime profile; it is inconclusive when the
+Vulkan loader or WebGPU GPU is unavailable:
+
+```powershell
+dotnet test .\tests\Themis.Tests.WebGpu\Themis.Tests.WebGpu.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=WebGpuIntegration"
 ```
 
 Run the optional Ollama System One integration by itself with a local server
