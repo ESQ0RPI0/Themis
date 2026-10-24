@@ -39,6 +39,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.Gguf` | RLCD GGUF decision inference, GGUF packing, and llama.cpp chat-completions inference without ONNX Runtime. |
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
+| `Themis.Inference.QNN` | Optional Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
 | `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
 | `Themis.Inference.MIGraphX` | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
@@ -57,7 +58,14 @@ provider, ONNX Runtime package, GPU/NPU model, and driver version. The
 maintainer's [GitHub profile](https://github.com/ESQ0RPI0) is linked from every
 NuGet package's project metadata.
 
-The runtime packages target .NET 10; `Themis.Inference.WinML` targets Windows.
+The runtime packages target .NET 10; `Themis.Inference.WinML` and
+`Themis.Inference.QNN` target Windows. QNN dynamically uses Microsoft's Windows
+ML execution-provider catalog and requires Windows 11 24H2+ plus a supported
+Snapdragon X Elite/X Plus NPU and driver. Themis' QNN provider selection and
+package have not been validated on Qualcomm hardware; see the
+[QNN package guide](src/Themis.Inference.QNN/README.md) and
+[GPU/accelerator support matrix](docs/gpu-accelerator-support.md) before
+deployment.
 `Themis.Inference.OpenVINO` targets `net10.0` and its upstream plugin package
 provides Windows x64 and Linux x64 native assets. Intel GPU/NPU execution has
 not been validated on every supported device/driver combination; check the
@@ -292,7 +300,16 @@ dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
 dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=DirectMLIntegration"
+
+dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=QNNIntegration"
 ```
+
+The QNN integration test requires a registered QNN NPU, runs the pinned typed
+decision model, and checks the ONNX Runtime profile for QNN-assigned nodes. It
+is inconclusive when the Windows ML catalog or compatible NPU is unavailable;
+it does not turn a missing provider into a passing inference test.
 
 The CPU RLCD integration test and this Windows ML test use the same pinned
 bundle and typed request. The CPU test reports bundle/fixture setup and

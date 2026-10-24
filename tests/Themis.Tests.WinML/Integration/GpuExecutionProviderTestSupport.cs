@@ -3,12 +3,12 @@ using Microsoft.Windows.AI.MachineLearning;
 
 namespace Themis.Tests.WinML.Integration;
 
-/// <summary>Initializes Windows ML providers required by GPU integration tests.</summary>
+/// <summary>Initializes Windows ML providers required by GPU and NPU integration tests.</summary>
 internal static class GpuExecutionProviderTestSupport
 {
     private static readonly SemaphoreSlim InitializationGate = new(1, 1);
 
-    /// <summary>Registers installed Windows ML providers, then returns the registered GPU devices.</summary>
+    /// <summary>Registers installed Windows ML providers, then returns the registered GPU and NPU devices.</summary>
     /// <param name="cancellationToken">Token used to cancel provider setup.</param>
     /// <returns>GPU providers, catalog readiness, and all ONNX Runtime devices.</returns>
     public static async Task<(string[] GpuProviderNames, string[] CatalogProviderStates, string[] RegisteredDeviceNames)>

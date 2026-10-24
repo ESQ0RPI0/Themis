@@ -251,6 +251,7 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
             .Where(device =>
                 requiredExecutionProviderName is null ||
                 device.EpName.Equals(requiredExecutionProviderName, StringComparison.OrdinalIgnoreCase))
+            .Where(device => GetPolicy(device.EpName)?.IsDeviceEligible(device) ?? true)
             .Where(device =>
                 _runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.RuntimeDefault ||
                 IsEligibleDevice(device, _runtimeConfiguration.ExecutionPreference))
@@ -268,7 +269,8 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
                 throw new ThemisException(
                     $"No ONNX Runtime device matches the required execution provider " +
                     $"'{requiredExecutionProviderName}' and execution preference " +
-                    $"'{_runtimeConfiguration.ExecutionPreference}'. Registered devices: [{registeredDevices}].");
+                    $"'{_runtimeConfiguration.ExecutionPreference}' and provider policy. " +
+                    $"Registered devices: [{registeredDevices}].");
             }
 
             if (_runtimeConfiguration.ExecutionPreference is InferenceExecutionPreference.PreferAccelerator)

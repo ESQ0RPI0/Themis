@@ -1,12 +1,12 @@
 # GPU and accelerator support
 
-Themis does not make every package GPU-aware. GPU execution is an optional
-inference-runtime capability; common contracts, routing, and CPU inference
-remain vendor-neutral. A registered provider or successful inference call
-does not establish GPU support. For each claimed combination, validate the
-provider's native assets and prerequisites, run a representative model, and
-inspect the runtime profile to confirm that model nodes executed on the
-requested device.
+Themis does not make every package accelerator-aware. GPU/NPU execution is
+an optional inference-runtime capability; common contracts, routing, and CPU
+inference remain vendor-neutral. A registered provider or successful
+inference call does not establish GPU/NPU support. For each claimed
+combination, validate the provider's native assets and prerequisites, run a
+representative model, and inspect the runtime profile to confirm that model
+nodes executed on the requested device.
 
 ## Current Themis integration status
 
@@ -19,7 +19,8 @@ requested device.
 | TensorRT | No dedicated Themis provider package. | The Linux CUDA runtime package also distributes TensorRT native provider assets, but Themis does not select or configure TensorRT. Keep TensorRT as a separately gated integration requiring model, runtime, engine-cache, and hardware validation. |
 | Apple Core ML / MLX | No Themis integration; deferred. | These require Apple-specific runtime hosting, native integration, or a sidecar. There is no approved Apple consumer workload or target-device validation, and MLX is not an ONNX execution-provider policy. |
 | Unity Sentis / ML-Agents | No Themis provider; out of scope for the current .NET application. | Sentis executes inside a Unity application, while ML-Agents is a Unity agent/training toolkit. The referenced Hugging Face filter's two model repositories expose model-card metadata only, with no weights; neither is a general Themis inference runtime. |
-| Qualcomm QNN / AMD Vitis AI | No standalone Themis integration; future NPU plan only. | These are NPU paths, not GPU coverage. The plan is gated on a concrete embedded device and representative consumer model. |
+| Qualcomm QNN | Implemented as the optional [`Themis.Inference.QNN`](../src/Themis.Inference.QNN/README.md) Windows ML integration; selects QNN NPU devices. | Requires a compatible Windows 11 24H2+ Snapdragon X Elite/X Plus device and driver. No QNN model/device combination has been hardware-validated by Themis; registration, package restore, and profile presence alone are not a support claim. |
+| AMD Vitis AI | No standalone Themis integration. | Vitis AI is an NPU path, not GPU coverage. Windows ML may expose it on compatible devices, but Themis has no Vitis AI-specific selection package or hardware validation. |
 | WebGPU | No Themis support claim. | Windows ML lists this provider as experimental; keep it out of the supported matrix until its package, runtime, model, and hardware behavior stabilize and are validated. |
 
 DirectML remains available and broadly targets DirectX 12-capable GPUs, but
@@ -73,7 +74,6 @@ does not configure or certify that provider.
 
 - [Windows GPU providers](plans/windows-gpu-provider-implementation-plan.md)
 - [Linux GPU providers](plans/linux-gpu-provider-implementation-plan.md)
-- [Embedded NPU providers](plans/embedded-npu-provider-implementation-plan.md)
 
 ## References
 
@@ -83,3 +83,4 @@ does not configure or certify that provider.
 - [AMD ONNX Runtime plugin execution providers](https://github.com/onnxruntime/onnxruntime-ep-amdgpu)
 - [DirectML execution provider](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html)
 - [Windows ML execution-provider catalog](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers)
+- [ONNX Runtime QNN execution provider](https://onnxruntime.ai/docs/execution-providers/QNN-ExecutionProvider.html)

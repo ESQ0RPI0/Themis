@@ -8,6 +8,15 @@ public interface IOnnxExecutionProviderPolicy
     /// <summary>Gets the execution-provider name reported by ONNX Runtime.</summary>
     string ExecutionProviderName { get; }
 
+    /// <summary>Gets whether this policy permits selecting a particular execution-provider device.</summary>
+    /// <param name="device">Candidate execution-provider device.</param>
+    /// <returns>Whether the device is eligible for this provider policy.</returns>
+    bool IsDeviceEligible(OrtEpDevice device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        return true;
+    }
+
     /// <summary>Gets the priority used when choosing among eligible devices; higher values are preferred.</summary>
     /// <param name="device">Candidate execution-provider device.</param>
     /// <returns>The device-selection priority.</returns>

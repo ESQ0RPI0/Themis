@@ -10,6 +10,9 @@ The package targets `net10.0` and provides the default ONNX Runtime path.
 Windows applications can add the optional `Themis.Inference.WinML` package and
 call `AddThemisWinML()` from `Themis.Inference.Extensions` to enable Windows ML
 execution-provider discovery.
+For Qualcomm NPU inference, add the optional
+[`Themis.Inference.QNN`](../Themis.Inference.QNN/README.md) package and call
+`AddThemisQNN()`; it selects the QNN NPU rather than the QNN GPU device.
 
 During the compatibility period, `Themis.Inference` references
 `Themis.Inference.Gguf` so existing GGUF provider and packer facades remain
