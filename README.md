@@ -42,6 +42,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.QNN` | Optional Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
 | `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
+| `Themis.Inference.TensorRT` | Experimental NVIDIA TensorRT execution-provider prototype for ONNX inference on Linux x64 (not in the current NuGet release set). |
 | `Themis.Inference.MIGraphX` | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
 | `Themis.Inference.WebGpu` | Optional native WebGPU plugin prototype for ONNX inference on Linux x64 (not in the current NuGet release set). |
 | `Themis.Inference.CoreML` | Optional Core ML execution-provider prototype for Apple Silicon (not in the current NuGet release set). |
@@ -78,6 +79,15 @@ Linux x64 native assets. It selects ONNX Runtime's CUDA provider and requires
 a compatible NVIDIA driver, CUDA, and cuDNN installation. Linux GPU execution
 has not yet been validated on target hardware. See the package guide and GPU
 support matrix before deployment.
+`Themis.Inference.TensorRT` is an experimental `net10.0` Linux x64 prototype
+that selects classic ONNX Runtime TensorRT first and CUDA for unsupported
+graph partitions. The ONNX Runtime 1.31.0 Linux GPU package links CUDA 13,
+cuDNN 9, and TensorRT 10 shared-library ABIs; the host must provide compatible
+native runtimes and driver. Engine and timing caches are disabled by default.
+The package is not in the automated NuGet release set, and no TensorRT
+hardware, model, native deployment, or performance combination has been
+validated. See its [guide](src/Themis.Inference.TensorRT/README.md) and the
+GPU support matrix; this is not a support claim.
 `Themis.Inference.MIGraphX` registers an externally supplied ONNX Runtime
 plugin built for the managed runtime version used by Themis. It targets Linux;
 ROCm/MIGraphX binaries and their dependencies are not bundled. The AMD

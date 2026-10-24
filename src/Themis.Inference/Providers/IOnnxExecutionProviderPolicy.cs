@@ -28,6 +28,10 @@ public interface IOnnxExecutionProviderPolicy
     IReadOnlyDictionary<string, string> GetExecutionProviderOptions(OrtEpDevice device) =>
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>Gets the ordered execution-provider names to append after the selected provider.</summary>
+    /// <returns>Fallback providers that should receive graph partitions not claimed by the selected provider.</returns>
+    IReadOnlyList<string> GetFallbackExecutionProviderNames() => [];
+
     /// <summary>Applies provider-specific session settings before attaching the execution provider.</summary>
     /// <param name="device">Selected execution-provider device.</param>
     /// <param name="sessionOptions">Session options to configure.</param>

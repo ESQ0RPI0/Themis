@@ -70,6 +70,15 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_tensorrt_provider_package_is_not_published_before_validation(self) -> None:
+        self.assertNotIn(
+            (
+                "src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj",
+                "Themis.Inference.TensorRT",
+            ),
+            PACKAGES,
+        )
+
     def test_release_marker_alone_releases_current_version(self) -> None:
         plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] publish package"])
         self.assertTrue(plan.has_release)

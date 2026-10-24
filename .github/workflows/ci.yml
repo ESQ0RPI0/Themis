@@ -47,6 +47,13 @@ jobs:
           --artifacts-path ./artifacts
           --output ./artifacts/coreml-prototype-packages
           --no-build
+      - name: Pack TensorRT prototype for validation
+        run: >-
+          dotnet pack ./src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --output ./artifacts/tensorrt-prototype-packages
+          --no-build
       - name: Pack and validate agent skills package
         run: |
           dotnet pack ./supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/packages --no-build
@@ -63,6 +70,12 @@ jobs:
           --configuration Release
           --artifacts-path ./artifacts
           --filter "TestCategory!=WebGpuIntegration"
+      - name: Run TensorRT provider tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.TensorRT/Themis.Tests.TensorRT.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=TensorRTIntegration"
       - name: Run OpenVINO hardware integration tests
         run: >-
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj

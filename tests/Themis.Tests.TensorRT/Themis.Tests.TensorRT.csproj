@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="Themis.Common.Requests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Themis\Themis.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.TensorRT\Themis.Inference.TensorRT.csproj" />
+    <ProjectReference Include="..\Themis.TestSupport\Themis.TestSupport.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\Themis.Inference.TensorRT\buildTransitive\Themis.Inference.TensorRT.targets" />
+
+</Project>

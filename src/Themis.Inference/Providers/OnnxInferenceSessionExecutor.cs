@@ -287,20 +287,59 @@ internal sealed class OnnxInferenceSessionExecutor : IDisposable
         }
 
         var executionProviderPolicy = GetPolicy(selectedDevice.EpName);
-        executionProviderPolicy?.ConfigureSessionOptions(
-            selectedDevice,
-            sessionOptions,
-            _freeDimensionOverrides);
-        var executionProviderOptions = executionProviderPolicy is null
-            ? new Dictionary<string, string>(StringComparer.Ordinal)
-            : executionProviderPolicy.GetExecutionProviderOptions(selectedDevice)
+        var executionProviderDevices = new List<OrtEpDevice> { selectedDevice };
+        var fallbackProviderNames = executionProviderPolicy is null
+            ? Array.Empty<string>()
+            : executionProviderPolicy.GetFallbackExecutionProviderNames()
                 ?? throw new ThemisException(
-                    $"Policy for execution provider '{selectedDevice.EpName}' returned null options.");
+                    $"Policy for execution provider '{selectedDevice.EpName}' returned null fallbacks.");
+        var appendedProviderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            selectedDevice.EpName
+        };
+        foreach (var fallbackProviderName in fallbackProviderNames)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(fallbackProviderName);
+            if (!appendedProviderNames.Add(fallbackProviderName))
+                throw new ThemisException(
+                    $"Execution-provider policy for '{selectedDevice.EpName}' repeats provider " +
+                    $"'{fallbackProviderName}' in its fallback order.");
 
-        sessionOptions.AppendExecutionProvider(
-            ortEnvironment,
-            [selectedDevice],
-            new Dictionary<string, string>(executionProviderOptions, StringComparer.Ordinal));
+            var fallbackDevices = availableDevices
+                .Where(device =>
+                    device.EpName.Equals(fallbackProviderName, StringComparison.OrdinalIgnoreCase) &&
+                    device.HardwareDevice.Type is OrtHardwareDeviceType.GPU &&
+                    device.HardwareDevice.VendorId == selectedDevice.HardwareDevice.VendorId &&
+                    device.HardwareDevice.DeviceId == selectedDevice.HardwareDevice.DeviceId)
+                .ToArray();
+            if (fallbackDevices.Length != 1)
+                throw new ThemisException(
+                    $"Execution-provider policy for '{selectedDevice.EpName}' requires exactly one " +
+                    $"'{fallbackProviderName}' GPU device matching vendor {selectedDevice.HardwareDevice.VendorId} " +
+                    $"and device {selectedDevice.HardwareDevice.DeviceId}; found {fallbackDevices.Length}.");
+
+            executionProviderDevices.Add(fallbackDevices[0]);
+        }
+
+        foreach (var executionProviderDevice in executionProviderDevices)
+        {
+            var policy = GetPolicy(executionProviderDevice.EpName);
+            policy?.ConfigureSessionOptions(
+                executionProviderDevice,
+                sessionOptions,
+                _freeDimensionOverrides);
+            var executionProviderOptions = policy is null
+                ? new Dictionary<string, string>(StringComparer.Ordinal)
+                : policy.GetExecutionProviderOptions(executionProviderDevice)
+                    ?? throw new ThemisException(
+                        $"Policy for execution provider '{executionProviderDevice.EpName}' returned null options.");
+
+            sessionOptions.AppendExecutionProvider(
+                ortEnvironment,
+                [executionProviderDevice],
+                new Dictionary<string, string>(executionProviderOptions, StringComparer.Ordinal));
+        }
+
         var session = new InferenceSession(_modelPath, sessionOptions);
         _executionProviderPolicy = executionProviderPolicy;
         _executionProviderName = selectedDevice.EpName;
