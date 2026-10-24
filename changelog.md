@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #minor : TensorRT module introduced <!-- commit:08800c8c2e8e97300808590769389fd1def998da -->
+
 - #minor : CoreML module introduced <!-- commit:fe38df6344662c959b3b917feeff11744f329df6 -->
 
 - #minor : WebGPU module introduced <!-- commit:35317b5e491881afa1509ca982395596d7bb838e -->
