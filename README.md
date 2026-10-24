@@ -41,6 +41,7 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
 | `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
 | `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
+| `Themis.Inference.MIGraphX` | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
@@ -67,6 +68,13 @@ Linux x64 native assets. It selects ONNX Runtime's CUDA provider and requires
 a compatible NVIDIA driver, CUDA, and cuDNN installation. Linux GPU execution
 has not yet been validated on target hardware. See the package guide and GPU
 support matrix before deployment.
+`Themis.Inference.MIGraphX` registers an externally supplied ONNX Runtime
+plugin built for the managed runtime version used by Themis. It targets Linux;
+ROCm/MIGraphX binaries and their dependencies are not bundled. The AMD
+MIGraphX hardware path has not been validated in this repository. The
+registered plugin remains loaded for the process lifetime. See the package
+[guide](src/Themis.Inference.MIGraphX/README.md) and GPU support matrix before
+deployment.
 See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
 for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
@@ -224,7 +232,7 @@ generated build files under the ignored `artifacts` directory:
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
 ```
 
 Run model integrations separately when network access and the model storage
@@ -311,6 +319,18 @@ failures remain test failures when a device is present:
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=OpenVINOIntegration"
+```
+
+The optional MIGraphX integration test requires Linux and an ONNX Runtime
+compatible MIGraphX plugin library. Set `THEMIS_MIGRAPHX_EP_LIBRARY` to its
+absolute path before running the test. The test requires a MIGraphX GPU,
+checks typed answers, and verifies MIGraphX-assigned nodes in the ONNX Runtime
+profile; it is inconclusive when the plugin or GPU is unavailable:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=MIGraphXIntegration"
 ```
 
 Run the optional Ollama System One integration by itself with a local server

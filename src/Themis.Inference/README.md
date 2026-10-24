@@ -234,6 +234,16 @@ package provides Windows x64 and Linux x64 native assets. Validate model
 compatibility and actual device execution on the target hardware; package
 assets or provider registration alone are not evidence of accelerator support.
 
+For AMD GPU execution on Linux, add the optional
+`Themis.Inference.MIGraphX` package and pass the absolute path to an ONNX
+Runtime-compatible MIGraphX plugin library to
+`AddThemisMIGraphX(pluginPath)`. The plugin must match the managed ONNX
+Runtime version used by Themis; ROCm and MIGraphX native dependencies are
+supplied by the deployment, not this package. The integration requires a GPU
+by default and does not fall back to CPU unless configured with
+`PreferAccelerator`. The AMD hardware path has not been validated in this
+repository.
+
 This boundary allows optional provider packages for technologies such as
 NVIDIA CUDA/TensorRT or Qualcomm QNN without putting their native dependencies
 in the base package. A vendor package should own its runtime registration,

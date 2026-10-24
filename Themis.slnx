@@ -15,6 +15,7 @@
     <Project Path="src/Themis.Common/Themis.Common.csproj" />
     <Project Path="src/Themis.Core/Themis.Core.csproj" />
     <Project Path="src/Themis.Inference.Cuda/Themis.Inference.Cuda.csproj" />
+    <Project Path="src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj" />
     <Project Path="src/Themis.Inference.WinML/Themis.Inference.WinML.csproj" />
     <Project Path="src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj" />
     <Project Path="src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj" />
