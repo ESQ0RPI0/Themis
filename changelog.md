@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: CUDA module introduced <!-- commit:79adc848687ace22d5ea9e11d0932eeb7606a708 -->
+
 - [RELEASE] #patch: doc exeuction provider requirement added; doc for GPUs support <!-- commit:2355dc8560d67989bcf1b04cdc814395821bf0ac -->
 
 - #patch: GGUF module introduced, move out of main Inference module; Shared module introduced for cross-inference settings and functions <!-- commit:6ed6e362c87713cba1e09182d6e3c4f4fade6082 -->
