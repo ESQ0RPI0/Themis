@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #minor : QNN module introduced <!-- commit:e29d6888df515d12c2b4dedd4c3e640a82f65da5 -->
+
 - [RELEASE] #minor : MIGraphX module introduced <!-- commit:da16a78d51500210ac7b91b2f377c7e15323efd8 -->
 
 - [RELEASE] #minor: CUDA module introduced <!-- commit:79adc848687ace22d5ea9e11d0932eeb7606a708 -->
