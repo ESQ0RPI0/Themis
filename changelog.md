@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #minor : CoreML module introduced <!-- commit:fe38df6344662c959b3b917feeff11744f329df6 -->
+
 - #minor : WebGPU module introduced <!-- commit:35317b5e491881afa1509ca982395596d7bb838e -->
 
 - #minor : QNN module introduced <!-- commit:e29d6888df515d12c2b4dedd4c3e640a82f65da5 -->
