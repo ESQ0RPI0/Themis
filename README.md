@@ -51,6 +51,13 @@ transitively. Add another package only when you need that integration:
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
 | `Themis.Ai.Skills` | Optional, content-only agent skills for Copilot CLI, Claude Code, and compatible tools; not a runtime dependency. |
 
+The `Themis.Inference.*` prefix groups optional inference integrations; the
+suffix names the integration boundary, not one uniform hardware or software
+category. `OpenVINO`, `QNN`, and `Cuda` identify execution-provider or compute
+platform integrations (`Cuda` is the NVIDIA software platform used for GPU
+execution). `Ollama` identifies a server integration, while `Gguf` identifies
+a model format and the related packing and inference providers in that package.
+
 ## Package support
 
 If a Themis NuGet package has a restore, build, or runtime problem, please open
