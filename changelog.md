@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Fix for Shared module state; Add Shared Artifacts to the models pool <!-- commit:66734e50d0fe222ef803f3720d228746d5e8bc29 -->
+
 - [RELEASE] #major: Obsolete code removed; Small internal restructurization of codebase <!-- commit:ffc2cbeb6af4aead42e4abdf7c7f68f06168bed3 -->
 
 - [RELEASE] #patch: MODULE BATCH RELEASE; docs and README adjusted <!-- commit:b5132234141726a5835d515fcaf1d86e2aaa3854 -->
