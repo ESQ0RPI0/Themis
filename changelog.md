@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #major: Obsolete code removed; Small internal restructurization of codebase <!-- commit:ffc2cbeb6af4aead42e4abdf7c7f68f06168bed3 -->
+
 - [RELEASE] #patch: MODULE BATCH RELEASE; docs and README adjusted <!-- commit:b5132234141726a5835d515fcaf1d86e2aaa3854 -->
 
 - #minor : TensorRT module introduced <!-- commit:08800c8c2e8e97300808590769389fd1def998da -->
