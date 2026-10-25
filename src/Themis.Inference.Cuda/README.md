@@ -25,6 +25,22 @@ system. The exact CUDA/cuDNN combination must match the selected
 included by that package; TensorRT provider binaries may also be present, but
 Themis does not select or configure TensorRT through this integration.
 
+## Initial hardware-validation target
+
+The initial target assumption is Ubuntu 22.04 LTS on Linux x64, with an
+NVIDIA CUDA-capable GPU and a host driver compatible with CUDA 13.0 or newer.
+ONNX Runtime 1.31.0's Linux GPU package uses CUDA 13.x and cuDNN 9.x; the
+installed driver, CUDA runtime, and cuDNN libraries must be mutually
+compatible. The exact GPU model and driver build remain to be recorded when
+hardware validation is available.
+
+The representative model is the pinned `Mattepiu/laya-onnx` test bundle at
+revision `a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`. Its CUDA integration
+request contains three typed questions (choice, score, and noul) in one
+decision request; sequence length and question batching follow the bundle
+manifest. This target is a validation assumption, not a hardware result or
+support claim.
+
 This package has not been validated on Linux GPU hardware. Provider
 registration or successful inference is not evidence that model nodes ran on
 CUDA. Verify the intended provider in ONNX Runtime profiles before relying on

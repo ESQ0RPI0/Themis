@@ -35,6 +35,23 @@ support claim. Review the current
 [Windows ML third-party notices](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/third-party-notices)
 and QNN license terms before deployment.
 
+## Initial hardware-validation target
+
+The first validation target is Windows 11 version 24H2 or later (minimum
+build 26100), using
+`net10.0-windows10.0.18362.0` and a native `win-arm64` consumer. The Themis
+package uses Windows ML `Microsoft.Windows.AI.MachineLearning` 2.4.89 and
+ONNX Runtime 1.31.0. The expected device is a Snapdragon X Elite (X1E) or
+X Plus (X1P) with a Qualcomm Hexagon NPU and driver 30.0.140.0 or later.
+Windows ML downloads and registers the certified provider; these are test
+assumptions, not a device-compatibility guarantee.
+
+The representative model is the pinned `Mattepiu/laya-onnx` test bundle at
+revision `a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`. The request contains
+choice, score, and noul questions in one decision request; sequence length
+and question batching follow the bundle manifest. Neither this model/provider
+combination nor its NPU profile placement has been validated by Themis.
+
 References:
 
 - [Windows ML supported execution providers](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers)

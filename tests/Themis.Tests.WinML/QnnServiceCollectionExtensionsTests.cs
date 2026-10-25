@@ -63,6 +63,25 @@ public sealed class QnnServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    public void AddThemisQNN_WhenDifferentProviderIsExplicitlyRequired_PreservesProviderSelection()
+    {
+        var configuration = new InferenceRuntimeConfiguration
+        {
+            ExecutionPreference = InferenceExecutionPreference.RequireGpu,
+            RequiredExecutionProviderName = "DmlExecutionProvider",
+            ProfileFilePrefix = "directml-profile"
+        };
+        var services = new ServiceCollection();
+
+        services.AddThemisQNN(configuration);
+        using var serviceProvider = services.BuildServiceProvider();
+        var initializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
+
+        Assert.AreSame(configuration, initializer.Configuration);
+        Assert.AreEqual("DmlExecutionProvider", initializer.Configuration.RequiredExecutionProviderName);
+    }
+
+    [TestMethod]
     public void AddThemisQNN_WhenServicesIsNull_ThrowsArgumentNullException()
     {
         IServiceCollection services = null!; // Null is intentional to test argument validation.

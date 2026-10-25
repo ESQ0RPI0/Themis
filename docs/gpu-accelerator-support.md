@@ -70,11 +70,6 @@ does not configure or certify that provider.
   TFM/RID. Keep vendor dependencies in optional packages and preserve the
   approved framework support policy.
 
-## Implementation plans
-
-- [Windows GPU providers](plans/windows-gpu-provider-implementation-plan.md)
-- [Linux GPU providers](plans/linux-gpu-provider-implementation-plan.md)
-
 ## References
 
 - [ONNX Runtime execution providers](https://onnxruntime.ai/docs/execution-providers/)
