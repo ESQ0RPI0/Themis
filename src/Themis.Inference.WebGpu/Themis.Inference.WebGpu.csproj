@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <ThemisPreviewPackage>true</ThemisPreviewPackage>
     <Description>Optional ONNX Runtime WebGPU plugin integration for Themis on Linux x64.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

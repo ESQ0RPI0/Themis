@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <ThemisPreviewPackage>true</ThemisPreviewPackage>
     <Description>Optional AMD MIGraphX plugin execution-provider integration for Themis ONNX inference on Linux.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

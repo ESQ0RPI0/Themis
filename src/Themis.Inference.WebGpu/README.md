@@ -3,9 +3,8 @@
 `Themis.Inference.WebGpu` is an optional prototype integration for the native
 ONNX Runtime WebGPU plugin on Linux x64. It uses the existing ONNX model
 bundles and typed decision contracts; it does not add browser WebGPU support
-or alter CPU-only packages. The project is not included in the automated
-NuGet release set while hardware, package, and licensing validation remains
-outstanding.
+or alter CPU-only packages. It is published with a `-preview` NuGet version
+as a prototype; hardware and licensing validation remain outstanding.
 
 Register the provider alongside `AddThemis`:
 

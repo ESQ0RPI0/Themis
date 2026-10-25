@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <ThemisPreviewPackage>true</ThemisPreviewPackage>
     <Description>Optional Qualcomm QNN NPU execution-provider integration for Themis ONNX inference through Windows ML.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

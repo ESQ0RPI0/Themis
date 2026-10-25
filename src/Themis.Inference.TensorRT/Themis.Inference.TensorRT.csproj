@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <ThemisPreviewPackage>true</ThemisPreviewPackage>
     <Description>Experimental optional ONNX Runtime TensorRT integration for Themis on Linux x64.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

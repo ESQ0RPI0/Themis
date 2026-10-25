@@ -1,9 +1,9 @@
 # Themis.Inference.OpenVINO
 
 `Themis.Inference.OpenVINO` adds the Intel OpenVINO ONNX Runtime execution
-provider as an optional package. It uses Themis' existing ONNX model bundles
-and decision contracts; it does not add a new model format or model-output
-mapping.
+provider as an optional package published with a `-preview` NuGet version. It
+uses Themis' existing ONNX model bundles and decision contracts; it does not
+add a new model format or model-output mapping.
 
 Install the package and register it alongside the normal Themis services:
 

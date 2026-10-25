@@ -43,12 +43,13 @@ behavior to rely on. Enabling persistent caches requires a separately
 validated per-model/runtime/GPU identity and writable, concurrency-safe cache
 policy.
 
-The package is not in the automated NuGet release set. No target GPU,
-TensorRT model coverage, native deployment, cancellation/concurrency behavior,
-or performance benefit has been validated. Verify TensorRT-assigned nodes in
-ONNX Runtime profiles before relying on execution or making a support claim.
-Windows ML's `NvTensorRtRtxExecutionProvider` is a separate integration and is
-not covered by this package.
+The package is published with a `-preview` NuGet version as an experimental
+integration. No target GPU, TensorRT model coverage, native deployment,
+cancellation/concurrency behavior, or performance benefit has been validated.
+Verify TensorRT-assigned nodes in ONNX Runtime profiles before relying on
+execution or making a support claim. Windows ML's
+`NvTensorRtRtxExecutionProvider` is a separate integration and is not covered
+by this package.
 
 References:
 

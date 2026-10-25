@@ -39,14 +39,15 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.Gguf` | RLCD GGUF decision inference, GGUF packing, and llama.cpp chat-completions inference without ONNX Runtime. |
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
-| `Themis.Inference.QNN` | Optional Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
-| `Themis.Inference.OpenVINO` | Experimental OpenVINO execution-provider integration for Intel GPU/NPU inference. |
-| `Themis.Inference.Cuda` | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
-| `Themis.Inference.TensorRT` | Experimental NVIDIA TensorRT execution-provider prototype for ONNX inference on Linux x64 (not in the current NuGet release set). |
-| `Themis.Inference.MIGraphX` | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
-| `Themis.Inference.WebGpu` | Optional native WebGPU plugin prototype for ONNX inference on Linux x64 (not in the current NuGet release set). |
-| `Themis.Inference.CoreML` | Optional Core ML execution-provider prototype for Apple Silicon (not in the current NuGet release set). |
+| `Themis.Inference.QNN` | Preview Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
+| `Themis.Inference.OpenVINO` | Preview OpenVINO execution-provider integration for Intel GPU/NPU inference. |
+| `Themis.Inference.Cuda` | Preview NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
+| `Themis.Inference.TensorRT` | Experimental preview NVIDIA TensorRT provider for ONNX inference on Linux x64. |
+| `Themis.Inference.MIGraphX` | Preview AMD MIGraphX plugin integration for ONNX inference on Linux. |
+| `Themis.Inference.WebGpu` | Preview native WebGPU plugin integration for ONNX inference on Linux x64. |
+| `Themis.Inference.CoreML` | Preview Core ML execution-provider integration for Apple Silicon. |
 | `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
+| `Themis.Inference.Shared` | Shared implementation utilities, published as a transitive dependency of inference packages. |
 | `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
 | `Themis.Common` | Shared request, response, and typed-answer contracts. |
 | `Themis.Ai.Skills` | Optional, content-only agent skills for Copilot CLI, Claude Code, and compatible tools; not a runtime dependency. |
@@ -59,6 +60,14 @@ execution). `Ollama` identifies a server integration, while `Gguf` identifies
 a model format and the related packing and inference providers in that package.
 
 ## Package support
+
+CoreML, CUDA, MIGraphX, OpenVINO, QNN, TensorRT, and WebGPU are published
+with a `-preview` suffix alongside stable package releases, for example
+`2.2.2-preview`. Their stable package versions remain excluded until promotion.
+Consumers must explicitly request or enable a prerelease version; the suffix
+communicates validation status and is not a hardware or model support claim.
+NuGet versions are immutable, so another preview build requires a normal
+package-version bump.
 
 If a Themis NuGet package has a restore, build, or runtime problem, please open
 an issue in the [Rldc issue tracker](https://github.com/ESQ0RPI0/Rldc/issues).
@@ -91,10 +100,10 @@ that selects classic ONNX Runtime TensorRT first and CUDA for unsupported
 graph partitions. The ONNX Runtime 1.31.0 Linux GPU package links CUDA 13,
 cuDNN 9, and TensorRT 10 shared-library ABIs; the host must provide compatible
 native runtimes and driver. Engine and timing caches are disabled by default.
-The package is not in the automated NuGet release set, and no TensorRT
-hardware, model, native deployment, or performance combination has been
-validated. See its [guide](src/Themis.Inference.TensorRT/README.md) and the
-GPU support matrix; this is not a support claim.
+The package is published as a NuGet prerelease. No TensorRT hardware, model,
+native deployment, or performance combination has been validated. See
+its [guide](src/Themis.Inference.TensorRT/README.md) and the GPU support
+matrix; publication is not a support claim.
 `Themis.Inference.MIGraphX` registers an externally supplied ONNX Runtime
 plugin built for the managed runtime version used by Themis. It targets Linux;
 ROCm/MIGraphX binaries and their dependencies are not bundled. The AMD
@@ -105,17 +114,20 @@ deployment.
 `Themis.Inference.WebGpu` is an optional Linux x64 prototype using
 `Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.4.0. The plugin package declares ONNX
 Runtime 1.24.4 as its minimum compatible core version; Themis uses 1.31.0.
-The target system must provide a Vulkan loader. The package is not in the
-automated NuGet release set while hardware, package, and licensing validation
-remains outstanding; WebGPU hardware execution is not a support claim. See
-its [guide](src/Themis.Inference.WebGpu/README.md) and the GPU support matrix.
+The target system must provide a Vulkan loader. The package is published as a
+NuGet prerelease; hardware and licensing validation remain
+outstanding. WebGPU hardware execution is not a support claim. See its
+[guide](src/Themis.Inference.WebGpu/README.md) and the GPU support matrix.
 `Themis.Inference.CoreML` is an optional `net10.0` prototype for macOS 12+
 arm64 (Neural Engine selection requires macOS 13+). The host must provide a
 matching ONNX Runtime native library built with Core ML support; this package
-does not bundle native assets and is excluded from automated NuGet releases
-pending Apple-hosted, signing, package, and hardware validation. See its
-[guide](src/Themis.Inference.CoreML/README.md) and the GPU support matrix; this
-is not a support claim.
+does not bundle native assets. The package is published as a NuGet prerelease,
+but Apple-hosted, signing, package, and hardware validation remain outstanding.
+See its [guide](src/Themis.Inference.CoreML/README.md) and the GPU support
+matrix; preview publication is not a support claim.
+`Themis.Inference.Shared` is published to satisfy provider-package dependencies
+and contains shared implementation utilities; it is not intended as a
+directly referenced application API.
 See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
 for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
@@ -233,8 +245,9 @@ Patch increments the patch component, minor increments the minor component
 and resets patch, and major increments major and resets minor and patch. A
 major bump from `0.x` advances to `1.0.0`. When several unhandled commits are
 processed together, the highest bump is applied once; a commit may contain at
-most one recognized bump marker. All published packages use the shared version.
-Successful `[RELEASE]` processing publishes the NuGet packages and creates a
+most one recognized bump marker. Stable packages use the shared version;
+designated preview packages use that version with a `-preview` suffix.
+Successful `[RELEASE]` processing publishes both package groups and creates a
 matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 

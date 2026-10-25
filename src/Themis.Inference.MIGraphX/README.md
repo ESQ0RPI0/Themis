@@ -3,7 +3,7 @@
 `Themis.Inference.MIGraphX` adds optional AMD MIGraphX plugin registration
 and GPU selection for Themis ONNX inference. It reuses Themis' existing ONNX
 model bundles and typed decision contracts; it does not add a model format or
-output mapping.
+output mapping. The package is published with a `-preview` NuGet version.
 
 The package does not include ROCm, MIGraphX, or native provider binaries.
 Supply an absolute path to the MIGraphX plugin library when registering the

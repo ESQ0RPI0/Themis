@@ -84,19 +84,38 @@ jobs:
           --configuration Release
           --artifacts-path ./artifacts
           --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+      - name: Run OpenVINO hardware integration tests (non-blocking preview check)
+        continue-on-error: true
+        run: >-
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory=OpenVINOIntegration"
+      - name: Run Windows ML provider unit tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.WinML/Themis.Tests.WinML.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=WinMLIntegration&TestCategory!=DirectMLIntegration&TestCategory!=QNNIntegration"
       - name: Run WebGPU provider tests
         run: >-
           dotnet test ./tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj
           --configuration Release
           --artifacts-path ./artifacts
           --filter "TestCategory!=WebGpuIntegration"
-      - name: Run OpenVINO hardware integration tests
+      - name: Run CUDA provider unit tests
         run: >-
-          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          dotnet test ./tests/Themis.Tests.Cuda/Themis.Tests.Cuda.csproj
           --configuration Release
           --artifacts-path ./artifacts
-          --filter "TestCategory=OpenVINOIntegration"
-      - name: Pack NuGet packages
+          --filter "TestCategory!=CUDAIntegration"
+      - name: Run TensorRT provider unit tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.TensorRT/Themis.Tests.TensorRT.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=TensorRTIntegration"
+      - name: Pack stable and preview NuGet packages
         env:
           PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
         run: python .ci/release.py pack

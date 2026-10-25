@@ -1,7 +1,8 @@
 # Themis.Inference.Cuda
 
 `Themis.Inference.Cuda` is an optional ONNX Runtime CUDA integration for
-Themis on Linux x64. Register it alongside `AddThemis`:
+Themis on Linux x64 and is published with a `-preview` NuGet version. Register
+it alongside `AddThemis`:
 
 ```csharp
 services.AddThemis(options => options.Model = "laya-production");

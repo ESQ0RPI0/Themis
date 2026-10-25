@@ -15,6 +15,10 @@ VERSION_PATTERN = re.compile(
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
 )
+PREVIEW_VERSION_PATTERN = re.compile(
+    r"^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
+    r"-preview$"
+)
 RELEASE_PATTERN = re.compile(r"\[RELEASE\]", re.IGNORECASE)
 BUMP_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_])#(patch|minor|major)(?![A-Za-z0-9_-])",
@@ -25,15 +29,24 @@ MAX_INT64 = 2**63 - 1
 PACKAGES = (
     ("src/Themis.Common/Themis.Common.csproj", "Themis.Common"),
     ("src/Themis.Core/Themis.Core.csproj", "Themis.Core"),
+    ("src/Themis.Inference.Shared/Themis.Inference.Shared.csproj", "Themis.Inference.Shared"),
     ("src/Themis.Inference/Themis.Inference.csproj", "Themis.Inference"),
     ("src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj", "Themis.Inference.Ollama"),
     ("src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj", "Themis.Inference.Foundry"),
+    ("src/Themis.Inference.Gguf/Themis.Inference.Gguf.csproj", "Themis.Inference.Gguf"),
     ("src/Themis/Themis.csproj", "Themis"),
     ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),
     ("src/Themis.Inference.WinML/Themis.Inference.WinML.csproj", "Themis.Inference.WinML"),
-    ("src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj", "Themis.Inference.OpenVINO"),
-    ("src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj", "Themis.Inference.MIGraphX"),
     ("supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj", "Themis.Ai.Skills"),
+)
+PREVIEW_PACKAGES = (
+    ("src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj", "Themis.Inference.CoreML"),
+    ("src/Themis.Inference.Cuda/Themis.Inference.Cuda.csproj", "Themis.Inference.Cuda"),
+    ("src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj", "Themis.Inference.MIGraphX"),
+    ("src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj", "Themis.Inference.OpenVINO"),
+    ("src/Themis.Inference.QNN/Themis.Inference.QNN.csproj", "Themis.Inference.QNN"),
+    ("src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj", "Themis.Inference.TensorRT"),
+    ("src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj", "Themis.Inference.WebGpu"),
 )
 
 
@@ -172,6 +185,35 @@ def _read_package_version(repository_root: Path) -> str:
             f"Could not read the package baseline version from '{build_targets_path}'."
         )
     return base_version
+
+
+def _validate_preview_version(version: str, stable_version: str) -> None:
+    preview_match = PREVIEW_VERSION_PATTERN.fullmatch(version)
+    if preview_match is None:
+        raise ValueError(
+            "Preview package versions must use the form "
+            "MAJOR.MINOR.PATCH-preview, for example 2.2.2-preview."
+        )
+
+    stable_match = VERSION_PATTERN.fullmatch(stable_version)
+    if stable_match is None or "-" in stable_version or "+" in stable_version:
+        raise ValueError(
+            f"Invalid stable package version '{stable_version}'. Expected MAJOR.MINOR.PATCH."
+        )
+
+    stable_components = tuple(
+        int(stable_match.group(name)) for name in ("major", "minor", "patch")
+    )
+    preview_components = tuple(
+        int(preview_match.group(name)) for name in ("major", "minor", "patch")
+    )
+    if preview_components != stable_components:
+        raise ValueError(
+            f"Preview version '{version}' must use the stable release version "
+            f"'{stable_version}' with the -preview suffix."
+        )
+    if any(component > MAX_INT64 for component in stable_components):
+        raise OverflowError("Preview version component exceeds Int64.MaxValue.")
 
 
 def _get_commit_range(repository_root: Path) -> str:
@@ -370,6 +412,31 @@ def process_command() -> None:
         print(f"No release or version directives found (version {plan.version}).")
 
 
+def _pack_packages(
+    repository_root: Path,
+    package_directory: Path,
+    packages: tuple[tuple[str, str], ...],
+    version_property: str,
+    version: str,
+) -> None:
+    for project, _ in packages:
+        _run(
+            [
+                "dotnet",
+                "pack",
+                str(repository_root / project),
+                "--configuration",
+                "Release",
+                "--artifacts-path",
+                str(repository_root / "artifacts"),
+                "--output",
+                str(package_directory),
+                f"-p:{version_property}={version}",
+            ],
+            cwd=repository_root,
+        )
+
+
 def pack_command() -> None:
     repository_root = _repository_root()
     version = _read_package_version(repository_root)
@@ -382,22 +449,15 @@ def pack_command() -> None:
 
     package_directory = repository_root / "artifacts" / "packages"
     package_directory.mkdir(parents=True, exist_ok=True)
-    for project, _ in PACKAGES:
-        _run(
-            [
-                "dotnet",
-                "pack",
-                str(repository_root / project),
-                "--configuration",
-                "Release",
-                "--artifacts-path",
-                str(repository_root / "artifacts"),
-                "--output",
-                str(package_directory),
-                f"-p:Version={version}",
-            ],
-            cwd=repository_root,
-        )
+    _validate_preview_version(f"{version}-preview", version)
+    _pack_packages(repository_root, package_directory, PACKAGES, "Version", version)
+    _pack_packages(
+        repository_root,
+        package_directory,
+        PREVIEW_PACKAGES,
+        "ThemisPreviewVersion",
+        f"{version}-preview",
+    )
 
 
 def publish_command() -> None:
@@ -416,15 +476,24 @@ def publish_command() -> None:
             f"version '{project_version}'."
         )
 
-    for _, package_id in PACKAGES:
-        package = (
-            repository_root
-            / "artifacts"
-            / "packages"
-            / f"{package_id}.{version}.nupkg"
-        )
-        if not package.is_file():
-            raise FileNotFoundError(f"Package not found: {package}")
+    packages = [
+        repository_root / "artifacts" / "packages" / f"{package_id}.{version}.nupkg"
+        for _, package_id in PACKAGES
+    ]
+    preview_version = f"{version}-preview"
+    _validate_preview_version(preview_version, version)
+    packages.extend(
+        repository_root
+        / "artifacts"
+        / "packages"
+        / f"{package_id}.{preview_version}.nupkg"
+        for _, package_id in PREVIEW_PACKAGES
+    )
+    missing = [package for package in packages if not package.is_file()]
+    if missing:
+        raise FileNotFoundError(f"Package not found: {missing[0]}")
+
+    for package in packages:
         _run(
             [
                 "dotnet",
@@ -472,7 +541,10 @@ def main() -> None:
         "process",
         help="Update the shared version and changelog, then write workflow outputs.",
     )
-    subparsers.add_parser("pack", help="Pack all NuGet projects at PACKAGE_VERSION.")
+    subparsers.add_parser(
+        "pack",
+        help="Pack stable and preview NuGet packages at PACKAGE_VERSION.",
+    )
     subparsers.add_parser("publish", help="Publish all packages using NUGET_API_KEY.")
     subparsers.add_parser("create-release", help="Create the planned GitHub release.")
     args = parser.parse_args()

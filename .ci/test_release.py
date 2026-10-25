@@ -1,17 +1,21 @@
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
 from release import (
     PACKAGES,
+    PREVIEW_PACKAGES,
     Commit,
     _plan_unprocessed_commits,
     _read_package_version,
     _update_changelog,
     _update_package_version,
+    _validate_preview_version,
     get_release_plan,
     pack_command,
+    publish_command,
 )
 
 
@@ -43,41 +47,68 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
-    def test_openvino_provider_package_is_published(self) -> None:
+    def test_openvino_provider_package_is_published_as_preview(self) -> None:
         self.assertIn(
             (
                 "src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj",
                 "Themis.Inference.OpenVINO",
             ),
-            PACKAGES,
+            PREVIEW_PACKAGES,
         )
 
-    def test_migraphx_provider_package_is_published(self) -> None:
+    def test_migraphx_provider_package_is_published_as_preview(self) -> None:
         self.assertIn(
             (
                 "src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj",
                 "Themis.Inference.MIGraphX",
             ),
-            PACKAGES,
+            PREVIEW_PACKAGES,
         )
 
-    def test_coreml_provider_package_is_not_published_before_validation(self) -> None:
-        self.assertNotIn(
+    def test_preview_packages_are_separate_from_stable_packages(self) -> None:
+        expected_preview_packages = {
             (
                 "src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj",
                 "Themis.Inference.CoreML",
             ),
-            PACKAGES,
-        )
-
-    def test_tensorrt_provider_package_is_not_published_before_validation(self) -> None:
-        self.assertNotIn(
+            (
+                "src/Themis.Inference.Cuda/Themis.Inference.Cuda.csproj",
+                "Themis.Inference.Cuda",
+            ),
+            (
+                "src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj",
+                "Themis.Inference.MIGraphX",
+            ),
+            (
+                "src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj",
+                "Themis.Inference.OpenVINO",
+            ),
+            (
+                "src/Themis.Inference.QNN/Themis.Inference.QNN.csproj",
+                "Themis.Inference.QNN",
+            ),
             (
                 "src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj",
                 "Themis.Inference.TensorRT",
             ),
-            PACKAGES,
-        )
+            (
+                "src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj",
+                "Themis.Inference.WebGpu",
+            ),
+        }
+        self.assertEqual(expected_preview_packages, set(PREVIEW_PACKAGES))
+        self.assertTrue(set(PACKAGES).isdisjoint(PREVIEW_PACKAGES))
+
+    def test_project_preview_flags_match_preview_release_list(self) -> None:
+        repository_root = Path(__file__).resolve().parent.parent
+        preview_projects = {project for project, _ in PREVIEW_PACKAGES}
+        for project, _ in (*PACKAGES, *PREVIEW_PACKAGES):
+            project_file = ET.parse(repository_root / project).getroot()
+            is_preview = any(
+                node.text == "true"
+                for node in project_file.findall("./PropertyGroup/ThemisPreviewPackage")
+            )
+            self.assertEqual(project in preview_projects, is_preview, project)
 
     def test_release_marker_alone_releases_current_version(self) -> None:
         plan = get_release_plan("0.1.0-preview.1", ["[RELEASE] publish package"])
@@ -201,6 +232,13 @@ class ReleasePlanTests(unittest.TestCase):
 
 
 class VersionAndChangelogTests(unittest.TestCase):
+    def test_preview_version_matches_stable_version_with_suffix(self) -> None:
+        _validate_preview_version("2.0.1-preview", "2.0.1")
+        with self.assertRaisesRegex(ValueError, "MAJOR.MINOR.PATCH-preview"):
+            _validate_preview_version("2.0.1-preview.1", "2.0.1")
+        with self.assertRaisesRegex(ValueError, "must use the stable release version"):
+            _validate_preview_version("2.0.2-preview", "2.0.1")
+
     def test_reads_package_version_from_shared_build_targets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -215,7 +253,7 @@ class VersionAndChangelogTests(unittest.TestCase):
 
             self.assertEqual("1.2.3", _read_package_version(root))
 
-    def test_pack_uses_persisted_project_version_for_every_package(self) -> None:
+    def test_pack_uses_stable_and_preview_versions_for_respective_packages(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "Directory.Build.targets").write_text(
@@ -234,13 +272,99 @@ class VersionAndChangelogTests(unittest.TestCase):
             ):
                 pack_command()
 
-            self.assertEqual(len(PACKAGES), run.call_count)
+            self.assertEqual(len(PACKAGES) + len(PREVIEW_PACKAGES), run.call_count)
             self.assertTrue(
                 all(
                     call.args[0][-1] == "-p:Version=1.2.3"
+                    for call in run.call_args_list[: len(PACKAGES)]
+                )
+            )
+            self.assertTrue(
+                all(
+                    call.args[0][-1] == "-p:ThemisPreviewVersion=1.2.3-preview"
+                    for call in run.call_args_list[len(PACKAGES) :]
+                )
+            )
+
+    def test_publish_pushes_stable_and_preview_package_files(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Directory.Build.targets").write_text(
+                "<Project>\n"
+                "  <PropertyGroup Condition=\"'$(ThemisNuGetPackage)' == 'true'\">\n"
+                "    <Version>1.2.3</Version>\n"
+                "  </PropertyGroup>\n"
+                "</Project>\n",
+                encoding="utf-8",
+            )
+            package_directory = root / "artifacts" / "packages"
+            package_directory.mkdir(parents=True)
+            for _, package_id in PACKAGES:
+                (package_directory / f"{package_id}.1.2.3.nupkg").touch()
+            for _, package_id in PREVIEW_PACKAGES:
+                (package_directory / f"{package_id}.1.2.3-preview.nupkg").touch()
+
+            with (
+                patch("release._repository_root", return_value=root),
+                patch("release._run") as run,
+                patch.dict(
+                    "os.environ",
+                    {"PACKAGE_VERSION": "1.2.3", "NUGET_API_KEY": "test-key"},
+                ),
+            ):
+                publish_command()
+
+            self.assertEqual(len(PACKAGES) + len(PREVIEW_PACKAGES), run.call_count)
+            self.assertTrue(
+                all(
+                    call.args[0][1] == "nuget"
                     for call in run.call_args_list
                 )
             )
+            published_packages = {
+                Path(call.args[0][3]).name for call in run.call_args_list
+            }
+            expected_packages = {
+                f"{package_id}.1.2.3.nupkg" for _, package_id in PACKAGES
+            } | {
+                f"{package_id}.1.2.3-preview.nupkg"
+                for _, package_id in PREVIEW_PACKAGES
+            }
+            self.assertEqual(expected_packages, published_packages)
+
+    def test_publish_requires_every_package_before_pushing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Directory.Build.targets").write_text(
+                "<Project>\n"
+                "  <PropertyGroup Condition=\"'$(ThemisNuGetPackage)' == 'true'\">\n"
+                "    <Version>1.2.3</Version>\n"
+                "  </PropertyGroup>\n"
+                "</Project>\n",
+                encoding="utf-8",
+            )
+            package_directory = root / "artifacts" / "packages"
+            package_directory.mkdir(parents=True)
+            for _, package_id in PACKAGES:
+                (package_directory / f"{package_id}.1.2.3.nupkg").touch()
+            for _, package_id in PREVIEW_PACKAGES[:-1]:
+                (package_directory / f"{package_id}.1.2.3-preview.nupkg").touch()
+
+            with (
+                patch("release._repository_root", return_value=root),
+                patch("release._run") as run,
+                patch.dict(
+                    "os.environ",
+                    {
+                        "PACKAGE_VERSION": "1.2.3",
+                        "NUGET_API_KEY": "test-key",
+                    },
+                ),
+            ):
+                with self.assertRaisesRegex(FileNotFoundError, "Package not found"):
+                    publish_command()
+
+            run.assert_not_called()
 
     def test_package_version_update_preserves_other_project_configuration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

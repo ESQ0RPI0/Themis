@@ -3,7 +3,8 @@
 `Themis.Inference.QNN` adds an optional Qualcomm QNN NPU selection policy for
 Themis ONNX inference. It reuses the Windows ML execution-provider catalog and
 the existing ONNX model and typed-answer contracts; it does not include QNN
-native binaries or model weights.
+native binaries or model weights. The package is distributed through the
+NuGet prerelease channel with a `-preview` version suffix.
 
 Register the package with a Windows-targeted application:
 

@@ -30,11 +30,11 @@ When Core ML is explicitly required, initialization rejects non-macOS or
 non-arm64 hosts and reports when the loaded runtime does not expose the Core ML
 provider. A caller-provided `InferenceRuntimeConfiguration` is preserved.
 
-Package restore, build, and package creation are validated in CI. There is no
+Package restore, build, and package creation are validated in CI. The package
+is published with a `-preview` NuGet version as a prototype. There is no
 Apple-hosted consumer, signing/notarization, native-runtime asset, model-shape,
-or hardware-profile validation yet. This prototype is not included in the
-automated NuGet release set and does not establish Apple platform or model
-support.
+or hardware-profile validation yet, and preview publication does not establish
+Apple platform or model support.
 
 References:
 
