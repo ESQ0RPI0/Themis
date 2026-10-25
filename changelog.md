@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch: A bit more information on project structure <!-- commit:db213e22bc8b20cf09708b7e42086a5a21c886cb -->
+
 - [RELEASE] #patch: Fix for Shared module state; Add Shared Artifacts to the models pool <!-- commit:66734e50d0fe222ef803f3720d228746d5e8bc29 -->
 
 - [RELEASE] #major: Obsolete code removed; Small internal restructurization of codebase <!-- commit:ffc2cbeb6af4aead42e4abdf7c7f68f06168bed3 -->
