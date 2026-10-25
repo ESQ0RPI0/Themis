@@ -11,11 +11,9 @@ Install it when using the extracted APIs:
 dotnet add package Themis.Inference.Gguf
 ```
 
-`Themis.Inference` references this package during the compatibility period, so
-existing applications can continue to resolve the legacy API facades
-transitively. New code should use `Themis.Inference.Gguf.Runtime` and this
-package directly; the old facade APIs are obsolete and will be removed in the
-next major version.
+Applications using GGUF functionality should reference this package directly
+and use `Themis.Inference.Gguf.Runtime`. The main `Themis.Inference` package no
+longer carries a transitive GGUF dependency.
 
 ## llama.cpp chat
 

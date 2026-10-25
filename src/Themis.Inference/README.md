@@ -14,12 +14,10 @@ For Qualcomm NPU inference, add the optional
 [`Themis.Inference.QNN`](../Themis.Inference.QNN/README.md) package and call
 `AddThemisQNN()`; it selects the QNN NPU rather than the QNN GPU device.
 
-During the compatibility period, `Themis.Inference` references
-`Themis.Inference.Gguf` so existing GGUF provider and packer facades remain
-available. New code should add `Themis.Inference.Gguf` directly and use
-`Themis.Inference.Gguf.Runtime`; the compatibility facades are obsolete and
-will be removed in the next major version. The GGUF package does not depend on
-ONNX Runtime.
+`Themis.Inference` does not depend on `Themis.Inference.Gguf`. Applications
+using GGUF decision inference, packing, or llama.cpp chat should add that
+optional package directly and use `Themis.Inference.Gguf.Runtime`. The GGUF
+package does not depend on ONNX Runtime.
 
 For compatibility, the Themis composition root continues to expose
 `AddThemisOllama()`. Chat-only applications can reference
@@ -67,8 +65,7 @@ For an Ollama-served System One model, register
 the separate `AddThemisOllamaSystemOneDecisionInference()` provider; for Ollama
 chat, use `AddThemisOllama()`.
 The `THEMIS_RLCD_GGUF_MODEL_PATH` environment variable identifies the packed
-bundle directory. The previous `THEMIS_LAYA_GGUF_MODEL_PATH` variable remains
-accepted for compatibility. When both are unset, the default is
+bundle directory. When unset, the default is
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`.
 
 ## Ollama System One decisions
@@ -151,10 +148,10 @@ manifest schema version 1 accepts these contracts:
   decision/action logits, sequence length, maximum option count, and an
   optional opt-in capability for multi-question batching.
 
-The loader accepts legacy `contractType: "laya-v1"` manifests and the
-`layaModelContract` property. New bundles declare `rlcdContractType:
-"rlcd-v1"` and `rlcdModelContract`; the built-in packer also writes the legacy
-fields so older consumers can still read the bundle.
+RLCD bundles declare `rlcdContractType: "rlcd-v1"` and
+`rlcdModelContract`. The loader rejects the removed `laya-v1` contract and
+`layaModelContract` manifest property; repack or migrate those manifests before
+upgrading.
 
 All ONNX manifests identify the model and architecture, artifact paths, input
 and output shapes, tokenizer format, and files to validate. Each declared file

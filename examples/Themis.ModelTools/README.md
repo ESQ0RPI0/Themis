@@ -103,8 +103,7 @@ dotnet run --project .\examples\Themis.ModelTools -- pack `
 ```
 
 The GGUF bundle is separate from `THEMIS_MODEL_PATH` and Ollama's private model
-store. Its path is `THEMIS_RLCD_GGUF_MODEL_PATH` (the previous
-`THEMIS_LAYA_GGUF_MODEL_PATH` is also accepted), or
+store. Its path is `THEMIS_RLCD_GGUF_MODEL_PATH`, or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf` when unset. Validate the bundle without
 running inference:
 
@@ -133,8 +132,7 @@ services.AddThemis(
     configureServices: registrations =>
         registrations.AddThemisRlcdGgufDecisionInference(options =>
         {
-            options.BundleDirectory = Environment.GetEnvironmentVariable("THEMIS_RLCD_GGUF_MODEL_PATH")
-                ?? Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH");
+            options.BundleDirectory = Environment.GetEnvironmentVariable("THEMIS_RLCD_GGUF_MODEL_PATH");
             options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
         }));
 ```

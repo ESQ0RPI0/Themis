@@ -38,9 +38,7 @@ internal sealed class RlcdGgufBundle : IDisposable
         var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(bundlePath));
         var manifestPath = Path.Combine(rootPath, "rlcd-gguf-manifest.json");
         if (!File.Exists(manifestPath))
-            manifestPath = Path.Combine(rootPath, "laya-gguf-manifest.json");
-        if (!File.Exists(manifestPath))
-            throw new InvalidDataException($"RLCD GGUF bundle '{rootPath}' has no RLCD or legacy manifest.");
+            throw new InvalidDataException($"RLCD GGUF bundle '{rootPath}' has no RLCD manifest.");
 
         RlcdGgufModelManifest manifest;
         try

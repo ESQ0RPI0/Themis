@@ -226,26 +226,16 @@ internal static class ModelTools
 
     internal static (string Format, bool IsGguf) ResolveFormat(string format)
     {
-#pragma warning disable CS0618 // Continue accepting the legacy format identifiers in the CLI.
         var isGguf =
             string.Equals(
                 format,
                 GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey,
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                format,
-                GgufModelPackerServiceCollectionExtensions.LayaGgufFormatKey,
                 StringComparison.OrdinalIgnoreCase);
         var isOnnx =
             string.Equals(
                 format,
                 Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey,
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                format,
-                Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.LayaOnnxFormatKey,
                 StringComparison.OrdinalIgnoreCase);
-#pragma warning restore CS0618
         if (!isGguf && !isOnnx)
         {
             throw new ArgumentException($"Unsupported bundle format '{format}'.");
@@ -261,7 +251,6 @@ internal static class ModelTools
     private static string? ResolveModelRoot(bool isGguf) =>
         isGguf
             ? Environment.GetEnvironmentVariable(RlcdGgufModelPacker.ModelPathEnvironmentVariable) ??
-              Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH") ??
               Path.Combine(
                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                   "Rldc",
@@ -285,11 +274,11 @@ internal static class ModelTools
                      [--device cpu|gpu|both] [--chat-model <name>]
                      [--ollama-endpoint <URL>]
           pack --output <directory> [--source <URL, owner/name, or local directory>]
-               [--format rlcd-onnx|rlcd-gguf|laya-onnx|laya-gguf] [--allow-download true]
+               [--format rlcd-onnx|rlcd-gguf] [--allow-download true]
                [--model-file <file>] [--tokenizer-file <file>] [--config-file <file>]
                [--revision <revision>]
                [--external-data-file <file>] [--sequence-length 512] [--max-options 32]
-          validate --bundle <directory> [--format rlcd-onnx|rlcd-gguf|laya-onnx|laya-gguf]
+          validate --bundle <directory> [--format rlcd-onnx|rlcd-gguf]
 
         Set THEMIS_MODEL_PATH to an absolute model-data directory before packing,
         validating, or running ONNX quick tests. GPU quick tests require the

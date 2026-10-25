@@ -10,7 +10,7 @@ public sealed class InferenceArtifactBundleLoaderTests
     [TestMethod]
     public void Load_WhenCanonicalRlcdManifestIsProvided_AcceptsRlcdContract()
     {
-        var bundleDirectory = CreateBundle("rlcdModelContract", "rlcd-v1", includeLegacyContractType: true);
+        var bundleDirectory = CreateBundle("rlcdModelContract", "rlcd-v1", includeRlcdContractType: true);
         try
         {
             var bundle = new InferenceArtifactBundleLoader().Load(bundleDirectory);
@@ -24,16 +24,13 @@ public sealed class InferenceArtifactBundleLoaderTests
     }
 
     [TestMethod]
-    public void Load_WhenLegacyLayaManifestIsProvided_AcceptsLegacyContract()
+    public void Load_WhenLegacyLayaManifestIsProvided_RejectsLegacyContract()
     {
-        var bundleDirectory = CreateBundle("layaModelContract", "laya-v1", includeLegacyContractType: false);
+        var bundleDirectory = CreateBundle("layaModelContract", "laya-v1", includeRlcdContractType: false);
         try
         {
-            var bundle = new InferenceArtifactBundleLoader().Load(bundleDirectory);
-
-#pragma warning disable CS0618 // Assert the legacy manifest field remains readable.
-            Assert.IsNotNull(bundle.Manifest.LayaModelContract);
-#pragma warning restore CS0618
+            Assert.ThrowsExactly<InvalidDataException>(
+                () => new InferenceArtifactBundleLoader().Load(bundleDirectory));
         }
         finally
         {
@@ -44,7 +41,7 @@ public sealed class InferenceArtifactBundleLoaderTests
     private static string CreateBundle(
         string contractPropertyName,
         string contractType,
-        bool includeLegacyContractType)
+        bool includeRlcdContractType)
     {
         var directory = Path.Combine(Path.GetTempPath(), "themis-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -68,7 +65,7 @@ public sealed class InferenceArtifactBundleLoaderTests
             ["modelId"] = "rlcd-contract-fixture",
             ["architecture"] = "rlcd-fixture",
             ["runtime"] = "onnx",
-            ["contractType"] = includeLegacyContractType ? "laya-v1" : contractType,
+            ["contractType"] = contractType,
             ["weightsFile"] = "weights.bin",
             ["tokenizerFile"] = "tokenizer.json",
             ["tokenizerFormat"] = "huggingface-tokenizer-json",
@@ -97,8 +94,8 @@ public sealed class InferenceArtifactBundleLoaderTests
                 MaxOptions = 2
             }
         };
-        if (includeLegacyContractType)
-            manifest["rlcdContractType"] = contractType;
+        if (includeRlcdContractType)
+            manifest["rlcdContractType"] = "rlcd-v1";
 
         File.WriteAllText(
             Path.Combine(directory, "manifest.json"),

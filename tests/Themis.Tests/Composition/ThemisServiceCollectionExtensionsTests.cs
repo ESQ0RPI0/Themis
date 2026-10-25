@@ -409,7 +409,7 @@ public sealed class ThemisServiceCollectionExtensionsTests
             modelId = "rlcd-settings-fixture",
             architecture = "rlcd-fixture",
             runtime = "onnx",
-            contractType = "laya-v1",
+            contractType = "rlcd-v1",
             rlcdContractType = "rlcd-v1",
             weightsFile = "weights.bin",
             tokenizerFile = "tokenizer.json",

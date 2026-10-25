@@ -12,7 +12,6 @@ using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Providers;
 using Themis.TestSupport;
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace Themis.Tests.WinML.Integration;
@@ -21,22 +20,18 @@ namespace Themis.Tests.WinML.Integration;
 [DoNotParallelize]
 public sealed class WinMlGpuIntegrationTests
 {
-    private const int WarmInferenceCount = 20;
-    private const double P95Percentile = 0.95;
     private const string DirectMlExecutionProviderName = "DmlExecutionProvider";
 
     [TestMethod]
     [TestCategory("WinMLIntegration")]
-    [TestCategory("GpuPerformance")]
-    public async Task InferAsync_WhenGpuIsRequired_ExecutesModelNodesOnGpuAndReportsTimings()
+    public async Task InferAsync_WhenGpuIsRequired_ExecutesModelNodesOnGpu()
     {
         await RunGpuIntegrationAsync(requiredProviderName: null);
     }
 
     [TestMethod]
     [TestCategory("DirectMLIntegration")]
-    [TestCategory("GpuPerformance")]
-    public async Task InferAsync_WhenDirectMlIsAvailable_ExecutesModelNodesOnDirectMlAndReportsTimings()
+    public async Task InferAsync_WhenDirectMlIsAvailable_ExecutesModelNodesOnDirectMl()
     {
         await RunGpuIntegrationAsync(DirectMlExecutionProviderName);
     }
@@ -304,13 +299,11 @@ public sealed class WinMlGpuIntegrationTests
 
     private async Task RunGpuIntegrationAsync(string? requiredProviderName)
     {
-        var providerSetupStopwatch = Stopwatch.StartNew();
         (string[] GpuProviderNames, string[] CatalogProviderStates, string[] RegisteredDeviceNames) gpuDiscovery;
         string[] gpuProviderNames;
         try
         {
             gpuDiscovery = await GpuExecutionProviderTestSupport.EnsureRegisteredAsync();
-            providerSetupStopwatch.Stop();
             gpuProviderNames = gpuDiscovery.GpuProviderNames
                 .Where(providerName => requiredProviderName is null ||
                     providerName.Equals(requiredProviderName, StringComparison.OrdinalIgnoreCase))
@@ -338,10 +331,8 @@ public sealed class WinMlGpuIntegrationTests
 
         try
         {
-            var modelPreparationStopwatch = Stopwatch.StartNew();
             var bundlePath = await RlcdIntegrationModelBundles.EnsureBundleAsync(
                 RlcdIntegrationModelVariant.Default);
-            modelPreparationStopwatch.Stop();
             var request = RlcdIntegrationRequests.CreateTypedDecisionRequest();
 
             var services = new ServiceCollection();
@@ -353,7 +344,7 @@ public sealed class WinMlGpuIntegrationTests
             });
             using var serviceProvider = services.BuildServiceProvider();
             var gpuInitializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
-            var gpuTimings = await RunAndMeasureAsync(bundlePath, request, gpuInitializer);
+            await RunAndVerifyAsync(bundlePath, request, gpuInitializer);
 
             var profilePath = Directory.EnumerateFiles(
                     profileDirectory,
@@ -387,13 +378,7 @@ public sealed class WinMlGpuIntegrationTests
 
             TestContext.WriteLine(
                 $"model={RlcdIntegrationModelVariant.Default},gpu_providers={string.Join(",", usedGpuProviders)},"
-                + $"winml_provider_setup_ms={providerSetupStopwatch.Elapsed.TotalMilliseconds:F3},"
-                + $"required_provider={requiredProviderName ?? "any-gpu"},"
-                + $"model_bundle_prepare_ms={modelPreparationStopwatch.Elapsed.TotalMilliseconds:F3},"
-                + $"gpu_first_wall_ms={gpuTimings.FirstInferenceMilliseconds:F3},"
-                + $"gpu_warm_sample_count={WarmInferenceCount},"
-                + $"gpu_warm_mean_ms={gpuTimings.WarmMeanMilliseconds:F3},"
-                + $"gpu_warm_p95_ms={gpuTimings.WarmP95Milliseconds:F3}");
+                + $"required_provider={requiredProviderName ?? "any-gpu"}");
         }
         catch (Exception exception)
         {
@@ -408,7 +393,7 @@ public sealed class WinMlGpuIntegrationTests
         }
     }
 
-    private static async Task<InferenceTimings> RunAndMeasureAsync(
+    private static async Task RunAndVerifyAsync(
         string bundlePath,
         DecisionRequest request,
         IInferenceRuntimeInitializer runtimeInitializer)
@@ -419,46 +404,8 @@ public sealed class WinMlGpuIntegrationTests
             new RunOptions(),
             runtimeInitializer);
 
-        var firstInferenceStopwatch = Stopwatch.StartNew();
         var response = await inferenceProvider.InferAsync(request, bundle.Manifest.ModelId);
-        firstInferenceStopwatch.Stop();
         AssertTypedAnswers(response);
-
-        var warmLatencies = new double[WarmInferenceCount];
-        for (var index = 0; index < warmLatencies.Length; index++)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            response = await inferenceProvider.InferAsync(request, bundle.Manifest.ModelId);
-            stopwatch.Stop();
-            warmLatencies[index] = stopwatch.Elapsed.TotalMilliseconds;
-        }
-
-        AssertTypedAnswers(response);
-
-        var router = new ThemisDecisionRouter(
-            inferenceProvider,
-            new DecisionRouterOptions(bundle.Manifest.ModelId)
-            {
-                RouteUnspecifiedRequestsToDefaultModel = true
-            });
-        var batchResults = await router.PredictBatchAsync(
-            [request, request],
-            maxConcurrency: 2,
-            cancellationToken: CancellationToken.None);
-        Assert.HasCount(2, batchResults);
-        foreach (var batchResult in batchResults)
-        {
-            var batchResponse = batchResult.Response
-                ?? throw new InvalidOperationException("A successful GPU batch item has no response.");
-            AssertTypedAnswers(batchResponse);
-        }
-
-        Array.Sort(warmLatencies);
-        var p95Index = (int)Math.Ceiling(warmLatencies.Length * P95Percentile) - 1;
-        return new(
-            firstInferenceStopwatch.Elapsed.TotalMilliseconds,
-            warmLatencies.Average(),
-            warmLatencies[p95Index]);
     }
 
     private static void AssertTypedAnswers(DecisionResponse response)
@@ -500,8 +447,4 @@ public sealed class WinMlGpuIntegrationTests
             .ToArray();
     }
 
-    private sealed record InferenceTimings(
-        double FirstInferenceMilliseconds,
-        double WarmMeanMilliseconds,
-        double WarmP95Milliseconds);
 }

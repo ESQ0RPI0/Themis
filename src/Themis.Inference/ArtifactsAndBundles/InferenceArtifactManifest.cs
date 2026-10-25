@@ -1,6 +1,6 @@
 using Themis.Inference.Models;
-using Themis.Inference.Onnx;
 using System.Text.Json.Serialization;
+using Themis.Inference.Onnx;
 
 namespace Themis.Inference.Artifacts;
 
@@ -55,13 +55,6 @@ public sealed record InferenceArtifactManifest
     /// <summary>Gets the optional RLCD ONNX tensor contract.</summary>
     [JsonPropertyName("rlcdModelContract")]
     public RlcdOnnxModelContract? RlcdModelContract { get; init; }
-
-    /// <summary>Gets the legacy optional RLCD ONNX tensor contract.</summary>
-    [JsonPropertyName("layaModelContract")]
-    [Obsolete("Use Themis.Inference.Artifacts.InferenceArtifactManifest.RlcdModelContract from the Themis.Inference package for new code. This serialized Laya alias remains for compatibility and will be removed in the next major version.")]
-#pragma warning disable CS0618 // Retain the legacy CLR type for compatibility with existing manifests.
-    public LayaOnnxModelContract? LayaModelContract { get; init; }
-#pragma warning restore CS0618
 
     /// <summary>Gets the optional standard Transformers ONNX contract.</summary>
     [JsonPropertyName("transformersModelContract")]

@@ -37,6 +37,28 @@ python .ci/check_support_policy.py
 python -m unittest discover -s .ci -p 'test_*.py' -v
 ```
 
+## Major-version migration
+
+The 2.0.0 major removes deprecated compatibility facades and aliases. GGUF
+applications must reference `Themis.Inference.Gguf` directly and use the
+`Themis.Inference.Gguf.Runtime` types and registration methods. The old
+`Themis.Inference.Gguf` facade namespace types, the GGUF registration methods
+on `Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions`, and
+the `laya-onnx` / `laya-gguf` packer keys are removed. Use
+`AddThemisRlcdGgufDecisionInference()`, `AddThemisRlcdGgufModelPacker()`,
+`rlcd-onnx`, and `rlcd-gguf` instead.
+
+Migrate ONNX RLCD manifests from `contractType: "laya-v1"` and
+`layaModelContract` to `contractType: "rlcd-v1"` and `rlcdModelContract`.
+Repack GGUF bundles so they contain `rlcd-gguf-manifest.json`; the loader no
+longer accepts `laya-gguf-manifest.json`. Rename configuration from
+`THEMIS_LAYA_GGUF_MODEL_PATH` / `THEMIS_LAYA_GGUF_ENDPOINT` to
+`THEMIS_RLCD_GGUF_MODEL_PATH` / `THEMIS_RLCD_GGUF_ENDPOINT`.
+
+`Themis.Inference` no longer depends on the optional GGUF package transitively.
+Consumers using GGUF functionality must add `Themis.Inference.Gguf`
+explicitly. The supported .NET target frameworks are unchanged.
+
 ## Quality and release expectations
 
 For compatibility-sensitive changes, CI must build all supported targets, run the applicable model-independent tests, retain relevant platform-specific coverage, and test packed package assets where feasible. Report skipped integration tests and any unavailable target/runtime explicitly. Keep vulnerability auditing enabled and treat unresolved high-impact advisories as a release decision.

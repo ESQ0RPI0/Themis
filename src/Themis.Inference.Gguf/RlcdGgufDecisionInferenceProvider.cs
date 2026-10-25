@@ -206,8 +206,7 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
     {
         var path = configuredDirectory;
         if (string.IsNullOrWhiteSpace(path))
-            path = Environment.GetEnvironmentVariable(RlcdGgufModelPacker.ModelPathEnvironmentVariable) ??
-                   Environment.GetEnvironmentVariable(RlcdGgufModelPacker.LegacyModelPathEnvironmentVariable);
+            path = Environment.GetEnvironmentVariable(RlcdGgufModelPacker.ModelPathEnvironmentVariable);
         if (string.IsNullOrWhiteSpace(path))
         {
             path = Path.Combine(

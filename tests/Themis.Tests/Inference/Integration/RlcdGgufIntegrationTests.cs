@@ -16,21 +16,18 @@ public sealed class RlcdGgufIntegrationTests
     public async Task InferAsync_WhenBundleAndLlamaCppEndpointAreAvailable_ReturnsTypedAnswers()
     {
         var bundleDirectory = Environment.GetEnvironmentVariable("THEMIS_RLCD_GGUF_MODEL_PATH") ??
-                              Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_MODEL_PATH") ??
                               Path.Combine(
                                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                   "Rldc",
                                   "models",
                                   "laya-gguf");
-        if (!File.Exists(Path.Combine(bundleDirectory, "rlcd-gguf-manifest.json")) &&
-            !File.Exists(Path.Combine(bundleDirectory, "laya-gguf-manifest.json")))
+        if (!File.Exists(Path.Combine(bundleDirectory, "rlcd-gguf-manifest.json")))
         {
             Assert.Inconclusive(
                 $"No RLCD GGUF bundle is present at '{bundleDirectory}'. Pack or provide the bundle before running this integration.");
         }
 
         var endpoint = Environment.GetEnvironmentVariable("THEMIS_RLCD_GGUF_ENDPOINT") ??
-                       Environment.GetEnvironmentVariable("THEMIS_LAYA_GGUF_ENDPOINT") ??
                        "http://localhost:8080/embedding";
         using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         try

@@ -51,10 +51,8 @@ public sealed class ModelToolsTests
 
     [TestMethod]
     [DataRow("rlcd-onnx", "rlcd-onnx", false)]
-    [DataRow("laya-onnx", "rlcd-onnx", false)]
     [DataRow("rlcd-gguf", "rlcd-gguf", true)]
-    [DataRow("laya-gguf", "rlcd-gguf", true)]
-    public void ResolveFormat_WhenCanonicalOrLegacyFormatIsProvided_ReturnsCanonicalRegistryKey(
+    public void ResolveFormat_WhenCanonicalFormatIsProvided_ReturnsCanonicalRegistryKey(
         string inputFormat,
         string expectedFormat,
         bool expectedIsGguf)
@@ -63,5 +61,13 @@ public sealed class ModelToolsTests
 
         Assert.AreEqual(expectedFormat, result.Format);
         Assert.AreEqual(expectedIsGguf, result.IsGguf);
+    }
+
+    [TestMethod]
+    [DataRow("laya-onnx")]
+    [DataRow("laya-gguf")]
+    public void ResolveFormat_WhenLegacyFormatIsProvided_ThrowsArgumentException(string format)
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => ModelTools.ResolveFormat(format));
     }
 }

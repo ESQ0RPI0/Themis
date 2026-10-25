@@ -13,7 +13,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 
-namespace Themis.Tests.WinML.Integration;
+namespace Themis.BenchmarkTests.WinML;
 
 [TestClass]
 [DoNotParallelize]
@@ -53,7 +53,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
         string[] gpuProviderNames;
         try
         {
-            gpuDiscovery = await GpuExecutionProviderTestSupport.EnsureRegisteredAsync();
+            gpuDiscovery = await GpuBenchmarkTestSupport.EnsureRegisteredAsync();
             providerSetupStopwatch.Stop();
             gpuProviderNames = gpuDiscovery.GpuProviderNames
                 .Where(providerName => requiredProviderName is null ||
@@ -69,7 +69,7 @@ public sealed class EmailStateOnnxGpuPerformanceTests
 
         if (gpuProviderNames.Length == 0)
         {
-            Assert.Inconclusive(GpuExecutionProviderTestSupport.DescribeUnavailable(
+            Assert.Inconclusive(GpuBenchmarkTestSupport.DescribeUnavailable(
                 requiredProviderName,
                 gpuDiscovery));
             return;

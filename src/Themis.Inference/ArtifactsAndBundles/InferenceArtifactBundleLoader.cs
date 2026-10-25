@@ -72,13 +72,10 @@ public sealed class InferenceArtifactBundleLoader
         if (string.IsNullOrWhiteSpace(manifest.OnnxModelFile))
             throw new InvalidDataException("ONNX manifests require onnxModelFile.");
         var contractType = manifest.RlcdContractType ?? manifest.ContractType;
-        if (contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase) ||
-            contractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase))
+        if (contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase))
         {
-#pragma warning disable CS0618 // Read the legacy manifest property when loading older bundles.
-            var rlcdContract = manifest.RlcdModelContract ?? manifest.LayaModelContract
+            var rlcdContract = manifest.RlcdModelContract
                 ?? throw new InvalidDataException("RLCD manifests require an RLCD model contract.");
-#pragma warning restore CS0618
             if (rlcdContract.SequenceLength <= 0 || rlcdContract.MaxOptions < 2)
                 throw new InvalidDataException("RLCD model sequenceLength and maxOptions must be positive.");
         }
@@ -110,7 +107,7 @@ public sealed class InferenceArtifactBundleLoader
         {
             throw new InvalidDataException(
                 $"Unsupported model contract '{contractType}'. " +
-                "Supported contracts are typed-heads, rlcd-v1, laya-v1 (legacy), and transformers-sequence-classification-v1.");
+                "Supported contracts are typed-heads, rlcd-v1, and transformers-sequence-classification-v1.");
         }
         if (manifest.InputShape is null)
             throw new InvalidDataException("ONNX manifest inputShape is required.");

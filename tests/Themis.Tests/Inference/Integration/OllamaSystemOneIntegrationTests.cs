@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Themis.Common;
@@ -19,8 +18,6 @@ public sealed class OllamaSystemOneIntegrationTests
     private const string OllamaEndpoint = "http://localhost:11434/";
     private const string DefaultModel = "laya:latest";
     private const string ModelEnvironmentVariable = "THEMIS_OLLAMA_SYSTEM_ONE_MODEL";
-    private const int WarmupCount = 1;
-    private const int PerformanceIterationCount = 50;
     private const int BatchQuestionCount = 50;
 
     public TestContext TestContext { get; set; } = null!;
@@ -64,9 +61,7 @@ public sealed class OllamaSystemOneIntegrationTests
 
         var provider = serviceProvider.GetRequiredService<IDecisionInferenceProvider>();
         var request = CreateQuestionBatchRequest();
-        var stopwatch = Stopwatch.StartNew();
         var response = await provider.InferAsync(request, model, CancellationToken.None);
-        stopwatch.Stop();
 
         Assert.AreEqual(BatchQuestionCount, response.Answers.Count);
         CollectionAssert.AreEquivalent(request.Questions.Keys.ToArray(), response.Answers.Keys.ToArray());
@@ -74,50 +69,7 @@ public sealed class OllamaSystemOneIntegrationTests
             Assert.IsInstanceOfType<NoulAnswer>(answer);
 
         TestContext.WriteLine(FormattableString.Invariant(
-            $"endpoint={OllamaEndpoint},model={model},questions={request.Questions.Count},single_request_elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3},input_tokens={response.Usage.InputTokens},output_tokens={response.Usage.OutputTokens}"));
-    }
-
-    [TestMethod]
-    [TestCategory("OllamaSystemOnePerformance")]
-    public async Task InferAsync_WhenPerformanceIsMeasured_ReportsLatencyAndThroughput()
-    {
-        using var serviceProvider = CreateServiceProvider();
-        var model = GetModel();
-        if (!await EnsureModelAvailableAsync(serviceProvider, model))
-            return;
-
-        var provider = serviceProvider.GetRequiredService<IDecisionInferenceProvider>();
-        var request = CreateChoiceRequest();
-        var warmupStopwatch = Stopwatch.StartNew();
-        var warmupResponse = await provider.InferAsync(request, model, CancellationToken.None);
-        warmupStopwatch.Stop();
-        AssertChoiceAnswer(warmupResponse);
-        TestContext.WriteLine(FormattableString.Invariant(
-            $"warmup_count={WarmupCount},warmup_latency_ms={warmupStopwatch.Elapsed.TotalMilliseconds:F3}"));
-
-        var latencies = new double[PerformanceIterationCount];
-        long totalInputTokens = 0;
-        long totalOutputTokens = 0;
-        var measuredStopwatch = Stopwatch.StartNew();
-        for (var iteration = 0; iteration < PerformanceIterationCount; iteration++)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            var response = await provider.InferAsync(request, model, CancellationToken.None);
-            stopwatch.Stop();
-            AssertChoiceAnswer(response);
-            latencies[iteration] = stopwatch.Elapsed.TotalMilliseconds;
-            totalInputTokens += response.Usage.InputTokens;
-            totalOutputTokens += response.Usage.OutputTokens ?? 0;
-        }
-
-        measuredStopwatch.Stop();
-        var sortedLatencies = latencies.Order().ToArray();
-        TestContext.WriteLine(FormattableString.Invariant(
-            $"endpoint={OllamaEndpoint},model={model},iterations={PerformanceIterationCount},total_elapsed_ms={measuredStopwatch.Elapsed.TotalMilliseconds:F3},requests_per_second={PerformanceIterationCount / measuredStopwatch.Elapsed.TotalSeconds:F3}"));
-        TestContext.WriteLine(FormattableString.Invariant(
-            $"latency_ms_min={sortedLatencies[0]:F3},mean={latencies.Average():F3},p50={Percentile(sortedLatencies, 0.50):F3},p95={Percentile(sortedLatencies, 0.95):F3},max={sortedLatencies[^1]:F3}"));
-        TestContext.WriteLine(
-            $"total_input_tokens={totalInputTokens},total_output_tokens={totalOutputTokens}");
+            $"endpoint={OllamaEndpoint},model={model},questions={request.Questions.Count},input_tokens={response.Usage.InputTokens},output_tokens={response.Usage.OutputTokens}"));
     }
 
     private async Task<bool> EnsureModelAvailableAsync(IServiceProvider serviceProvider, string model)
@@ -209,9 +161,4 @@ public sealed class OllamaSystemOneIntegrationTests
         return answer;
     }
 
-    private static double Percentile(IReadOnlyList<double> sortedSamples, double percentile)
-    {
-        var index = (int)Math.Ceiling(sortedSamples.Count * percentile) - 1;
-        return sortedSamples[index];
-    }
 }

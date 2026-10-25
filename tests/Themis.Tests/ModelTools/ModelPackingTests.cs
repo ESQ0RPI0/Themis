@@ -43,22 +43,6 @@ public sealed class ModelPackingTests
     }
 
     [TestMethod]
-    public void AddThemisRlcdGgufModelPacker_WhenCalledThroughCompatibilityApi_RegistersGgufPacker()
-    {
-        var services = new ServiceCollection();
-#pragma warning disable CS0618 // Verify the compatibility API remains available until the next major version.
-        Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions
-            .AddThemisRlcdGgufModelPacker(services);
-        using var provider = services.BuildServiceProvider();
-        var packer = provider.GetRequiredService<IModelPackerRegistry>().Get(
-            Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdGgufFormatKey);
-#pragma warning restore CS0618
-
-        Assert.AreEqual(GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey, packer.FormatKey);
-        Assert.IsInstanceOfType<RlcdGgufModelPacker>(packer);
-    }
-
-    [TestMethod]
     public async Task RlcdGgufPacker_WhenDownloadIsNotAllowed_ThrowsThemisConfigurationException()
     {
         var root = CreateTemporaryDirectory();
@@ -71,7 +55,9 @@ public sealed class ModelPackingTests
                 {
                     Source = "fr0stbit3/laya-gguf",
                     OutputDirectory = "bundle",
-                    ModelRootDirectory = root
+                    ModelRootDirectory = root,
+                    ModelFile = RlcdGgufModelPacker.DefaultModelFile,
+                    ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
                 }));
 
             StringAssert.Contains(exception.Message, "Model downloads are disabled");
@@ -96,7 +82,9 @@ public sealed class ModelPackingTests
                     Source = "fr0stbit3/laya-gguf",
                     OutputDirectory = "bundle",
                     ModelRootDirectory = root,
-                    AllowDownload = true
+                    AllowDownload = true,
+                    ModelFile = RlcdGgufModelPacker.DefaultModelFile,
+                    ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
                 }));
 
             StringAssert.Contains(exception.Message, "no IModelDownloader is registered");

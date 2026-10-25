@@ -24,7 +24,6 @@ internal sealed class RlcdGgufModelPacker(
     internal const string DefaultTokenizerFile = "tokenizer.json";
     internal const string DefaultConfigFile = "rl_agent_config.json";
     internal const string ModelPathEnvironmentVariable = "THEMIS_RLCD_GGUF_MODEL_PATH";
-    internal const string LegacyModelPathEnvironmentVariable = "THEMIS_LAYA_GGUF_MODEL_PATH";
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         WriteIndented = true
@@ -60,18 +59,14 @@ internal sealed class RlcdGgufModelPacker(
                 "Packing RLCD GGUF bundle with model file {ModelFile} at revision {Revision}",
                 request.ModelFile,
                 request.Revision);
-        var modelFile = string.Equals(request.ModelFile, "laya.onnx", StringComparison.Ordinal)
-            ? DefaultModelFile
-            : request.ModelFile;
+        var modelFile = request.ModelFile;
         if (!SupportedModelFiles.Contains(modelFile))
             throw new ArgumentException(
                 $"The RLCD GGUF packer supports: {string.Join(", ", SupportedModelFiles)}.",
                 nameof(request));
         var requiredFiles = RequiredSupportingFiles.Prepend(modelFile).ToArray();
         var tokenizerFile = request.TokenizerFile;
-        var configFile = string.Equals(request.ConfigFile, "laya_config.json", StringComparison.Ordinal)
-            ? DefaultConfigFile
-            : request.ConfigFile;
+        var configFile = request.ConfigFile;
         requiredFiles = requiredFiles
             .Append(tokenizerFile)
             .Append(configFile)
@@ -80,7 +75,6 @@ internal sealed class RlcdGgufModelPacker(
 
         var modelRoot = request.ModelRootDirectory ??
                         Environment.GetEnvironmentVariable(ModelPathEnvironmentVariable) ??
-                        Environment.GetEnvironmentVariable(LegacyModelPathEnvironmentVariable) ??
                         GetDefaultModelRoot();
         if (!Path.IsPathRooted(modelRoot))
         {
@@ -182,10 +176,6 @@ internal sealed class RlcdGgufModelPacker(
         var manifestJson = JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine;
         await File.WriteAllTextAsync(
             Path.Combine(output, "rlcd-gguf-manifest.json"),
-            manifestJson,
-            cancellationToken).ConfigureAwait(false);
-        await File.WriteAllTextAsync(
-            Path.Combine(output, "laya-gguf-manifest.json"),
             manifestJson,
             cancellationToken).ConfigureAwait(false);
         if (_logger.IsEnabled(LogLevel.Information))

@@ -130,13 +130,13 @@ Claude Code, copy it to `.claude/skills` in a project or `~/.claude/skills` for
 user-level use. The package README includes the package-cache path and complete
 installation steps.
 
-## Legacy package migration
+## Package migration
 
 Package IDs, .NET namespaces, public symbols, and model-path environment
 variables differ between earlier releases and the current packages. Previously
-published package IDs remain separate NuGet packages. See
-[the migration guide](docs/legacy-package-migration.md) for mappings. The
-serialized `extras.rldc` namespace,
+published package IDs remain separate NuGet packages. See the
+[major-version migration notes](docs/versioning-and-compatibility.md#major-version-migration)
+for removed compatibility APIs and data formats. The serialized `extras.rldc` namespace,
 `rldc.usage` chat-usage property, and existing local GGUF artifact directory
 are intentionally retained to preserve data and wire compatibility.
 
@@ -338,12 +338,11 @@ is inconclusive when the Windows ML catalog or compatible NPU is unavailable;
 it does not turn a missing provider into a passing inference test.
 
 The CPU RLCD integration test and this Windows ML test use the same pinned
-bundle and typed request. The CPU test reports bundle/fixture setup and
-first/warm inference timings; the GPU test reports provider/model preparation
-and GPU first/warm timings after confirming GPU execution and verifying that
-`LayerNormalization` nodes ran on a GPU provider. This prevents CPU fallback
-from masking DirectML failures. Compare their outputs without machine-specific
-timing thresholds. The RLCD ONNX packer corrects the pinned export's stale
+bundle and typed request. The GPU test confirms GPU execution and verifies
+that `LayerNormalization` nodes ran on a GPU provider. This prevents CPU
+fallback from masking DirectML failures. Compare their outputs without
+machine-specific timing thresholds. GPU performance measurement is kept in
+the benchmark tests solution. The RLCD ONNX packer corrects the pinned export's stale
 dynamic reshape metadata using the bundle's sequence length and a batch size of
 one; cached integration bundles receive the same correction. Windows ML
 may install a provider during initialization; DirectML is preferred when
@@ -410,17 +409,27 @@ percentiles and throughput without imposing a hardware-dependent threshold:
 
 ```powershell
 $env:THEMIS_OLLAMA_SYSTEM_ONE_MODEL = "laya:latest"
-dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+dotnet test .\benchmarks\Themis.BenchmarkTests\Themis.BenchmarkTests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=OllamaSystemOnePerformance" `
+  --logger "console;verbosity=detailed"
+```
+
+The benchmark tests are grouped in `benchmarks\Themis.Benchmarks.slnx`.
+The Windows GPU benchmark project is opt-in and requires compatible Windows ML
+GPU hardware and the pinned model bundle:
+
+```powershell
+dotnet test .\benchmarks\Themis.BenchmarkTests.WinML\Themis.BenchmarkTests.WinML.csproj `
+  --artifacts-path .\artifacts `
+  --filter "TestCategory=GpuPerformance" `
   --logger "console;verbosity=detailed"
 ```
 
 The optional RLCD GGUF integration uses a pre-packed bundle and a compatible
 external llama.cpp embeddings server. Set `THEMIS_RLCD_GGUF_MODEL_PATH` to the
 bundle directory and optionally override the endpoint with
-`THEMIS_RLCD_GGUF_ENDPOINT`. The legacy `THEMIS_LAYA_GGUF_*` variables remain
-accepted:
+`THEMIS_RLCD_GGUF_ENDPOINT`:
 
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
@@ -837,10 +846,10 @@ applications can choose their own implementation types, factories, instances,
 and lifetimes.
 
 Model-packer registration is explicit and keyed. Register the built-in ONNX
-packer with `AddThemisOnnxModelPackers()`, the RLCD GGUF packer with
-`AddThemisRlcdGgufModelPacker()`, or register a custom `IModelPacker` under its
-format key; requesting an unregistered key fails with a `KeyNotFoundException`
-rather than selecting an implicit default.
+packer with `AddThemisOnnxModelPackers()`, the RLCD GGUF packer from
+`Themis.Inference.Gguf` with `AddThemisRlcdGgufModelPacker()`, or register a
+custom `IModelPacker` under its format key; requesting an unregistered key
+fails with a `KeyNotFoundException` rather than selecting an implicit default.
 
 ## Prepare an existing ONNX repository
 
@@ -862,12 +871,10 @@ dotnet run --project .\examples\Themis.ModelTools -- pack `
 ```
 
 Hugging Face downloads are opt-in for both model tools and runtime
-acquisition. The canonical `rlcd-gguf` packer (the legacy `laya-gguf` key also
-works) prepares the pinned
+acquisition. The `rlcd-gguf` packer prepares the pinned
 `fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
 config; see `examples/Themis.ModelTools/README.md` for offline packing and llama.cpp
-setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` (the legacy
-`THEMIS_LAYA_GGUF_MODEL_PATH` is also accepted) or
+setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
 Ollama storage.
 
@@ -910,18 +917,18 @@ then reuses the cached bundles from `THEMIS_MODEL_PATH` or
 Every bundle uses `manifest.json` schema version `1` and declares:
 
 - `runtime: "onnx"`;
-- `contractType`, such as `typed-heads` or legacy `laya-v1`;
+- `contractType`, such as `typed-heads` or `rlcd-v1`;
 - the canonical `rlcdContractType: "rlcd-v1"` discriminator for RLCD bundles;
 - ONNX model and tokenizer paths;
 - contract-specific tensor names and dimensions;
 - declared files with optional SHA-256 and byte-length checks.
 
 The RLCD contract uses `input_ids`, `attention_mask`, `marker_pos`,
-`marker_mask`, and `qtype`, with decision and action outputs. New bundles use
-`rlcdModelContract`; `layaModelContract` and `contractType: "laya-v1"` are
-retained in packed bundles for compatibility with older consumers. Themis
-performs RLCD inference and maps the marker logits into typed choice, score,
-and noul answers. The optional `supportsQuestionBatching` capability defaults
+`marker_mask`, and `qtype`, with decision and action outputs. Bundles use
+`rlcdModelContract`; the removed `layaModelContract` and
+`contractType: "laya-v1"` forms must be migrated to `rlcd-v1`. Themis performs
+RLCD inference and maps the marker logits into typed choice, score, and noul
+answers. The optional `supportsQuestionBatching` capability defaults
 to false; enable it only for a batch-validated graph. The optional action head
 is exposed under `extras.laya.actionProbability` on each answer when the ONNX
 graph provides that output. RLCD training is outside Themis.

@@ -625,15 +625,9 @@ public sealed class OnnxDecisionInferenceProvider :
     }
 
     private static bool IsRlcdContract(string contractType) =>
-        contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase) ||
-        contractType.Equals("laya-v1", StringComparison.OrdinalIgnoreCase);
+        contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase);
 
-    private RlcdOnnxModelContract? GetRlcdModelContract()
-    {
-#pragma warning disable CS0618 // Preserve compatibility with manifests using the legacy contract property.
-        return _bundle.Manifest.RlcdModelContract ?? _bundle.Manifest.LayaModelContract;
-#pragma warning restore CS0618
-    }
+    private RlcdOnnxModelContract? GetRlcdModelContract() => _bundle.Manifest.RlcdModelContract;
 
     private void EndInference()
     {

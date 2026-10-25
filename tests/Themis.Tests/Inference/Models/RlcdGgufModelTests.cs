@@ -65,7 +65,7 @@ public sealed class RlcdGgufModelTests
     }
 
     [TestMethod]
-    public void RlcdGgufBundle_WhenManifestAndHashesAreValid_LoadsBundle()
+    public void RlcdGgufBundle_WhenCanonicalManifestAndHashesAreValid_LoadsBundle()
     {
         CreateBundle();
 
@@ -76,16 +76,14 @@ public sealed class RlcdGgufModelTests
     }
 
     [TestMethod]
-    public void RlcdGgufBundle_WhenCanonicalManifestIsProvided_LoadsBundle()
+    public void RlcdGgufBundle_WhenOnlyLegacyManifestIsProvided_RejectsBundle()
     {
         CreateBundle();
         File.Move(
-            Path.Combine(_root, "laya-gguf-manifest.json"),
-            Path.Combine(_root, "rlcd-gguf-manifest.json"));
+            Path.Combine(_root, "rlcd-gguf-manifest.json"),
+            Path.Combine(_root, "laya-gguf-manifest.json"));
 
-        using var bundle = RlcdGgufBundle.Load(_root);
-
-        Assert.AreEqual("rl-agent", bundle.Manifest.ModelId);
+        Assert.ThrowsExactly<InvalidDataException>(() => RlcdGgufBundle.Load(_root));
     }
 
     [TestMethod]
@@ -112,7 +110,9 @@ public sealed class RlcdGgufModelTests
         {
             Source = source,
             OutputDirectory = "bundle",
-            ModelRootDirectory = outputRoot
+            ModelRootDirectory = outputRoot,
+            ModelFile = RlcdGgufModelPacker.DefaultModelFile,
+            ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
         });
 
         using var bundle = RlcdGgufBundle.Load(Path.Combine(outputRoot, "bundle"));
@@ -120,7 +120,7 @@ public sealed class RlcdGgufModelTests
         Assert.AreEqual(RlcdGgufModelPacker.DefaultModelFile, bundle.Manifest.ModelFile);
         Assert.AreEqual(64, bundle.Manifest.HiddenSize);
         Assert.IsTrue(File.Exists(Path.Combine(outputRoot, "bundle", "rlcd-gguf-manifest.json")));
-        Assert.IsTrue(File.Exists(Path.Combine(outputRoot, "bundle", "laya-gguf-manifest.json")));
+        Assert.IsFalse(File.Exists(Path.Combine(outputRoot, "bundle", "laya-gguf-manifest.json")));
     }
 
     [TestMethod]
@@ -142,7 +142,9 @@ public sealed class RlcdGgufModelTests
         {
             Source = source,
             OutputDirectory = "bundle",
-            ModelRootDirectory = outputRoot
+            ModelRootDirectory = outputRoot,
+            ModelFile = RlcdGgufModelPacker.DefaultModelFile,
+            ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
         });
 
         var bundlePath = Path.Combine(outputRoot, "bundle");
@@ -251,7 +253,9 @@ public sealed class RlcdGgufModelTests
         {
             Source = source,
             OutputDirectory = "bundle",
-            ModelRootDirectory = outputRoot
+            ModelRootDirectory = outputRoot,
+            ModelFile = RlcdGgufModelPacker.DefaultModelFile,
+            ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
         });
         var handler = new BatchedEmbeddingsHandler();
         using var httpClient = new HttpClient(handler);
@@ -330,7 +334,7 @@ public sealed class RlcdGgufModelTests
             }).ToArray()
         };
         File.WriteAllText(
-            Path.Combine(_root, "laya-gguf-manifest.json"),
+            Path.Combine(_root, "rlcd-gguf-manifest.json"),
             JsonSerializer.Serialize(manifest));
     }
 

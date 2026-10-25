@@ -5,6 +5,8 @@
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Themis.Benchmarks/Themis.Benchmarks.csproj" />
+    <Project Path="benchmarks/Themis.BenchmarkTests/Themis.BenchmarkTests.csproj" />
+    <Project Path="benchmarks/Themis.BenchmarkTests.WinML/Themis.BenchmarkTests.WinML.csproj" />
   </Folder>
   <Folder Name="/modules/">
     <Project Path="modules/Themis.Engine/Themis.Engine.csproj" />

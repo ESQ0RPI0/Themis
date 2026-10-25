@@ -98,8 +98,7 @@ internal sealed class RlcdOnnxModelPacker(
             copiedFiles,
             request.ConfigFile,
             cancellationToken).ConfigureAwait(false);
-#pragma warning disable CS0618
-        var contract = new LayaOnnxModelContract
+        var contract = new RlcdOnnxModelContract
         {
             TokenIdsInput = "input_ids",
             AttentionMaskInput = "attention_mask",
@@ -113,23 +112,19 @@ internal sealed class RlcdOnnxModelPacker(
             Temperature = calibration?.Temperature,
             TemperatureByOptions = calibration?.TemperatureByOptions
         };
-#pragma warning restore CS0618
         var manifest = new InferenceArtifactManifest
         {
             SchemaVersion = 1,
             ModelId = reference.RepositoryId.Split('/').Last(),
             Architecture = "rlcd-onnx-import",
             Runtime = "onnx",
-            ContractType = "laya-v1",
+            ContractType = "rlcd-v1",
             RlcdContractType = "rlcd-v1",
             WeightsFile = modelTarget,
             TokenizerFile = tokenizerTarget,
             TokenizerFormat = "huggingface-tokenizer-json",
             OnnxModelFile = modelTarget,
             RlcdModelContract = contract,
-#pragma warning disable CS0618 // Dual-write the legacy field for older bundle consumers.
-            LayaModelContract = contract,
-#pragma warning restore CS0618
             InputShape = [1, request.SequenceLength],
             OutputShapes = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
             {
