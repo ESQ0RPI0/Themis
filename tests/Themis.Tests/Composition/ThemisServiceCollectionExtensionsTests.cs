@@ -4,6 +4,7 @@ using Themis.Common;
 using Themis.Common.Exceptions;
 using Themis.Common.Requests;
 using Themis.Core;
+using Themis.Core.Extensions;
 using Themis.Core.Interfaces;
 using Themis.Inference;
 using Themis.Inference.Artifacts;
@@ -284,6 +285,34 @@ public sealed class ThemisServiceCollectionExtensionsTests
             {
                 ["is_test"] = new(QuestionType.Noul, "Is this a test?")
             })).Model);
+    }
+
+    [TestMethod]
+    public void AddThemisDecisionRouter_WhenUsedWithOllama_DoesNotRegisterOnnxServices()
+    {
+        var services = new ServiceCollection();
+        services.AddThemisDecisionRouter(new DecisionRouterOptions("nimble")
+        {
+            RouteUnspecifiedRequestsToDefaultModel = true
+        });
+        services.AddThemisOllamaSystemOneDecisionInference(
+            options => options.Endpoint = new Uri("http://localhost:11434/"));
+        using var provider = services.BuildServiceProvider();
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { state = "test" }),
+            "Evaluate this test state.",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["is_test"] = new(QuestionType.Noul, "Is this a test?")
+            });
+
+        var decisionProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
+        var decisionRouter = provider.GetRequiredService<ThemisDecisionRouter>();
+
+        Assert.IsInstanceOfType<OllamaSystemOneDecisionInferenceProvider>(decisionProvider);
+        Assert.AreEqual("nimble", decisionRouter.Route(request).Model);
+        Assert.IsNull(provider.GetService<IInferenceRuntimeInitializer>());
+        Assert.IsNull(provider.GetService<IModelArtifactSource>());
     }
 
     private static string CreateBundle(string modelId)

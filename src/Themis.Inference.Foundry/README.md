@@ -51,30 +51,29 @@ for the selected project and deployment.
 
 ## Registration
 
-Add `Themis` and `Themis.Inference.Foundry` to the host.
+Add `Themis.Core` and `Themis.Inference.Foundry` to the host. Use `Themis`
+instead when you want the default ONNX convenience registration.
 `Azure.Identity` is included transitively; register a different
 `TokenCredential` before registration when the host requires another
 identity. The provider uses `DefaultAzureCredential` by default. Register it
-through `AddThemis` so it is selected instead of the default ONNX decision
-provider:
+with the shared decision router without adding the default ONNX runtime or
+artifact services:
 
 ```csharp
 using Azure.Core;
 using Azure.Identity;
-using Themis;
+using Themis.Core;
+using Themis.Core.Extensions;
 using Themis.Inference.Foundry;
 
 services.AddSingleton<TokenCredential>(_ => new DefaultAzureCredential());
-services.AddThemis(
-    options =>
-    {
-        options.DefaultModel = "your-deployment-name";
-        options.RouteUnspecifiedRequestsToDefaultModel = true;
-    },
-    configureServices: registrations =>
-        registrations.AddThemisFoundryDecisionInference(options =>
-            options.ProjectEndpoint = new Uri(
-                "https://your-resource.services.ai.azure.com/api/projects/your-project")));
+services.AddThemisDecisionRouter(new DecisionRouterOptions("your-deployment-name")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddThemisFoundryDecisionInference(options =>
+    options.ProjectEndpoint = new Uri(
+        "https://your-resource.services.ai.azure.com/api/projects/your-project"));
 ```
 
 ## MAF integration

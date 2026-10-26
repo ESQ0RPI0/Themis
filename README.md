@@ -789,6 +789,29 @@ For a non-ONNX provider, register an implementation of
 `IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Themis does not
 register a deterministic provider in production.
 
+For typed decisions from a non-ONNX provider, applications can reference
+`Themis.Core` and the selected provider package without registering the default
+ONNX runtime or model-artifact services. Register the shared decision router
+alongside the provider:
+
+```csharp
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Ollama.Extensions;
+
+services.AddThemisDecisionRouter(new DecisionRouterOptions("nimble")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddThemisOllamaSystemOneDecisionInference(
+    options => options.Endpoint = new Uri("http://localhost:11434/"));
+```
+
+This uses the same `ThemisDecisionRouter` path as the default ONNX registration.
+`AddThemis` remains the convenience entry point for applications that want the
+default ONNX services. Conversational `IInferenceProvider` registration remains
+separate and is only needed by chat/MAF integrations.
+
 Windows-targeted applications can opt into Windows ML's execution-provider
 catalog while continuing to use the same ONNX model bundles and inference
 contracts:

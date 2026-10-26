@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Themis.Common;
 using Themis.Common.Interfaces;
 using Themis.Core;
+using Themis.Core.Extensions;
 using Themis.Core.Interfaces;
 using Themis.Inference;
 using Themis.Inference.Artifacts;
@@ -115,7 +116,7 @@ public static class ThemisServiceCollectionExtensions
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
         services.TryAddSingleton<IModelRouter>(x => new ThemisModelRouter([], x.GetRequiredService<IInferenceProvider>()));
-        services.TryAddSingleton<ThemisDecisionRouter>(x =>
+        services.AddThemisDecisionRouter(x =>
         {
             var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
             var provider = x.GetRequiredService<IDecisionInferenceProvider>();
@@ -134,16 +135,13 @@ public static class ThemisServiceCollectionExtensions
                 routeUnspecifiedRequestsToDefaultModel = true;
             }
 
-            return new ThemisDecisionRouter(
-                provider,
-                new(
-                    string.IsNullOrWhiteSpace(defaultModel) ? "english" : defaultModel,
-                    options.AutoTaskDetection,
-                    options.ModelCacheCapacity)
-                {
-                    RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
-                },
-                x.GetService<ILogger<ThemisDecisionRouter>>());
+            return new(
+                string.IsNullOrWhiteSpace(defaultModel) ? "english" : defaultModel,
+                options.AutoTaskDetection,
+                options.ModelCacheCapacity)
+            {
+                RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
+            };
         });
         services.TryAddScoped<ThemisAgentOrchestrator>();
         return services;

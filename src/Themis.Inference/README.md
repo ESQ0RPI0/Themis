@@ -258,14 +258,15 @@ non-ONNX runtime, implement `IDecisionInferenceProvider` instead of forcing it
 through the ONNX policy interface.
 
 ```csharp
-services.AddThemis(
-    options =>
-    {
-        options.DefaultModel = "vendor-model-v1";
-        options.RouteUnspecifiedRequestsToDefaultModel = true;
-    },
-    configureServices: registrations =>
-        registrations.AddSingleton<IDecisionInferenceProvider, VendorDecisionProvider>());
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Core.Interfaces;
+
+services.AddThemisDecisionRouter(new DecisionRouterOptions("vendor-model-v1")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddSingleton<IDecisionInferenceProvider, VendorDecisionProvider>();
 
 services.AddThemisModelPackers();
 services.AddKeyedSingleton<IModelPacker, VendorModelPacker>("vendor-format-v1");

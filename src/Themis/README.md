@@ -67,7 +67,9 @@ ONNX repositories without `manifest.json` are rejected explicitly.
 
 For tests, development without a model, or a model contract Themis does not
 support, register a custom `IDecisionInferenceProvider` or
-`IInferenceProvider`. For a custom provider bound to one model, set
+`IInferenceProvider`. Use `AddThemisDecisionRouter` from `Themis.Core` with
+`DecisionRouterOptions` to route typed decisions without registering the
+default ONNX services. For a custom provider bound to one model, set
 `DefaultModel` and `RouteUnspecifiedRequestsToDefaultModel = true` to route
 requests without an explicit model to that ID rather than language aliases.
 Custom decision providers should use
@@ -77,26 +79,28 @@ context so extras, including attribute-driven prior results, are preserved.
 ## Use Ollama System One models for decisions
 
 For a local Ollama model trained for typed System One decisions, register the
-separate decision provider through `AddThemis`:
+shared decision router and provider directly:
 
 ```csharp
-services.AddThemis(
-    options =>
-    {
-        options.DefaultModel = "nimble";
-        options.RouteUnspecifiedRequestsToDefaultModel = true;
-    },
-    configureServices: registrations =>
-        registrations.AddThemisOllamaSystemOneDecisionInference(options =>
-            options.Endpoint = new Uri("http://localhost:11434/")));
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Ollama.Extensions;
+
+services.AddThemisDecisionRouter(new DecisionRouterOptions("nimble")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddThemisOllamaSystemOneDecisionInference(
+    options => options.Endpoint = new Uri("http://localhost:11434/"));
 ```
 
 This uses Ollama's `/v1/systemone` API (Ollama 0.35.0 or later) and supports
 choice, score, and noul decisions. The model must be locally available and
 trained for System One; arbitrary GGUF models are not compatible merely
 because Ollama can serve GGUF. System One does not support chat tools or
-streaming. This registration replaces the default ONNX decision provider for
-that `AddThemis` service collection.
+streaming. This composition does not register the default ONNX runtime or
+artifact services. Existing applications can continue to register the Ollama
+provider through `AddThemis`'s `configureServices` callback.
 
 `DecisionRequest` follows the shared `model`/`state`/`questions` decision
 contract and accepts optional JSON-object `extras`. `[IncludePreviousResults]`
