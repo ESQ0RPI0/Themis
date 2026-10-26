@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #major: Ollama default inference provider removed <!-- commit:5747649b9ffea95bc949cf9c10851a143a83f913 -->
+
 - [RELEASE] #patch: Preview packages released <!-- commit:99527be4cf2139749e4ecfbbd17c76c210ece883 -->
 
 - #patch: A bit more information on project structure <!-- commit:db213e22bc8b20cf09708b7e42086a5a21c886cb -->
