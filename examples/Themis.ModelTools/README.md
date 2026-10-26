@@ -104,7 +104,7 @@ dotnet run --project .\examples\Themis.ModelTools -- validate `
   --bundle .
 ```
 
-The GGUF is not a chat model. Run an external llama.cpp server with embedding
+The bundle requires an external llama.cpp embeddings server. Run it with the
 output enabled and pooling disabled:
 
 ```powershell
@@ -131,7 +131,7 @@ services.AddThemis(
 Themis does not start or configure llama.cpp. The server must use the same GGUF
 backbone as the packed bundle; `RLCDGgufDecisionInferenceProvider` sends token
 IDs to its `/embedding` endpoint and runs the separate decision head locally.
-This decision provider is independent of conversational inference.
+This is a typed decision provider, not a text-generation API.
 
 ```csharp
 services.AddThemisModelPackers();

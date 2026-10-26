@@ -1,8 +1,8 @@
 # Themis.Inference
 
 `Themis.Inference` provides the default ONNX Runtime path, prepared-model
-validation, typed inference, and ONNX packers. GGUF decision inference, packing,
-and llama.cpp chat live in the separate `Themis.Inference.Gguf` package.
+validation, typed inference, and ONNX packers. GGUF decision inference and
+packing live in the separate `Themis.Inference.Gguf` package.
 `Themis.Inference.Ollama` provides optional System One decision inference
 without depending on ONNX Runtime or tokenizers.
 
@@ -14,10 +14,9 @@ For Qualcomm NPU inference, add the optional
 [`Themis.Inference.QNN`](../Themis.Inference.QNN/README.md) package and call
 `AddThemisQNN()`; it selects the QNN NPU rather than the QNN GPU device.
 
-`Themis.Inference` does not depend on `Themis.Inference.Gguf`. Applications
-using GGUF decision inference, packing, or llama.cpp chat should add that
-optional package directly and use `Themis.Inference.Gguf.Runtime`. The GGUF
-package does not depend on ONNX Runtime.
+`Themis.Inference` does not depend on `Themis.Inference.Gguf`. Applications using GGUF decision inference or packing should add that optional
+package directly and use `Themis.Inference.Gguf.Runtime`. The GGUF package does
+not depend on ONNX Runtime.
 
 ## Hugging Face downloads
 
@@ -41,18 +40,8 @@ Use `Themis.Inference.Gguf` and `Themis.Inference.Gguf.Runtime` for new GGUF
 code. `AddThemisRlcdGgufDecisionInference()` registers the typed decision
 provider for the model-specific GGUF backbone and RLCD safetensors head. It
 sends token IDs to an externally managed llama.cpp `/embedding` endpoint and
-runs the two-layer decision head in the .NET process. It neither starts
-llama.cpp nor serves chat completions.
-
-## llama.cpp chat
-
-The same optional package provides `AddThemisLlamaCppChat()` for conversational
-inference through the external llama.cpp OpenAI-compatible
-`/v1/chat/completions` endpoint. This is separate from the model-specific RLCD
-embedding/decision-head path and does not imply that arbitrary GGUF models have
-typed-decision semantics. See the
-[GGUF package guide](../Themis.Inference.Gguf/README.md) for the pinned Qwen3
-proof-of-concept and opt-in live test.
+runs the two-layer decision head in the .NET process. The application manages
+the external server lifecycle.
 
 For an Ollama-served System One model, register
 `AddThemisOllamaSystemOneDecisionInference()`.
@@ -83,21 +72,15 @@ original `State` unchanged. ONNX and RLCD GGUF providers project those extras
 into their existing model-input shape; requests without extras retain their
 existing input.
 
-## Conversational inference and tool calling
+## Decision inference and host-owned chat
 
 The built-in ONNX contracts produce typed decision logits, and the RLCD GGUF
 provider requests embeddings before applying its typed decision head. Neither
-path performs autoregressive text generation, so neither can produce assistant
-tool calls. The shared tool-call response types and MAF adapter only transport
-tool calls produced by a compatible chat model; they do not add that ability to
-a decision model.
-
-To support tool calling with a Themis model, Themis would first need a
-chat-capable model contract and inference runtime that can generate response
-tokens and represent tool-call outputs, plus a conversational provider that
-implements `IInferenceProvider` and advertises only the capabilities it
-actually supports. Adding `SupportsTools` to the current decision providers
-would not be sufficient.
+path performs autoregressive text generation or produces assistant tool calls.
+Themis is focused on typed RLCD decisions. Applications that need chat or tool
+generation should use a dedicated provider package and can connect that host
+client to typed decisions through `Themis.Maf`'s decision proxy or function
+registration.
 
 ## Inference contracts
 

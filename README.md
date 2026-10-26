@@ -12,14 +12,11 @@ business rules, and next steps.
 
 For decisions, Themis runs a prepared, compatible ONNX model by default. It also
 supports an optional RLCD GGUF bundle through an external llama.cpp embeddings
-server. A separate optional `Themis.Inference.Gguf` package also provides
-llama.cpp chat-completions inference; its Qwen3 example and model/server pins
-are documented in the [package guide](src/Themis.Inference.Gguf/README.md).
-The optional `Themis.Inference.OpenVINO` package adds ONNX Runtime's
-OpenVINO plugin for Intel accelerators. Conversational inference is a separate
-path: Themis provides the `IInferenceProvider` contract and a llama.cpp chat
-integration, while applications can choose their own Ollama library or another
-provider. Themis does not train models or include model weights in its NuGet
+server. `Themis.Inference.Gguf` provides RLCD decision inference and GGUF model
+packing; it does not provide conversational generation. Use a separate chat
+library when an application needs general text or tool generation. The optional
+`Themis.Inference.OpenVINO` package adds ONNX Runtime's OpenVINO plugin for Intel
+accelerators. Themis does not train models or include model weights in its NuGet
 packages; model files and their licenses remain separate.
 
 **RLCD** (Reinforcement Learning for Calibrated Decisions) is a model-training
@@ -35,9 +32,9 @@ transitively. Add another package only when you need that integration:
 | Package | Add it when you need |
 | --- | --- |
 | `Themis` | The usual starting point: dependency-injection registration and default runtime configuration. |
-| `Themis.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
+| `Themis.Maf` | Typed decision inference through Microsoft.Extensions.AI and Microsoft Agent Framework integrations. |
 | `Themis.Inference.Ollama` | Typed decisions through Ollama's System One API, without ONNX Runtime or tokenizer dependencies. |
-| `Themis.Inference.Gguf` | RLCD GGUF decision inference, GGUF packing, and llama.cpp chat-completions inference without ONNX Runtime. |
+| `Themis.Inference.Gguf` | RLCD GGUF decision inference and GGUF packing without ONNX Runtime. |
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
 | `Themis.Inference.QNN` | Preview Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
@@ -47,11 +44,20 @@ transitively. Add another package only when you need that integration:
 | `Themis.Inference.MIGraphX` | Preview AMD MIGraphX plugin integration for ONNX inference on Linux. |
 | `Themis.Inference.WebGpu` | Preview native WebGPU plugin integration for ONNX inference on Linux x64. |
 | `Themis.Inference.CoreML` | Preview Core ML execution-provider integration for Apple Silicon. |
-| `Themis.Inference` | Direct access to inference providers, artifact handling, and model packers. |
+| `Themis.Inference` | Direct access to typed decision providers, artifact handling, and model packers. |
 | `Themis.Inference.Shared` | Shared implementation utilities, published as a transitive dependency of inference packages. |
-| `Themis.Core` | Lower-level routing, provider abstractions, and model-packing contracts. |
-| `Themis.Common` | Shared request, response, and typed-answer contracts. |
+| `Themis.Core` | Lower-level typed-decision routing, provider abstractions, and model-packing contracts. |
+| `Themis.Common` | Shared typed-decision request, response, and answer contracts. |
 | `Themis.Ai.Skills` | Optional, content-only agent skills for Copilot CLI, Claude Code, and compatible tools; not a runtime dependency. |
+
+## Major-version migration
+
+The next major release removes Themis-owned conversational generation APIs,
+including `IInferenceProvider`, the llama.cpp chat adapter, and `AddThemisMaf`.
+Use a dedicated chat package for generation. Keep typed RLCD decisions on
+`IDecisionInferenceProvider`; use `AddThemisDecisionMaf` for decision requests
+through `IChatClient`, or `AddThemisDecisionMafProxy` to constrain a host chat
+client to Themis' typed decision contract.
 
 The `Themis.Inference.*` prefix groups optional inference integrations; the
 suffix names the integration boundary, not one uniform hardware or software
@@ -182,10 +188,8 @@ The bundle must already contain the model, tokenizer, and Themis manifest; Themi
 does not download or prepare a model in this configuration. See
 [Configure a model](#configure-a-model) for local paths and download options,
 or the [ModelTools guide](examples/Themis.ModelTools/README.md) to prepare a
-supported bundle. If you are using conversational inference, add `Themis.Maf`
-only when you need the MAF adapter and register a conversational provider of
-your choice (for example, a third-party library configured for a local Ollama
-server).
+supported bundle. Themis focuses on typed decisions rather than general chat
+generation; use the provider package of your choice for conversational tasks.
 
 ## Logging and diagnostics
 
@@ -289,7 +293,7 @@ generated build files under the ignored `artifacts` directory:
 ```powershell
 dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
-  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
 ```
 
 Run model integrations separately when network access and the model storage
@@ -457,17 +461,6 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory=RlcdGgufIntegration"
 ```
 
-The optional llama.cpp chat integration uses an externally managed server and
-does not download model weights. Set `THEMIS_LLAMACPP_CHAT_ENDPOINT` to its
-OpenAI-compatible chat-completions URL and optionally set
-`THEMIS_LLAMACPP_CHAT_MODEL` to the configured server alias:
-
-```powershell
-dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
-  --artifacts-path .\artifacts `
-  --filter "TestCategory=LlamaCppChatIntegration"
-```
-
 ## Engine attributes and runtime mappings
 
 Engine attributes control mapping eligibility and execution; they do not
@@ -620,54 +613,44 @@ break directives.
 
 ## Microsoft Agent Framework
 
-`AddThemisMaf` registers Themis and its MAF adapter. Configure both option sets and
-register required provider abstractions through its service callback:
+`Themis.Maf` exposes typed decisions to Microsoft.Extensions.AI and Microsoft
+Agent Framework consumers. It does not implement general chat generation; use
+the chat library of your choice for that operation.
 
-```csharp
-services.AddThemisMaf(
-    maf =>
-    {
-        maf.Model = "english";
-        maf.Temperature = 0.2;
-        maf.MaxOutputTokens = 512;
-        maf.TopP = 0.9;
-        maf.EnableToolCalls = true;
-        maf.EnableStructuredOutput = true;
-        maf.EnableStreaming = true;
-    },
-    configureThemis: themis => themis.Model = "laya-production",
-    configureServices: registrations =>
-        registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>());
-```
-
-The MAF options are defaults; `ChatOptions.ModelId`, temperature, maximum
-output tokens, and top-p explicitly supplied through
-`Microsoft.Extensions.AI.ChatOptions` take precedence for each request. The
-MAF integration requires an `IInferenceProvider` for conversational inference.
-Applications can also replace `IThemisMafProvider` or `IChatClient` through the
-service callback. Typed decision inference uses a separate, opt-in keyed
-connector backed by `IDecisionInferenceProvider`:
+Register a keyed decision client when a caller already has a typed
+`DecisionRequest` serialized as one user message:
 
 ```csharp
 services.AddThemisDecisionMaf(
     "decision",
     configureServices: registrations =>
         registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+
+var decisionClient = serviceProvider.GetRequiredKeyedService<IChatClient>("decision");
 ```
 
-That keyed `IChatClient` accepts one user text message whose body is a JSON
-`DecisionRequest` (`state`, `centralQuestion`, and `questions`, with optional
-`model`, `task`, `lang`, and `extras`), plus optional text-only System messages.
-System message text is added, in order, to `extras.maf.systemMessages`; existing
-extras are preserved, and an existing `maf.systemMessages` array is extended.
-Its assistant text is JSON with the structurally preserved user request under
-`request` and the typed result under `decision`.
-`ChatOptions.ModelId` overrides the request model. This connector is not a
-natural-language generator and explicitly rejects conversation history, MAF
-tool options, generation options, and streaming.
+The keyed client accepts a `DecisionRequest` containing `state`,
+`centralQuestion`, and `questions`, with optional `model`, `task`, `lang`, and
+`extras`; optional text-only System messages are preserved in
+`extras.maf.systemMessages`. Its JSON result contains the original request under
+`request` and the typed answer under `decision`. This connector does not
+generate natural language, process conversation history, execute MAF tools, or
+stream. `ChatOptions.ModelId` can override the request model.
 
-To expose typed inference as a callable function for a separate generative MAF
-agent, register a model-pinned agent and its keyed function:
+To use an existing chat client to produce an RLCD decision, wrap it with
+`AddThemisDecisionMafProxy`. The proxy supplies a question-specific JSON schema
+and validates the returned probabilities before mapping them to typed answers:
+
+```csharp
+services.AddKeyedSingleton<IChatClient>("remote", (_, _) => remoteChatClient);
+services.AddThemisDecisionMafProxy("remote-decision", "remote");
+```
+
+The host remains responsible for providing the general chat model and any
+tool-selection loop.
+
+To expose typed inference as a callable function for a separate generative
+agent, register a model-pinned decision agent and its keyed function:
 
 ```csharp
 services.AddThemisDecisionAgent(
@@ -682,30 +665,10 @@ services.RegisterThemisAsTool("risk", "evaluate_decision", "Evaluates a structur
 JSON request with the typed decision. It does not create a generative MAF agent
 or its tool-selection loop.
 
-The ONNX and RLCD GGUF decision providers, like Ollama System One when used for
-Themis, return structured decision answers rather than generated chat
-messages or tool-call requests. The GGUF decision path uses llama.cpp to obtain
-token embeddings and applies a local decision head; it does not use a
-text-generation endpoint. `Themis.Engine` orchestrates themis, so an
-Engine-level tool loop cannot add tool calling to these decision providers.
-Tool calling requires a conversational generation provider implementing
-`IInferenceProvider`; the llama.cpp chat provider supports it.
-
-Tool calls, JSON response formats, and true streaming are opt-in through
-`ThemisMafOptions`; all are disabled by default to preserve the existing
-text-only, buffered behavior. The llama.cpp provider supports tools and JSON
-response formats but does not implement streaming. Capabilities of other
-providers depend on the library and implementation selected by the application.
-Requests for unsupported content, tool modes, response formats, or provider
-capabilities fail with a descriptive `NotSupportedException` instead of being
-silently dropped. `ChatOptions.ModelId`, temperature, maximum output tokens,
-top-p, stop sequences, seed, and provider-neutral frequency/presence penalties
-are forwarded per request when supplied; the selected provider determines which
-options it supports.
-Non-streaming responses expose token usage through `ChatResponse.Usage`.
-Streaming token usage is attached to the final `ChatResponseUpdate` as the
-`rldc.usage` additional property because the current update contract has no
-standard usage member.
+ONNX, Ollama System One, Foundry, and RLCD GGUF providers return typed decision
+answers. They do not generate chat messages or tool calls. `Themis.Engine`
+orchestrates typed decisions; a host generative agent can call the registered
+decision function when an application needs both operations.
 
 ## Configure a model
 
@@ -786,8 +749,8 @@ registered; it does not run a preparation script. If the downloader is
 missing, acquisition fails with actionable registration/local-bundle guidance.
 
 For a non-ONNX provider, register an implementation of
-`IInferenceProvider` or `IDecisionInferenceProvider` explicitly. Themis does not
-register a deterministic provider in production.
+`IDecisionInferenceProvider` explicitly. Themis does not register a
+deterministic provider in production.
 
 For typed decisions from a non-ONNX provider, applications can reference
 `Themis.Core` and the selected provider package without registering the default
@@ -809,8 +772,7 @@ services.AddThemisOllamaSystemOneDecisionInference(
 
 This uses the same `ThemisDecisionRouter` path as the default ONNX registration.
 `AddThemis` remains the convenience entry point for applications that want the
-default ONNX services. Conversational `IInferenceProvider` registration remains
-separate and is only needed by chat/MAF integrations.
+default ONNX services.
 
 Windows-targeted applications can opt into Windows ML's execution-provider
 catalog while continuing to use the same ONNX model bundles and inference
@@ -865,8 +827,8 @@ Use `--device both` to run the decision and Engine checks on CPU and GPU; a
 missing GPU is reported as skipped, never as a CPU-backed GPU success.
 
 Use the optional service callback to select custom implementations of
-`IDecisionInferenceProvider`, `IModelArtifactSource`, `IInferenceProvider`,
-`IModelRouter`, `IInferenceRuntimeInitializer`, or other Themis services.
+`IDecisionInferenceProvider`, `IModelArtifactSource`,
+`IInferenceRuntimeInitializer`, or other Themis services.
 Custom registrations made in this callback take precedence over Themis defaults:
 
 ```csharp
@@ -876,7 +838,6 @@ services.AddThemis(
     {
         registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>();
         registrations.AddSingleton<IModelArtifactSource, MyArtifactSource>();
-        registrations.AddSingleton<IInferenceProvider, MyConversationalProvider>();
     });
 ```
 

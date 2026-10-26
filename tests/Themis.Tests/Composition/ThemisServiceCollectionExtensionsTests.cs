@@ -129,7 +129,7 @@ public sealed class ThemisServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddThemis_WhenServicesAreConfigured_UsesCustomProvidersAndArtifactSource()
+    public void AddThemis_WhenServicesAreConfigured_UsesCustomDecisionProviderAndArtifactSource()
     {
         var services = new ServiceCollection();
         var inferenceProvider = new TestDeterministicProvider();
@@ -138,13 +138,11 @@ public sealed class ThemisServiceCollectionExtensionsTests
             options => options.Model = "https://huggingface.co/owner/model",
             configuredServices =>
             {
-                configuredServices.AddSingleton<IInferenceProvider>(inferenceProvider);
                 configuredServices.AddSingleton<IDecisionInferenceProvider>(inferenceProvider);
                 configuredServices.AddSingleton<IModelArtifactSource>(artifactSource);
             });
         using var provider = services.BuildServiceProvider();
 
-        Assert.AreSame(inferenceProvider, provider.GetRequiredService<IInferenceProvider>());
         Assert.AreSame(inferenceProvider, provider.GetRequiredService<IDecisionInferenceProvider>());
         Assert.AreSame(artifactSource, provider.GetRequiredService<IModelArtifactSource>());
     }
@@ -277,7 +275,6 @@ public sealed class ThemisServiceCollectionExtensionsTests
         var decisionRouter = provider.GetRequiredService<ThemisDecisionRouter>();
 
         Assert.IsInstanceOfType<OllamaSystemOneDecisionInferenceProvider>(decisionProvider);
-        Assert.IsNull(provider.GetService<IInferenceProvider>());
         Assert.AreEqual("nimble", decisionRouter.Route(new DecisionRequest(
             JsonSerializer.SerializeToElement(new { state = "test" }),
             "Evaluate this test state.",

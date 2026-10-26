@@ -9,20 +9,8 @@ using Themis.Core.Interfaces;
 
 namespace Themis.Tests.Models;
 
-internal sealed class TestDeterministicProvider : IInferenceProvider, IDecisionInferenceProvider
+internal sealed class TestDeterministicProvider : IDecisionInferenceProvider
 {
-    public Task<InferenceResponse> CompleteAsync(
-        InferenceRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-        ContractValidator.Validate(request.Options);
-        var prompt = request.Messages.LastOrDefault()?.Content ?? string.Empty;
-        var text = $"[{request.Model}] {prompt}".Trim();
-        return Task.FromResult(new InferenceResponse(text, request.Model, 1, new(prompt.Length, text.Length)));
-    }
-
     public Task<DecisionResponse> InferAsync(
         DecisionRequest request,
         string model,

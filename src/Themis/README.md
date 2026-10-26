@@ -66,10 +66,10 @@ Hugging Face repository must already contain the same prepared bundle. Raw
 ONNX repositories without `manifest.json` are rejected explicitly.
 
 For tests, development without a model, or a model contract Themis does not
-support, register a custom `IDecisionInferenceProvider` or
-`IInferenceProvider`. Use `AddThemisDecisionRouter` from `Themis.Core` with
-`DecisionRouterOptions` to route typed decisions without registering the
-default ONNX services. For a custom provider bound to one model, set
+support, register a custom `IDecisionInferenceProvider`. Use
+`AddThemisDecisionRouter` from `Themis.Core` with `DecisionRouterOptions` to
+route typed decisions without registering the default ONNX services. For a
+custom provider bound to one model, set
 `DefaultModel` and `RouteUnspecifiedRequestsToDefaultModel = true` to route
 requests without an explicit model to that ID rather than language aliases.
 Custom decision providers should use

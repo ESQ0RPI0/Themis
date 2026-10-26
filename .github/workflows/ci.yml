@@ -63,7 +63,7 @@ jobs:
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
           --configuration Release
           --artifacts-path ./artifacts
-          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=LlamaCppChatIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
       - name: Run WebGPU provider tests
         run: >-
           dotnet test ./tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj

@@ -115,7 +115,6 @@ public static class ThemisServiceCollectionExtensions
                 "ThemisOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
-        services.TryAddSingleton<IModelRouter>(x => new ThemisModelRouter([], x.GetRequiredService<IInferenceProvider>()));
         services.AddThemisDecisionRouter(x =>
         {
             var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
@@ -143,7 +142,6 @@ public static class ThemisServiceCollectionExtensions
                 RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
             };
         });
-        services.TryAddScoped<ThemisAgentOrchestrator>();
         return services;
     }
 

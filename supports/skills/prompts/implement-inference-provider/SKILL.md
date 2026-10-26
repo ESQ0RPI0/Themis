@@ -3,7 +3,7 @@ name: implement-inference-provider
 description: "Implement a custom Themis decision-inference provider or ONNX execution-provider integration, including contracts, DI, packaging, tests, and hardware validation."
 ---
 
-# Implement a custom inference provider
+# Implement a custom decision inference provider
 
 ## Purpose
 
@@ -35,11 +35,11 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
 ## Required workflow
 
 1. **Map the extension points.** Read `IDecisionInferenceProvider`,
-   `IInferenceProvider`, `IInferenceRuntimeInitializer`,
-   `InferenceRuntimeConfiguration`, the ONNX manifest/model contracts,
-   `IModelPacker`, composition-root registrations, relevant tests, and
-   project/package support policy. Reuse existing contracts only when their
-   tensor, answer, ownership, and runtime semantics match the requested model.
+   `IInferenceRuntimeInitializer`, `InferenceRuntimeConfiguration`, the ONNX
+   manifest/model contracts, `IModelPacker`, composition-root registrations,
+   relevant tests, and project/package support policy. Reuse existing
+   contracts only when their tensor, answer, ownership, and runtime semantics
+   match the requested model.
 2. **Choose the correct boundary.**
    - For a model already fitting a built-in ONNX manifest contract, use its
      packer and provider; do not create a parallel inference stack.
@@ -52,8 +52,6 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
    - For a different model contract or non-ONNX runtime, implement
      `IDecisionInferenceProvider` and its own validation/input/output path.
      Do not force vendor-specific runtime objects into Themis.Common or Core.
-   - Use `IInferenceProvider` for conversational generation; do not conflate
-     chat capabilities with typed decision inference.
 3. **Preserve the decision contract.** Define validation, tokenizer and tensor
    shapes, batching, option limits, output interpretation, confidence and
    calibration semantics, cancellation, error behavior, and resource

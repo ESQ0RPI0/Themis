@@ -174,19 +174,18 @@ public sealed class ThemisDecisionMafChatClientTests
     }
 
     [TestMethod]
-    public void AddThemisDecisionMaf_WhenConversationalClientIsAlsoRegistered_PreservesBothRegistrations()
+    public void AddThemisDecisionMaf_WhenRegistered_RegistersOnlyTheKeyedDecisionClient()
     {
         var services = new ServiceCollection();
         services.AddThemisDecisionMaf(ServiceKey);
-        services.AddThemisMaf();
 
         var descriptors = services
             .Where(static descriptor => descriptor.ServiceType == typeof(IChatClient))
             .ToArray();
 
-        Assert.IsTrue(descriptors.Any(static descriptor => !descriptor.IsKeyedService));
-        Assert.IsTrue(descriptors.Any(descriptor =>
-            descriptor.IsKeyedService && Equals(descriptor.ServiceKey, ServiceKey)));
+        Assert.AreEqual(1, descriptors.Length);
+        Assert.IsTrue(descriptors[0].IsKeyedService);
+        Assert.AreEqual(ServiceKey, descriptors[0].ServiceKey);
     }
 
     [TestMethod]

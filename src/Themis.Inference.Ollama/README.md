@@ -2,8 +2,7 @@
 
 Use `Themis.Inference.Ollama` when an application needs typed System One
 decisions through an Ollama server, without the ONNX Runtime and tokenizer
-dependencies used by `Themis.Inference`. For conversational inference, register
-an `IInferenceProvider` from a library of your choice.
+dependencies used by `Themis.Inference`.
 
 ## System One decision inference
 
