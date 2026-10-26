@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch: Unification of providers registration <!-- commit:932fea933acab68eda0b534b0e958dbce1b2855a -->
+
 - #major: Ollama default inference provider removed <!-- commit:5747649b9ffea95bc949cf9c10851a143a83f913 -->
 
 - [RELEASE] #patch: Preview packages released <!-- commit:99527be4cf2139749e4ecfbbd17c76c210ece883 -->
