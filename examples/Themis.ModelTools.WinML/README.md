@@ -19,10 +19,7 @@ ONNX Runtime profile for actual GPU node execution. If no GPU is available,
 the command reports the GPU run as skipped; it never counts CPU fallback as a
 GPU pass.
 
-MAF can be included with `--scenario all --chat-model <ollama-model>`.
-Its accelerator is controlled by the configured Ollama server and is
-reported as provider-managed rather than as a verified GPU run. The tool is
-for local diagnostics and is not a NuGet package.
+The tool is for local diagnostics and is not a NuGet package.
 
 ## Model licenses
 

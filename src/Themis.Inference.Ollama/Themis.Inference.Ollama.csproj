@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
-    <Description>Ollama chat and System One inference without ONNX runtime dependencies.</Description>
+    <Description>Ollama System One decision inference without ONNX runtime dependencies.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

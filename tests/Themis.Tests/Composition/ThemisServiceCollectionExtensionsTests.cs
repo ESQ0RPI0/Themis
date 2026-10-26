@@ -258,39 +258,7 @@ public sealed class ThemisServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddThemisOllama_WhenDefaultModelIsConfigured_RegistersProviderAndCatalog()
-    {
-        var services = new ServiceCollection();
-        services.AddThemis();
-        services.AddThemisOllama(options => options.DefaultModel = "qwen2.5:latest");
-        using var provider = services.BuildServiceProvider();
-
-        var inferenceProvider = provider.GetRequiredService<IInferenceProvider>();
-        var modelCatalog = provider.GetRequiredService<IOllamaModelCatalog>();
-
-        Assert.IsInstanceOfType<OllamaInferenceProvider>(inferenceProvider);
-        Assert.IsNotNull(modelCatalog);
-        Assert.AreEqual(
-            "qwen2.5:latest",
-            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<OllamaOptions>>().Value.DefaultModel);
-    }
-
-    [TestMethod]
-    public void AddThemisOllamaChat_WhenRegistered_DoesNotRegisterDecisionRuntime()
-    {
-        var services = new ServiceCollection();
-        services.AddThemisOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
-        using var provider = services.BuildServiceProvider();
-
-        Assert.IsFalse(services.Any(descriptor => descriptor.ServiceType == typeof(IDecisionInferenceProvider)));
-        Assert.IsInstanceOfType(
-            provider.GetRequiredService<IInferenceProvider>(),
-            typeof(OllamaInferenceProvider));
-        Assert.IsNotNull(provider.GetRequiredService<IOllamaModelCatalog>());
-    }
-
-    [TestMethod]
-    public void AddThemisOllamaSystemOneDecisionInference_WhenRegisteredWithThemis_ReplacesDecisionProviderOnly()
+    public void AddThemisOllamaSystemOneDecisionInference_WhenRegisteredWithThemis_RegistersDecisionProviderOnly()
     {
         var services = new ServiceCollection();
         services.AddThemis(
@@ -302,15 +270,13 @@ public sealed class ThemisServiceCollectionExtensionsTests
             configureServices: registrations =>
                 registrations.AddThemisOllamaSystemOneDecisionInference(
                     options => options.Endpoint = new Uri("http://localhost:11434/")));
-        services.AddThemisOllamaChat(options => options.DefaultModel = "qwen2.5:latest");
         using var provider = services.BuildServiceProvider();
 
         var decisionProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
-        var chatProvider = provider.GetRequiredService<IInferenceProvider>();
         var decisionRouter = provider.GetRequiredService<ThemisDecisionRouter>();
 
         Assert.IsInstanceOfType<OllamaSystemOneDecisionInferenceProvider>(decisionProvider);
-        Assert.IsInstanceOfType<OllamaInferenceProvider>(chatProvider);
+        Assert.IsNull(provider.GetService<IInferenceProvider>());
         Assert.AreEqual("nimble", decisionRouter.Route(new DecisionRequest(
             JsonSerializer.SerializeToElement(new { state = "test" }),
             "Evaluate this test state.",

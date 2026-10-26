@@ -15,15 +15,7 @@ dotnet run --project .\examples\Themis.ModelTools -- quick-test `
 ```
 
 The default checks exercise typed decision inference and an Engine mapping
-using the same ONNX bundle. To include MAF, select `--scenario all` and provide
-a local Ollama model. Ollama controls its own CPU/GPU placement; ModelTools
-reports MAF as provider-managed rather than asserting a device:
-
-```powershell
-dotnet run --project .\examples\Themis.ModelTools -- quick-test `
-  --bundle laya-production --scenario all --device cpu `
-  --chat-model qwen2.5:latest --ollama-endpoint http://localhost:11434/
-```
+using the same ONNX bundle. `--scenario all` selects both checks.
 
 For CPU and GPU decision/Engine parity, run `--device both` with the Windows
 companion CLI. It requires a registered Windows ML GPU and verifies actual GPU
@@ -34,9 +26,8 @@ dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
   --bundle laya-production --scenario decision,engine --device both
 ```
 
-Use `--scenario decision`, `--scenario engine`, or `--scenario maf` for an
-individual check. Decision and Engine checks require an ONNX bundle; MAF uses
-the configured Ollama endpoint and can run on its own without a decision model.
+Use `--scenario decision` or `--scenario engine` for an individual check. Both
+checks require an ONNX bundle.
 The Windows companion project is `examples/Themis.ModelTools.WinML`.
 
 ## Download permission
@@ -140,7 +131,7 @@ services.AddThemis(
 Themis does not start or configure llama.cpp. The server must use the same GGUF
 backbone as the packed bundle; `RLCDGgufDecisionInferenceProvider` sends token
 IDs to its `/embedding` endpoint and runs the separate decision head locally.
-This provider is independent of the Ollama chat provider.
+This decision provider is independent of conversational inference.
 
 ```csharp
 services.AddThemisModelPackers();

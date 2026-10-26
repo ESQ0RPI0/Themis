@@ -6,7 +6,6 @@ using Themis.Common.Answers;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
-using Themis.Inference.Models;
 using Themis.Inference.Ollama.Extensions;
 
 namespace Themis.BenchmarkTests;
@@ -30,7 +29,7 @@ public sealed class OllamaSystemOnePerformanceTests
     {
         using var serviceProvider = CreateServiceProvider();
         var model = GetModel();
-        if (!await EnsureModelAvailableAsync(serviceProvider, model))
+        if (!await EnsureModelAvailableAsync(model))
             return;
 
         var provider = serviceProvider.GetRequiredService<IDecisionInferenceProvider>();
@@ -67,14 +66,24 @@ public sealed class OllamaSystemOnePerformanceTests
             $"total_input_tokens={totalInputTokens},total_output_tokens={totalOutputTokens}");
     }
 
-    private async Task<bool> EnsureModelAvailableAsync(IServiceProvider serviceProvider, string model)
+    private async Task<bool> EnsureModelAvailableAsync(string model)
     {
         IReadOnlyList<string> models;
         try
         {
-            models = await serviceProvider
-                .GetRequiredService<IOllamaModelCatalog>()
-                .ListModelsAsync(CancellationToken.None);
+            using var client = new HttpClient { BaseAddress = new Uri(OllamaEndpoint) };
+            using var response = await client.GetAsync("api/tags", CancellationToken.None);
+            response.EnsureSuccessStatusCode();
+            await using var content = await response.Content.ReadAsStreamAsync(CancellationToken.None);
+            using var document = await JsonDocument.ParseAsync(content, cancellationToken: CancellationToken.None);
+            var names = document.RootElement.GetProperty("models")
+                .EnumerateArray()
+                .Select(static item => item.GetProperty("name").GetString())
+                .ToArray();
+            if (names.Any(string.IsNullOrWhiteSpace))
+                throw new InvalidDataException("The Ollama model catalog contained a model without a name.");
+
+            models = names.OfType<string>().ToArray();
         }
         catch (HttpRequestException exception) when (exception.StatusCode is null)
         {
@@ -94,7 +103,6 @@ public sealed class OllamaSystemOnePerformanceTests
     {
         var endpoint = new Uri(OllamaEndpoint);
         var services = new ServiceCollection();
-        services.AddThemisOllamaChat(options => options.Endpoint = endpoint);
         services.AddThemisOllamaSystemOneDecisionInference(options => options.Endpoint = endpoint);
         return services.BuildServiceProvider();
     }

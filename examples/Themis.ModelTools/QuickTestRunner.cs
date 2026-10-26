@@ -1,4 +1,4 @@
-using Microsoft.Extensions.AI;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.ML.OnnxRuntime;
 using Themis;
@@ -16,17 +16,13 @@ using Themis.Engine.Mapping;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Providers;
-using Themis.Maf;
-using Themis.Maf.Extensions;
-using System.Text.Json;
-using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 #if WINDOWS
 using Microsoft.Windows.AI.MachineLearning;
 #endif
 
-/// <summary>Runs the CLI's typed-decision, Engine, and MAF smoke checks.</summary>
+/// <summary>Runs the CLI's typed-decision and Engine smoke checks.</summary>
 internal static class QuickTestRunner
 {
     private const string MappingKey = "model-tools-quick-test";
@@ -34,7 +30,7 @@ internal static class QuickTestRunner
     private static readonly IJsonWrapper _jsonWrapper = new JsonWrapper();
 
     /// <summary>Runs the selected quick-test scenarios.</summary>
-    /// <param name="args">Options selecting the bundle, scenarios, and providers.</param>
+    /// <param name="args">Options selecting the bundle and scenarios.</param>
     /// <param name="logger">Optional logger for quick-test progress and failures.</param>
     /// <param name="cancellationToken">Token used to cancel the checks.</param>
     /// <returns>Zero when checks pass, one for failure, or two when checks are skipped.</returns>
@@ -53,7 +49,7 @@ internal static class QuickTestRunner
         }
 
         var options = CommandLine.Parse(args);
-        options.ValidateAllowedOptions("bundle", "scenario", "device", "chat-model", "ollama-endpoint");
+        options.ValidateAllowedOptions("bundle", "scenario", "device");
 
         var scenarios = ParseScenarios(options.Get("scenario", "decision,engine"));
         var device = ParseDevice(options.Get("device", "cpu"));
@@ -68,18 +64,6 @@ internal static class QuickTestRunner
                 Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH"),
                 "THEMIS_MODEL_PATH")
             : null;
-        var chatModel = options.Get("chat-model");
-        if (scenarios.Contains("maf") && string.IsNullOrWhiteSpace(chatModel))
-        {
-            if (Console.IsInputRedirected)
-                throw new ArgumentException("MAF quick tests require '--chat-model <name>' for the configured Ollama server.");
-
-            chatModel = await PromptRequiredAsync("Ollama model name", cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        var ollamaEndpoint = ParseOllamaEndpoint(
-            options.Get("ollama-endpoint", "http://localhost:11434/"));
         var failures = 0;
         var skipped = 0;
 
@@ -108,16 +92,6 @@ internal static class QuickTestRunner
                 failures += result.Failures;
                 skipped += result.Skipped;
             }
-        }
-
-        if (scenarios.Contains("maf"))
-        {
-            var mafModel = chatModel
-                ?? throw new InvalidOperationException("An Ollama model name is required for the MAF quick test.");
-            if (await RunMafScenarioAsync(mafModel, ollamaEndpoint, cancellationToken).ConfigureAwait(false))
-                Console.WriteLine("[PASS] MAF chat; accelerator selection is controlled by the configured Ollama provider.");
-            else
-                failures++;
         }
 
         Console.WriteLine(
@@ -163,30 +137,12 @@ internal static class QuickTestRunner
             ["cpu", "gpu", "both"],
             "cpu",
             cancellationToken).ConfigureAwait(false);
-        var includeMaf = await PromptChoiceAsync(
-            "Also test MAF through local Ollama? [y/n]",
-            ["y", "n"],
-            "n",
-            cancellationToken).ConfigureAwait(false) == "y";
-
         var arguments = new List<string>
         {
             "--bundle", bundlePath,
-            "--scenario", includeMaf ? "all" : "decision,engine",
+            "--scenario", "decision,engine",
             "--device", device
         };
-        if (includeMaf)
-        {
-            arguments.Add("--chat-model");
-            arguments.Add(await PromptRequiredAsync("Ollama model name", cancellationToken)
-                .ConfigureAwait(false));
-            var endpoint = await PromptAsync(
-                "Ollama endpoint",
-                "http://localhost:11434/",
-                cancellationToken).ConfigureAwait(false);
-            arguments.Add("--ollama-endpoint");
-            arguments.Add(endpoint);
-        }
 
         return await RunAsync(arguments.ToArray(), logger, cancellationToken).ConfigureAwait(false);
     }
@@ -361,33 +317,6 @@ internal static class QuickTestRunner
             throw new InvalidDataException("Engine quick test did not produce one typed choice answer.");
     }
 
-    private static async Task<bool> RunMafScenarioAsync(
-        string model,
-        Uri endpoint,
-        CancellationToken cancellationToken) =>
-        await RunStepAsync(
-            "MAF chat",
-            async () =>
-            {
-                var services = new ServiceCollection();
-                services.AddThemisMaf(
-                    options => options.Model = model,
-                    configureServices: registrations => registrations.AddThemisOllama(options =>
-                    {
-                        options.Endpoint = endpoint;
-                        options.DefaultModel = model;
-                    }));
-                using var serviceProvider = services.BuildServiceProvider();
-                var response = await serviceProvider.GetRequiredService<IChatClient>()
-                    .GetResponseAsync(
-                        [new MafChatMessage(ChatRole.User, "Reply briefly that the Themis quick test is running.")],
-                        cancellationToken: cancellationToken)
-                    .ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(response.Text))
-                    throw new InvalidDataException("MAF chat quick test returned an empty response.");
-            },
-            cancellationToken).ConfigureAwait(false);
-
     private static async Task<bool> RunStepAsync(
         string name,
         Func<Task> operation,
@@ -483,13 +412,13 @@ internal static class QuickTestRunner
     private static HashSet<string> ParseScenarios(string value)
     {
         var scenarios = value.Equals("all", StringComparison.OrdinalIgnoreCase)
-            ? new HashSet<string>(["decision", "engine", "maf"], StringComparer.OrdinalIgnoreCase)
+            ? new HashSet<string>(["decision", "engine"], StringComparer.OrdinalIgnoreCase)
             : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (scenarios.Count == 0 || scenarios.Any(static scenario =>
-                scenario is not "decision" and not "engine" and not "maf"))
+                scenario is not "decision" and not "engine"))
         {
-            throw new ArgumentException("Use '--scenario decision,engine,maf' or '--scenario all'.");
+            throw new ArgumentException("Use '--scenario decision,engine' or '--scenario all'.");
         }
 
         return scenarios;
@@ -505,19 +434,6 @@ internal static class QuickTestRunner
         }
 
         throw new ArgumentException("Option '--device' must be 'cpu', 'gpu', or 'both'.");
-    }
-
-    private static Uri ParseOllamaEndpoint(string value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var endpoint) ||
-            endpoint.Scheme is not "http" and not "https" ||
-            !string.IsNullOrEmpty(endpoint.Query) ||
-            !string.IsNullOrEmpty(endpoint.Fragment))
-        {
-            throw new ArgumentException("Option '--ollama-endpoint' must be an absolute HTTP or HTTPS base URL.");
-        }
-
-        return endpoint;
     }
 
     private static async Task<string> PromptRequiredAsync(
@@ -577,16 +493,13 @@ internal static class QuickTestRunner
         Console.WriteLine("""
         Quick test usage:
           themis-model-tools quick-test --bundle <directory>
-            [--scenario decision,engine,maf|all] [--device cpu|gpu|both]
-            [--chat-model <ollama-model>] [--ollama-endpoint <URL>]
+            [--scenario decision,engine|all] [--device cpu|gpu|both]
 
         Examples:
           themis-model-tools quick-test --bundle my-model
           themis-model-tools quick-test --bundle my-model --scenario all --device both
-            --chat-model qwen2.5:latest
 
         Set THEMIS_MODEL_PATH to the absolute parent model-data directory.
-        MAF uses the configured Ollama server; its accelerator is provider-managed.
         """);
 
     private sealed record RunResult(int Failures, int Skipped);

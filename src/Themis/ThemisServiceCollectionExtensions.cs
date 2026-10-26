@@ -10,7 +10,6 @@ using Themis.Inference;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Models;
-using Themis.Inference.Ollama.Extensions;
 using Themis.Inference.Providers;
 using Themis.Common.Exceptions;
 
@@ -148,17 +147,6 @@ public static class ThemisServiceCollectionExtensions
         });
         services.TryAddScoped<ThemisAgentOrchestrator>();
         return services;
-    }
-
-    /// <summary>Registers Ollama as the conversational inference provider and exposes its model catalog.</summary>
-    /// <param name="services">Service collection to update.</param>
-    /// <param name="configure">Optional Ollama endpoint and default-model configuration.</param>
-    /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddThemisOllama(
-        this IServiceCollection services,
-        Action<OllamaOptions>? configure = null)
-    {
-        return OllamaServiceCollectionExtensions.AddThemisOllamaChat(services, configure);
     }
 
     private static string ResolveModelStorageDirectory(ThemisOptions options) =>

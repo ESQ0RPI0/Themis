@@ -17,9 +17,10 @@ llama.cpp chat-completions inference; its Qwen3 example and model/server pins
 are documented in the [package guide](src/Themis.Inference.Gguf/README.md).
 The optional `Themis.Inference.OpenVINO` package adds ONNX Runtime's
 OpenVINO plugin for Intel accelerators. Conversational inference is a separate
-path and can use a local Ollama server. Themis does not train models or include
-model weights in its NuGet packages; model files and their licenses remain
-separate.
+path: Themis provides the `IInferenceProvider` contract and a llama.cpp chat
+integration, while applications can choose their own Ollama library or another
+provider. Themis does not train models or include model weights in its NuGet
+packages; model files and their licenses remain separate.
 
 **RLCD** (Reinforcement Learning for Calibrated Decisions) is a model-training
 approach for calibrated decisions, separate from Themis. Themis provides
@@ -35,7 +36,7 @@ transitively. Add another package only when you need that integration:
 | --- | --- |
 | `Themis` | The usual starting point: dependency-injection registration and default runtime configuration. |
 | `Themis.Maf` | The Microsoft Agent Framework and `IChatClient` adapter for conversational inference. |
-| `Themis.Inference.Ollama` | Ollama conversational inference without ONNX Runtime or tokenizer dependencies. |
+| `Themis.Inference.Ollama` | Typed decisions through Ollama's System One API, without ONNX Runtime or tokenizer dependencies. |
 | `Themis.Inference.Gguf` | RLCD GGUF decision inference, GGUF packing, and llama.cpp chat-completions inference without ONNX Runtime. |
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
@@ -56,8 +57,9 @@ The `Themis.Inference.*` prefix groups optional inference integrations; the
 suffix names the integration boundary, not one uniform hardware or software
 category. `OpenVINO`, `QNN`, and `Cuda` identify execution-provider or compute
 platform integrations (`Cuda` is the NVIDIA software platform used for GPU
-execution). `Ollama` identifies a server integration, while `Gguf` identifies
-a model format and the related packing and inference providers in that package.
+execution). `Ollama` identifies a System One server integration, while `Gguf`
+identifies a model format and the related packing and inference providers in
+that package.
 
 ## Package support
 
@@ -181,8 +183,9 @@ does not download or prepare a model in this configuration. See
 [Configure a model](#configure-a-model) for local paths and download options,
 or the [ModelTools guide](examples/Themis.ModelTools/README.md) to prepare a
 supported bundle. If you are using conversational inference, add `Themis.Maf`
-only when you need the MAF adapter and configure a conversational provider
-(for example, a local Ollama server).
+only when you need the MAF adapter and register a conversational provider of
+your choice (for example, a third-party library configured for a local Ollama
+server).
 
 ## Logging and diagnostics
 
@@ -419,9 +422,6 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --artifacts-path .\artifacts `
   --filter "TestCategory=OllamaSystemOneIntegration"
 ```
-
-The existing chat integration remains separately selectable with
-`TestCategory=OllamaIntegration`; it requires an installed chat-capable model.
 
 Run the optional Ollama System One performance test separately. It performs
 one warm-up and 50 sequential measured inferences, reporting latency
@@ -683,25 +683,25 @@ JSON request with the typed decision. It does not create a generative MAF agent
 or its tool-selection loop.
 
 The ONNX and RLCD GGUF decision providers, like Ollama System One when used for
-themis, return structured decision answers rather than generated chat
+Themis, return structured decision answers rather than generated chat
 messages or tool-call requests. The GGUF decision path uses llama.cpp to obtain
 token embeddings and applies a local decision head; it does not use a
 text-generation endpoint. `Themis.Engine` orchestrates themis, so an
 Engine-level tool loop cannot add tool calling to these decision providers.
 Tool calling requires a conversational generation provider implementing
-`IInferenceProvider`; the Ollama and llama.cpp chat providers support it.
+`IInferenceProvider`; the llama.cpp chat provider supports it.
 
 Tool calls, JSON response formats, and true streaming are opt-in through
 `ThemisMafOptions`; all are disabled by default to preserve the existing
-text-only, buffered behavior. The Ollama provider supports tools, JSON response
-formats, and streaming; the llama.cpp provider supports tools and JSON response
-formats but does not implement streaming.
+text-only, buffered behavior. The llama.cpp provider supports tools and JSON
+response formats but does not implement streaming. Capabilities of other
+providers depend on the library and implementation selected by the application.
 Requests for unsupported content, tool modes, response formats, or provider
 capabilities fail with a descriptive `NotSupportedException` instead of being
 silently dropped. `ChatOptions.ModelId`, temperature, maximum output tokens,
 top-p, stop sequences, seed, and provider-neutral frequency/presence penalties
-are forwarded per request when supplied. Ollama does not support frequency or
-presence penalties and reports that explicitly.
+are forwarded per request when supplied; the selected provider determines which
+options it supports.
 Non-streaming responses expose token usage through `ChatResponse.Usage`.
 Streaming token usage is attached to the final `ChatResponseUpdate` as the
 `rldc.usage` additional property because the current update contract has no
@@ -838,10 +838,6 @@ dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
   --bundle laya-production --scenario decision,engine --device gpu
 ```
 
-Select `--scenario all` to include a conversational MAF check through the
-configured local Ollama provider; pass `--chat-model <name>` and optionally
-`--ollama-endpoint <URL>`. Ollama controls its own CPU/GPU placement, so the
-quick test reports MAF as provider-managed instead of claiming an accelerator.
 Use `--device both` to run the decision and Engine checks on CPU and GPU; a
 missing GPU is reported as skipped, never as a CPU-backed GPU success.
 

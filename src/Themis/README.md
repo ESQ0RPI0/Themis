@@ -6,8 +6,9 @@ prepared ONNX bundle, and use typed answers in application code instead of
 parsing free-form model text.
 
 The package targets .NET 10. Its dependencies include the default inference
-and routing components. Conversational inference is separate; add a provider
-such as Ollama or the `Themis.Maf` adapter when you need chat.
+and routing components. Conversational inference is separate; choose a chat
+provider from the library that fits your application, and add `Themis.Maf` only
+when you need its Microsoft Agent Framework adapter.
 
 For the simplest local client, point Themis at a prepared ONNX bundle:
 
@@ -73,33 +74,6 @@ Custom decision providers should use
 `DecisionRequestStateProjection.ToModelInputJson(request)` when building model
 context so extras, including attribute-driven prior results, are preserved.
 
-## Use local Ollama models
-
-Ollama is an optional conversational provider for applications that need chat
-or a backend for `Themis.Maf`; it is separate from the built-in typed-decision
-path. Applications that use only themis do not need to
-register Ollama. Its selected chat model is served by Ollama and is not an
-Themis decision model.
-
-Register Ollama as the conversational provider without changing the existing
-ONNX decision-inference path:
-
-```csharp
-services.AddThemis();
-services.AddThemisOllama(options =>
-{
-    options.DefaultModel = "qwen2.5:latest";
-    options.Endpoint = new Uri("http://localhost:11434/");
-});
-```
-
-`OllamaOptions.DefaultModel` is used when an `InferenceRequest` has no model
-name; a model name on the request takes precedence. Resolve
-`IOllamaModelCatalog` to list models available from the configured Ollama
-server. Ollama must be running and the selected model must already be
-available locally; Themis does not download Ollama models. Ollama settings are
-typed configuration and do not require environment variables.
-
 ## Use Ollama System One models for decisions
 
 For a local Ollama model trained for typed System One decisions, register the
@@ -122,8 +96,7 @@ choice, score, and noul decisions. The model must be locally available and
 trained for System One; arbitrary GGUF models are not compatible merely
 because Ollama can serve GGUF. System One does not support chat tools or
 streaming. This registration replaces the default ONNX decision provider for
-that `AddThemis` service collection; it does not replace or modify the optional
-Ollama chat provider.
+that `AddThemis` service collection.
 
 `DecisionRequest` follows the shared `model`/`state`/`questions` decision
 contract and accepts optional JSON-object `extras`. `[IncludePreviousResults]`

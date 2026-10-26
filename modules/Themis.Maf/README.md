@@ -8,9 +8,9 @@ function.
 
 The package targets .NET 10. `AddThemisMaf` registers Themis services and the
 adapter; provide a conversational inference provider and its model separately.
-The separate `Themis.Inference.Ollama` package implements chat without its own
-ONNX Runtime or tokenizer dependency. The legacy `Themis.Maf` registration still
-depends on `Themis` to preserve existing `AddThemisMaf` behavior.
+Choose an `IInferenceProvider` implementation from the library that fits the
+application. The legacy `Themis.Maf` registration still depends on `Themis` to
+preserve existing `AddThemisMaf` behavior.
 
 ```csharp
 services.AddThemisMaf(
@@ -39,11 +39,10 @@ inference, while Themis options and other service implementations can be
 configured through the same registration call.
 Tool calls, JSON response formats, and true provider streaming are disabled by
 default. Enable them explicitly with the corresponding `ThemisMafOptions`
-properties; the Ollama provider supports these capabilities. Unsupported
-content or provider capabilities fail with an informative
+properties. Supported capabilities depend on the registered provider.
+Unsupported content or provider capabilities fail with an informative
 `NotSupportedException` rather than being ignored. The adapter also forwards
-frequency and presence penalties to providers that support them; Ollama reports
-them as unsupported because its chat API does not provide equivalent controls.
+frequency and presence penalties to providers that support them.
 Non-streaming token usage maps to `ChatResponse.Usage`; streamed usage is
 available on the final update through the `rldc.usage` additional property.
 This adapter targets conversational inference through `IInferenceProvider`;

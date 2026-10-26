@@ -9,38 +9,9 @@ using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Ollama.Extensions;
 
-/// <summary>Registers Ollama conversational inference services.</summary>
+/// <summary>Registers Ollama System One decision inference services.</summary>
 public static class OllamaServiceCollectionExtensions
 {
-    /// <summary>Registers the Ollama provider and model catalog without registering decision inference.</summary>
-    /// <param name="services">Service collection to update.</param>
-    /// <param name="configure">Optional Ollama endpoint and default-model configuration.</param>
-    /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddThemisOllamaChat(
-        this IServiceCollection services,
-        Action<OllamaOptions>? configure = null)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        services.AddOptions<OllamaOptions>();
-        if (configure is not null)
-            services.Configure(configure);
-
-        services.AddHttpClient(nameof(OllamaInferenceProvider), ConfigureOllamaClient);
-        services.AddHttpClient(nameof(OllamaModelCatalog), ConfigureOllamaClient);
-        services.TryAddTransient(provider => new OllamaInferenceProvider(
-            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaInferenceProvider)),
-            provider.GetRequiredService<IOptions<OllamaOptions>>().Value,
-            provider.GetService<ILogger<OllamaInferenceProvider>>()));
-        services.TryAddTransient(provider => new OllamaModelCatalog(
-            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OllamaModelCatalog)),
-            provider.GetService<ILogger<OllamaModelCatalog>>()));
-        services.TryAddTransient<IInferenceProvider>(provider =>
-            provider.GetRequiredService<OllamaInferenceProvider>());
-        services.TryAddTransient<IOllamaModelCatalog>(provider =>
-            provider.GetRequiredService<OllamaModelCatalog>());
-        return services;
-    }
-
     /// <summary>Registers Ollama System One as the typed decision inference provider.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional Ollama endpoint configuration.</param>

@@ -3,8 +3,8 @@
 `Themis.Inference` provides the default ONNX Runtime path, prepared-model
 validation, typed inference, and ONNX packers. GGUF decision inference, packing,
 and llama.cpp chat live in the separate `Themis.Inference.Gguf` package.
-`Themis.Inference.Ollama` provides optional chat and System One decision
-integrations without depending on ONNX Runtime or tokenizers.
+`Themis.Inference.Ollama` provides optional System One decision inference
+without depending on ONNX Runtime or tokenizers.
 
 The package targets `net10.0` and provides the default ONNX Runtime path.
 Windows applications can add the optional `Themis.Inference.WinML` package and
@@ -18,13 +18,6 @@ For Qualcomm NPU inference, add the optional
 using GGUF decision inference, packing, or llama.cpp chat should add that
 optional package directly and use `Themis.Inference.Gguf.Runtime`. The GGUF
 package does not depend on ONNX Runtime.
-
-For compatibility, the Themis composition root continues to expose
-`AddThemisOllama()`. Chat-only applications can reference
-`Themis.Inference.Ollama` directly and call `AddThemisOllamaChat()` to register an
-`IInferenceProvider` and `IOllamaModelCatalog` without registering decision
-inference. Configure the endpoint and optional default model through
-`OllamaOptions`; this does not replace ONNX decision inference.
 
 ## Hugging Face downloads
 
@@ -62,8 +55,7 @@ typed-decision semantics. See the
 proof-of-concept and opt-in live test.
 
 For an Ollama-served System One model, register
-the separate `AddThemisOllamaSystemOneDecisionInference()` provider; for Ollama
-chat, use `AddThemisOllama()`.
+`AddThemisOllamaSystemOneDecisionInference()`.
 The `THEMIS_RLCD_GGUF_MODEL_PATH` environment variable identifies the packed
 bundle directory. When unset, the default is
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`.
@@ -71,8 +63,8 @@ bundle directory. When unset, the default is
 ## Ollama System One decisions
 
 `AddThemisOllamaSystemOneDecisionInference()` adapts Ollama's `/v1/systemone`
-endpoint to `IDecisionInferenceProvider`. It is separate from both the
-Ollama chat provider and the llama.cpp-backed RLCD GGUF provider. Ollama must
+endpoint to `IDecisionInferenceProvider`. It is distinct from the
+llama.cpp-backed RLCD GGUF provider. Ollama must
 be version 0.35.0 or later, and the selected local model must be trained for
 System One. Ollama-compatible GGUF support does not imply that an arbitrary
 GGUF model implements System One.
@@ -92,11 +84,6 @@ into their existing model-input shape; requests without extras retain their
 existing input.
 
 ## Conversational inference and tool calling
-
-`OllamaInferenceProvider` is an optional conversational integration for chat
-models served by Ollama, including use through the `Themis.Maf` adapter. It is
-not needed for Themis' typed decision inference, and registering it does not
-make the decision models conversational.
 
 The built-in ONNX contracts produce typed decision logits, and the RLCD GGUF
 provider requests embeddings before applying its typed decision head. Neither

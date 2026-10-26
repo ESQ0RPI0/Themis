@@ -270,9 +270,8 @@ internal static class ModelTools
           Run without arguments for a guided quick test.
 
         Commands:
-          quick-test [--bundle <directory>] [--scenario decision,engine,maf|all]
-                     [--device cpu|gpu|both] [--chat-model <name>]
-                     [--ollama-endpoint <URL>]
+          quick-test [--bundle <directory>] [--scenario decision,engine|all]
+                     [--device cpu|gpu|both]
           pack --output <directory> [--source <URL, owner/name, or local directory>]
                [--format rlcd-onnx|rlcd-gguf] [--allow-download true]
                [--model-file <file>] [--tokenizer-file <file>] [--config-file <file>]
