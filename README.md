@@ -76,14 +76,21 @@ Consumers must explicitly request or enable a prerelease version; the suffix
 communicates validation status and is not a hardware or model support claim.
 NuGet versions are immutable, so another preview build requires a normal
 package-version bump.
+The default NuGet listing may continue to show an older stable version (such
+as `2.0.1`) even when a newer prerelease (such as `4.0.0-preview`) is available;
+enable prerelease versions to see and install it.
 
 If a Themis NuGet package has a restore, build, or runtime problem, please open
-an issue in the [Rldc issue tracker](https://github.com/ESQ0RPI0/Rldc/issues).
+an issue in the [Themis issue tracker](https://github.com/ESQ0RPI0/Themis/issues).
 Include the package ID and version, target framework, operating system, and the
 relevant error message. For accelerator issues, also include the execution
 provider, ONNX Runtime package, GPU/NPU model, and driver version. The
 maintainer's [GitHub profile](https://github.com/ESQ0RPI0) is linked from every
 NuGet package's project metadata.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for build and test guidance. Report
+security concerns using the private process in [SECURITY.md](SECURITY.md), not
+in a public issue.
 
 The runtime packages target .NET 10; `Themis.Inference.WinML` and
 `Themis.Inference.QNN` target Windows. QNN dynamically uses Microsoft's Windows
