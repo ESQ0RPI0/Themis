@@ -15,7 +15,6 @@
     <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.WinML\Themis.Inference.WinML.csproj" />
-    <ProjectReference Include="..\..\modules\Themis.Engine\Themis.Engine.csproj" />
     <ProjectReference Include="..\..\modules\Themis.Maf\Themis.Maf.csproj" />
     <ProjectReference Include="..\Themis.ModelTools\Themis.ModelTools.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

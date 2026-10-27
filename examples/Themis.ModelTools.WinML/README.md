@@ -2,7 +2,7 @@
 
 `Themis.ModelTools.WinML` is the Windows-targeted companion to the regular
 ModelTools CLI. It shares the same command implementation and adds explicit
-Windows ML GPU quick tests for typed ONNX decisions and Engine mappings.
+Windows ML GPU quick tests for typed ONNX decisions.
 
 Set `THEMIS_MODEL_PATH` to an absolute model-data root containing the prepared
 bundle, then select the bundle directory under that root:
@@ -10,14 +10,13 @@ bundle, then select the bundle directory under that root:
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
 dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
-  --bundle laya-production --scenario decision,engine --device gpu
+  --bundle laya-production --scenario decision --device gpu
 ```
 
-Use `--device both` to run the same decision and Engine checks on CPU and GPU.
-The GPU path requires Windows ML to register a GPU provider and checks the
-ONNX Runtime profile for actual GPU node execution. If no GPU is available,
-the command reports the GPU run as skipped; it never counts CPU fallback as a
-GPU pass.
+Use `--device both` to run the decision check on CPU and GPU. The GPU path
+requires Windows ML to register a GPU provider and checks the ONNX Runtime
+profile for actual GPU node execution. If no GPU is available, the command
+reports the GPU run as skipped; it never counts CPU fallback as a GPU pass.
 
 The tool is for local diagnostics and is not a NuGet package.
 

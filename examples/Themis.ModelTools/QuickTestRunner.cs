@@ -4,15 +4,10 @@ using Microsoft.ML.OnnxRuntime;
 using Themis;
 using Themis.Common;
 using Themis.Common.Answers;
-using Themis.Common.Attributes;
 using Themis.Common.Interfaces;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
-using Themis.Core;
 using Themis.Core.Interfaces;
-using Themis.Engine.Extensions;
-using Themis.Engine.Interfaces;
-using Themis.Engine.Mapping;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Providers;
@@ -22,10 +17,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Windows.AI.MachineLearning;
 #endif
 
-/// <summary>Runs the CLI's typed-decision and Engine smoke checks.</summary>
+/// <summary>Runs the CLI's typed-decision smoke checks.</summary>
 internal static class QuickTestRunner
 {
-    private const string MappingKey = "model-tools-quick-test";
     private static readonly string[] ScoreCriteria = ["weak", "strong"];
     private static readonly IJsonWrapper _jsonWrapper = new JsonWrapper();
 
@@ -51,14 +45,14 @@ internal static class QuickTestRunner
         var options = CommandLine.Parse(args);
         options.ValidateAllowedOptions("bundle", "scenario", "device");
 
-        var scenarios = ParseScenarios(options.Get("scenario", "decision,engine"));
+        var scenarios = ParseScenarios(options.Get("scenario", "decision"));
         var device = ParseDevice(options.Get("device", "cpu"));
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug(
                 "Running quick-test scenarios {Scenarios} with device selection {Device}",
                 string.Join(",", scenarios),
                 device);
-        var bundlePath = scenarios.Any(static scenario => scenario is "decision" or "engine")
+        var bundlePath = scenarios.Contains("decision")
             ? ModelArtifactPath.ResolveUnderRoot(
                 options.Required("bundle"),
                 Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH"),
@@ -67,10 +61,10 @@ internal static class QuickTestRunner
         var failures = 0;
         var skipped = 0;
 
-        if (scenarios.Any(static scenario => scenario is "decision" or "engine"))
+        if (scenarios.Contains("decision"))
         {
             var resolvedBundlePath = bundlePath
-                ?? throw new InvalidOperationException("A model bundle is required for decision and Engine checks.");
+                ?? throw new InvalidOperationException("A model bundle is required for decision checks.");
             if (device is "cpu" or "both")
             {
                 var result = await RunDecisionScenariosAsync(
@@ -140,7 +134,7 @@ internal static class QuickTestRunner
         var arguments = new List<string>
         {
             "--bundle", bundlePath,
-            "--scenario", "decision,engine",
+            "--scenario", "decision",
             "--device", device
         };
 
@@ -188,15 +182,6 @@ internal static class QuickTestRunner
                 failures += passed ? 0 : 1;
             }
 
-            if (scenarios.Contains("engine"))
-            {
-                var passed = await RunStepAsync(
-                    $"{deviceName} Engine mapping",
-                    () => RunEngineScenarioAsync(activeProvider, modelId, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
-                successfulChecks += passed ? 1 : 0;
-                failures += passed ? 0 : 1;
-            }
         }
         catch (Exception exception) when (IsExpectedFailure(exception))
         {
@@ -282,41 +267,6 @@ internal static class QuickTestRunner
 #endif
     }
 
-    private static async Task RunEngineScenarioAsync(
-        OnnxDecisionInferenceProvider inferenceProvider,
-        string modelId,
-        CancellationToken cancellationToken)
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton(new ThemisDecisionRouter(
-            inferenceProvider,
-            new DecisionRouterOptions(DefaultModel: modelId)));
-        services.AddThemisEngine();
-        using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
-        {
-            ValidateScopes = true,
-            ValidateOnBuild = true
-        });
-
-        serviceProvider.GetRequiredService<IThemisMapper<QuickTestInput>>()
-            .CreateMap(MappingKey)
-            .ForMember(input => input.Text)
-            .Map((_, text, _) => new ThemisMappingContract<QuickTestInput>(
-                CreateChoiceRequest(text, modelId),
-                "choice"))
-            .Complete();
-
-        await using var scope = serviceProvider.CreateAsyncScope();
-        var result = await scope.ServiceProvider.GetRequiredService<IThemisHandler>()
-            .HandleOneDetailedAsync(
-                new QuickTestInput("Engine quick-test state"),
-                MappingKey,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (result.Answers.Count != 1 || result.Answers[0] is not ChoiceAnswer)
-            throw new InvalidDataException("Engine quick test did not produce one typed choice answer.");
-    }
-
     private static async Task<bool> RunStepAsync(
         string name,
         Func<Task> operation,
@@ -352,19 +302,6 @@ internal static class QuickTestRunner
                     "How strong is the evidence?",
                     JsonElementFactory.Create(_jsonWrapper, ScoreCriteria)),
                 ["noul"] = new(QuestionType.Noul, "Does the statement hold?", default)
-            },
-            modelId);
-
-    private static DecisionRequest CreateChoiceRequest(string state, string modelId) =>
-        new(
-            JsonElementFactory.Create(_jsonWrapper, new { text = state }),
-            "Which option best represents this state?",
-            new Dictionary<string, QuestionDefinition>
-            {
-                ["choice"] = new(
-                    QuestionType.Choice,
-                    "Select the best answer.",
-                    JsonElementFactory.Create(_jsonWrapper, new { first = "first", second = "second" }))
             },
             modelId);
 
@@ -412,13 +349,12 @@ internal static class QuickTestRunner
     private static HashSet<string> ParseScenarios(string value)
     {
         var scenarios = value.Equals("all", StringComparison.OrdinalIgnoreCase)
-            ? new HashSet<string>(["decision", "engine"], StringComparer.OrdinalIgnoreCase)
+            ? new HashSet<string>(["decision"], StringComparer.OrdinalIgnoreCase)
             : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (scenarios.Count == 0 || scenarios.Any(static scenario =>
-                scenario is not "decision" and not "engine"))
+        if (scenarios.Count == 0 || scenarios.Any(static scenario => scenario is not "decision"))
         {
-            throw new ArgumentException("Use '--scenario decision,engine' or '--scenario all'.");
+            throw new ArgumentException("Use '--scenario decision' or '--scenario all'.");
         }
 
         return scenarios;
@@ -493,7 +429,7 @@ internal static class QuickTestRunner
         Console.WriteLine("""
         Quick test usage:
           themis-model-tools quick-test --bundle <directory>
-            [--scenario decision,engine|all] [--device cpu|gpu|both]
+            [--scenario decision|all] [--device cpu|gpu|both]
 
         Examples:
           themis-model-tools quick-test --bundle my-model
@@ -504,6 +440,4 @@ internal static class QuickTestRunner
 
     private sealed record RunResult(int Failures, int Skipped);
 
-    [Mapping]
-    private sealed record QuickTestInput([property: Mapping] string Text);
 }

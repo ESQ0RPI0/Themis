@@ -11,23 +11,22 @@ the `quick-test` command accepts a bundle and selected checks:
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
 dotnet run --project .\examples\Themis.ModelTools -- quick-test `
-  --bundle laya-production --scenario decision,engine --device cpu
+  --bundle laya-production --scenario decision --device cpu
 ```
 
-The default checks exercise typed decision inference and an Engine mapping
-using the same ONNX bundle. `--scenario all` selects both checks.
+The quick test exercises typed decision inference against the ONNX bundle.
+`--scenario all` is an alias for the decision check.
 
-For CPU and GPU decision/Engine parity, run `--device both` with the Windows
-companion CLI. It requires a registered Windows ML GPU and verifies actual GPU
-node execution; a missing GPU is reported as skipped, not as a CPU fallback:
+For CPU and GPU decision parity, run `--device both` with the Windows companion
+CLI. It requires a registered Windows ML GPU and verifies actual GPU node
+execution; a missing GPU is reported as skipped, not as a CPU fallback:
 
 ```powershell
 dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
-  --bundle laya-production --scenario decision,engine --device both
+  --bundle laya-production --scenario decision --device both
 ```
 
-Use `--scenario decision` or `--scenario engine` for an individual check. Both
-checks require an ONNX bundle.
+The decision check requires an ONNX bundle.
 The Windows companion project is `examples/Themis.ModelTools.WinML`.
 
 ## Download permission

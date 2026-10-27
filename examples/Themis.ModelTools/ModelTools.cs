@@ -270,7 +270,7 @@ internal static class ModelTools
           Run without arguments for a guided quick test.
 
         Commands:
-          quick-test [--bundle <directory>] [--scenario decision,engine|all]
+          quick-test [--bundle <directory>] [--scenario decision|all]
                      [--device cpu|gpu|both]
           pack --output <directory> [--source <URL, owner/name, or local directory>]
                [--format rlcd-onnx|rlcd-gguf] [--allow-download true]

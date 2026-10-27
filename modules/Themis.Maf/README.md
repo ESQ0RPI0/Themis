@@ -78,9 +78,8 @@ output is validated even when the client does not enforce the supplied schema.
 The proxy does not replace the host's original client. The host remains
 responsible for general chat generation and any agent tool-selection loop.
 
-Typed application-input mapping is provided by the separate `Themis.Engine`
-project; see the root README for its attributes, runtime criteria, and keyed
-mapping examples.
+Application-input mapping and queued decision handling are outside this
+package and are maintained separately.
 
 ## License
 

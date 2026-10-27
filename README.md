@@ -146,10 +146,10 @@ directly referenced application API.
 See the [GPU and accelerator support matrix](docs/gpu-accelerator-support.md)
 for current provider coverage, unvalidated candidates, and hardware evidence.
 `Themis.Ai.Skills` contains portable instructions only and has no runtime
-assemblies or dependencies. The repository also contains `Themis.Engine`
-(application-input mapping and queued command handling) and `Themis.ModelTools`
-(model packing and local diagnostics). Those projects are not published as
-NuGet packages.
+assemblies or dependencies. The repository also contains `Themis.ModelTools`
+(model packing and local diagnostics), which is not published as a NuGet
+package. Application-input mapping and parameterless tool experiments are
+maintained separately and are not part of Themis.
 
 ### Install agent skills
 
@@ -313,19 +313,6 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory=ModelIntegration"
 ```
 
-The Engine end-to-end tests use the same pinned ONNX bundle and production
-inference registration. They are also categorized as `EngineIntegration`; run
-only those tests with:
-
-```powershell
-dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
-  --artifacts-path .\artifacts `
-  --filter "TestCategory=EngineIntegration"
-```
-
-Deterministic Engine behavior tests that do not require model inference remain
-in the `EngineUnit` category and run with the model-independent suite.
-
 The ONNX integrations cache under `THEMIS_MODEL_PATH` when it is set, or under
 `%LOCALAPPDATA%\Rldc\test-models` otherwise. The full-precision default bundle
 is large. The INT8 test uses a separate smaller bundle and is not described as
@@ -468,104 +455,6 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory=RlcdGgufIntegration"
 ```
 
-## Engine attributes and runtime mappings
-
-Engine attributes control mapping eligibility and execution; they do not
-contain fixed questions or answer options. `[Ignore]` blocks mapping on a
-type or member. `[Mapping]` is a directly usable permissive attribute, and
-custom attributes can derive from the parameterless `PermissiveAttribute`
-base. Mapping callbacks supply the current state and question criteria;
-runtime options and application data are resolved from scoped services.
-
-`[IncludePreviousResults]` on an input type adds all earlier answers from the
-current handler call to each later request. `[RepeatAndAverage(n)]` on a
-member repeats its request and averages numeric `ScoreAnswer` values; repeated
-answers must have matching legends and probability keys. A post-handling
-callback can continue or break the current input sequence without discarding
-later queued commands.
-
-```csharp
-[Mapping]
-[IncludePreviousResults]
-public sealed record Ticket(string Id, string Description)
-{
-    [Mapping]
-    [RepeatAndAverage(3)]
-    public double Urgency { get; init; }
-}
-
-var ticket = new Ticket("T-42", "Customer cannot access the account.");
-services.AddScoped(_ => new TicketTriageOptions(new Dictionary<string, IReadOnlyList<string>>
-{
-    ["queues"] = ["billing", "support"],
-    ["urgency"] = ["low", "medium", "high"]
-}));
-
-services.AddThemis(options =>
-{
-    options.Model = "laya-production";
-    options.DefaultModel = "laya-onnx";
-});
-services.AddThemisEngine();
-
-var mapper = serviceProvider.GetRequiredService<IThemisMapper<Ticket>>();
-mapper.CreateMap("ticket-triage")
-    .ForMember(ticket => ticket.Description)
-    .Map((ticket, description, _, services) =>
-    {
-        var criteria = services.GetRequiredService<TicketTriageOptions>().CriteriaByQuestion;
-        var request = new DecisionRequest(
-            JsonSerializer.SerializeToElement(new { ticket.Id, description }),
-            "Which queue should handle this ticket?",
-            new Dictionary<string, QuestionDefinition>
-            {
-                ["queue"] = new(
-                    QuestionType.Choice,
-                    "Select the best queue.",
-                    JsonSerializer.SerializeToElement(criteria["queues"]))
-            });
-        return new ThemisMappingContract<Ticket>(request, "queue");
-    })
-    .Complete()
-    .ForMember(ticket => ticket.Urgency)
-    .Map((ticket, urgency, _, services) =>
-    {
-        var criteria = services.GetRequiredService<TicketTriageOptions>().CriteriaByQuestion;
-        var request = new DecisionRequest(
-            JsonSerializer.SerializeToElement(new { ticket.Id, ticket.Description, urgency }),
-            "How urgent is this ticket?",
-            new Dictionary<string, QuestionDefinition>
-            {
-                ["urgency"] = new(
-                    QuestionType.Score,
-                    "Rate the urgency.",
-                    JsonSerializer.SerializeToElement(criteria["urgency"]))
-            });
-        return new ThemisMappingContract<Ticket>(request, "urgency");
-    })
-    .Complete();
-
-using var engineScope = serviceProvider.CreateScope();
-var result = await engineScope.ServiceProvider.GetRequiredService<IThemisHandler>()
-    .HandleOneDetailedAsync(ticket, "ticket-triage");
-```
-
-`TicketTriageOptions` is an application-owned scoped service that supplies
-runtime criteria to the mapping callbacks.
-
-Each mapper instance is typed to one input model, and each scenario is started
-with a required key. Complete each property's `.Map(...)` and optional
-`.PreHandling(...)` / `.PostHandling(...)` configuration with `.Complete()`;
-the returned builder can then add another property to the same scenario. A
-supplied call key selects that scenario; behavior rules
-such as history accumulation and score averaging remain enforced. If no call
-key is supplied, the Engine infers a mapping only when exactly one scenario
-is registered for that input type; otherwise, pass the desired key. Mapping
-callbacks can also take an `IServiceProvider` from the active handler scope to
-resolve scoped application data.
-Detailed handler results expose typed input mapping results, each
-`DecisionAnswer`, and its original response.
-
 ### Inference batching
 
 A `DecisionRequest` represents one state and can contain multiple named
@@ -608,15 +497,6 @@ instead.
 This API does not promise that separate states are fused into one model
 execution: providers without a native multi-state batch path receive separate
 inference calls, bounded by `maxConcurrency`.
-
-The `Themis.Engine.Extensions` namespace also exposes
-`HandleIndependentBatchAsync`. Each input gets its own processing scope and
-answer history, so mapping decisions for one input cannot consume another
-input's previous answers. The method returns one ordered success/error
-outcome per input. Use it only for independent inputs;
-`HandleManyAsync` and `HandleDetailedAsync` retain their existing ordered
-sequence semantics for workflows with shared history, hooks, repetitions, or
-break directives.
 
 ## Microsoft Agent Framework
 
@@ -673,9 +553,9 @@ JSON request with the typed decision. It does not create a generative MAF agent
 or its tool-selection loop.
 
 ONNX, Ollama System One, Foundry, and RLCD GGUF providers return typed decision
-answers. They do not generate chat messages or tool calls. `Themis.Engine`
-orchestrates typed decisions; a host generative agent can call the registered
-decision function when an application needs both operations.
+answers. They do not generate chat messages or tool calls. A host generative
+agent can call the registered decision function when an application needs both
+operations.
 
 ## Configure a model
 
@@ -817,21 +697,20 @@ in this repository, so provider registration alone is not a support claim.
 
 ModelTools provides an interactive quick-test flow with no arguments, or
 accepts explicit `quick-test` options. The cross-platform tool exercises
-typed ONNX decisions and the Engine mapping path on CPU; the neighboring
-Windows-targeted tool adds WinML GPU execution and confirms that a GPU
-provider actually ran model nodes:
+typed ONNX decisions; the neighboring Windows-targeted tool adds WinML GPU
+execution and confirms that a GPU provider actually ran model nodes:
 
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
 dotnet run --project .\examples\Themis.ModelTools -- quick-test `
-  --bundle laya-production --scenario decision,engine --device cpu
+  --bundle laya-production --scenario decision --device cpu
 
 dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
-  --bundle laya-production --scenario decision,engine --device gpu
+  --bundle laya-production --scenario decision --device gpu
 ```
 
-Use `--device both` to run the decision and Engine checks on CPU and GPU; a
-missing GPU is reported as skipped, never as a CPU-backed GPU success.
+Use `--device both` to run decision checks on CPU and GPU; a missing GPU is
+reported as skipped, never as a CPU-backed GPU success.
 
 Use the optional service callback to select custom implementations of
 `IDecisionInferenceProvider`, `IModelArtifactSource`,

@@ -14,7 +14,6 @@
     <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Shared\Themis.Inference.Shared.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />
-    <ProjectReference Include="..\..\modules\Themis.Engine\Themis.Engine.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
   </ItemGroup>
