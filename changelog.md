@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Repository docs added <!-- commit:c41ca25d9f68e727d022ac5775306c730cc67398 -->
+
 - [RELEASE] #major: IInferenceProvider removed; General-use chat providers deprecated because of tests instability <!-- commit:fed6b686969e5b733a301e78ebc3b27ce9204ff0 -->
 
 - #patch: Unification of providers registration <!-- commit:932fea933acab68eda0b534b0e958dbce1b2855a -->
