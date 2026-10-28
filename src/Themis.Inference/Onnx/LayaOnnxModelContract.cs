@@ -1,0 +1,1 @@
+namespace Themis.Inference.Onnx;

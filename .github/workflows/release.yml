@@ -1,0 +1,139 @@
+name: NuGet Release
+
+on:
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: nuget-release-master
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      target: ${{ steps.persist.outputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test release version calculation
+        run: python -m unittest discover -s .ci -p 'test_*.py' -v
+      - name: Check framework support policy
+        run: python .ci/check_support_policy.py
+      - name: Process version and changelog directives
+        id: version
+        run: python .ci/release.py process
+      - name: Commit version and changelog updates
+        id: persist
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Directory.Build.targets changelog.md
+          if git diff --cached --quiet; then
+            echo "No version or changelog updates to commit."
+          else
+            git commit -m "ci: update package version and changelog"
+            git push
+          fi
+          echo "target=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment:
+      name: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.target }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build solution
+        run: dotnet build ./Themis.slnx --configuration Release --artifacts-path ./artifacts
+      - name: Run model-independent tests
+        run: >-
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+      - name: Run OpenVINO hardware integration tests (non-blocking preview check)
+        continue-on-error: true
+        run: >-
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory=OpenVINOIntegration"
+      - name: Run Windows ML provider unit tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.WinML/Themis.Tests.WinML.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=WinMLIntegration&TestCategory!=DirectMLIntegration&TestCategory!=QNNIntegration"
+      - name: Run WebGPU provider tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=WebGpuIntegration"
+      - name: Run CUDA provider unit tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.Cuda/Themis.Tests.Cuda.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=CUDAIntegration"
+      - name: Run TensorRT provider unit tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.TensorRT/Themis.Tests.TensorRT.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=TensorRTIntegration"
+      - name: Pack stable and preview NuGet packages
+        env:
+          PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
+        run: python .ci/release.py pack
+      - name: Validate agent skills package
+        run: python .ci/check_agent_skills_package.py ./artifacts/packages
+      - name: Authenticate to NuGet.org
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Publish packages
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
+        run: python .ci/release.py publish
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          RELEASE_TARGET: ${{ needs.plan.outputs.target }}
+        run: python .ci/release.py create-release

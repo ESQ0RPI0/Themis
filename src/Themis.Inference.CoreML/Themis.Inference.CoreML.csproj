@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <ThemisPreviewPackage>true</ThemisPreviewPackage>
+    <Description>Optional Core ML execution-provider integration for Themis ONNX inference.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Themis.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\Themis.Inference\Themis.Inference.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>

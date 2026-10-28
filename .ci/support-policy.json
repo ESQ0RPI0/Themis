@@ -1,0 +1,18 @@
+{
+  "supportLines": [
+    {
+      "targetFramework": "net10.0",
+      "sdk": "10.0.x",
+      "status": "supported"
+    },
+    {
+      "targetFramework": "net10.0-windows10.0.18362.0",
+      "sdk": "10.0.x",
+      "status": "supported"
+    }
+  ],
+  "workflows": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml"
+  ]
+}

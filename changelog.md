@@ -1,0 +1,79 @@
+# Changelog
+
+## Unreleased
+
+- [RELEASE] #patch: Experimental modules moved out of repository. <!-- commit:58a5532968105372b912f15ccbe3671c17e23292 -->
+
+- [RELEASE] #patch: Repository docs added <!-- commit:c41ca25d9f68e727d022ac5775306c730cc67398 -->
+
+- [RELEASE] #major: IInferenceProvider removed; General-use chat providers deprecated because of tests instability <!-- commit:fed6b686969e5b733a301e78ebc3b27ce9204ff0 -->
+
+- #patch: Unification of providers registration <!-- commit:932fea933acab68eda0b534b0e958dbce1b2855a -->
+
+- #major: Ollama default inference provider removed <!-- commit:5747649b9ffea95bc949cf9c10851a143a83f913 -->
+
+- [RELEASE] #patch: Preview packages released <!-- commit:99527be4cf2139749e4ecfbbd17c76c210ece883 -->
+
+- #patch: A bit more information on project structure <!-- commit:db213e22bc8b20cf09708b7e42086a5a21c886cb -->
+
+- [RELEASE] #patch: Fix for Shared module state; Add Shared Artifacts to the models pool <!-- commit:66734e50d0fe222ef803f3720d228746d5e8bc29 -->
+
+- [RELEASE] #major: Obsolete code removed; Small internal restructurization of codebase <!-- commit:ffc2cbeb6af4aead42e4abdf7c7f68f06168bed3 -->
+
+- [RELEASE] #patch: MODULE BATCH RELEASE; docs and README adjusted <!-- commit:b5132234141726a5835d515fcaf1d86e2aaa3854 -->
+
+- #minor : TensorRT module introduced <!-- commit:08800c8c2e8e97300808590769389fd1def998da -->
+
+- #minor : CoreML module introduced <!-- commit:fe38df6344662c959b3b917feeff11744f329df6 -->
+
+- #minor : WebGPU module introduced <!-- commit:35317b5e491881afa1509ca982395596d7bb838e -->
+
+- #minor : QNN module introduced <!-- commit:e29d6888df515d12c2b4dedd4c3e640a82f65da5 -->
+
+- [RELEASE] #minor : MIGraphX module introduced <!-- commit:da16a78d51500210ac7b91b2f377c7e15323efd8 -->
+
+- [RELEASE] #minor: CUDA module introduced <!-- commit:79adc848687ace22d5ea9e11d0932eeb7606a708 -->
+
+- [RELEASE] #patch: doc exeuction provider requirement added; doc for GPUs support <!-- commit:2355dc8560d67989bcf1b04cdc814395821bf0ac -->
+
+- #patch: GGUF module introduced, move out of main Inference module; Shared module introduced for cross-inference settings and functions <!-- commit:6ed6e362c87713cba1e09182d6e3c4f4fade6082 -->
+
+- [RELEASE] #patch: Performance improvements <!-- commit:335c1c105951a1356039f6e76166f47ed95e53a9 -->
+
+- [RELEASE] #patch: Proxy ChatClient for Maf module added <!-- commit:89bdca2ec2e5243aa37be1f7c72f86597ddd22c6 -->
+- #minor: Foundry module introduced; Inference Response contract added for customized clients <!-- commit:03dea9abed1d64d945dcbaae6ccc01e9cb2f438e -->
+
+- #minor : Rlcd 'head' logits support introduced; Update for Decision contract; Engine-level batching introduced <!-- commit:0088420e583ea0a30394de8a272916772dc4bdf8 -->
+
+- #patch : Add custom exceptions <!-- commit:3e2c36e5de4c42d6963c0774971a38b78ed1cce0 -->
+
+- #minor : Reshuffle of project namings, Obsolete markings established for the next MAJOR release; First parameters of 'default' functions moved to settings <!-- commit:d02cbba8b464acdaf650a6fe2aa9141cf9d76e6d -->
+
+- #minor: OpenVINO inference module added <!-- commit:60c0cb41c099f274a35e2691811796b8d5da5a49 -->
+
+- [RELEASE] #minor : Add policies and packages for correct ML integration; Fix 'inconclusivness' in tests; Add new SKILLs; Update support policies for custom implementations <!-- commit:127047e7961b9c2993950b4fabc602ed99129c85 -->
+
+- [RELEASE] #minor: First AI support project added <!-- commit:85400f336d706454b45b9eb657abddc06badb3df -->
+
+- #minor : Maf module moved to work on decision-based providers; Few additional Maf functions added <!-- commit:be452edaf6a509610bf03ad0a84d9465b958aa6f -->
+
+- #patch: Authors section fixed <!-- commit:0e0fc1ec45821875e7351eda36a639489b91f3b4 -->
+- #patch: Add Rlcd background to the project <!-- commit:57c8cbbf264084105be0a0932be7b6b9674dc3d2 -->
+
+- [RELEASE] #major: Renaming of the project complete, all parts updated to move forward <!-- commit:1847dfe994eafca88d357133ee4ab0f7e7a3c4ca -->
+
+- #major: Rename the project, public .NET API, and packages to Themis; see `docs/migrating-from-rldc.md` for breaking consumer migration steps.
+
+- #patch : CI, CD and AI Infrastructure and Governance settings established <!-- commit:0fbd63752ce8226b7a392004989f442cfcf9dbe6 -->
+
+- #patch : Upgrade for package versions, establishing strict upgrade rules for future upgrades <!-- commit:0d19f694f47a8b8c0ecf6aeea8c88563e89e19cb -->
+
+- [RELEASE] #minor: Logging added <!-- commit:2ab62c9e2e045fa1aa3558982eb5a8e222b76457 -->
+- #minor : Concurrency added for providers <!-- commit:01721a292804933a0f2fc307b6e24ad7c1700480 -->
+
+- #minor : Support for multiple tool-calls for MAF provider <!-- commit:d8237082be2bcea4ad06a2f726b753d664bd4ad0 -->
+- #patch : Clarification on tool-call for ONNX and GGUF <!-- commit:4ddc8671609618541bb61a4416df50d65e4f60e8 -->
+
+- #minor : OllamaSharp System One support; Change in general request contract to support wider range of systems. <!-- commit:e027eaefceee005f528eeab06be195f9020bf20e -->
+
+- #minor Extract Ollama project. Add tool-calling and structured output support for general Ollama inference provider. Add streaming support for providers <!-- commit:1af7d6d38f2bc98131a8847ac53e8e9b6153c752 -->

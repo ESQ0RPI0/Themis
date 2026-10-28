@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="Themis.Common.Requests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\..\src\Themis\Themis.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Shared\Themis.Inference.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Foundry\Themis.Inference.Foundry.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.OpenVINO\Themis.Inference.OpenVINO.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.CoreML\Themis.Inference.CoreML.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.MIGraphX\Themis.Inference.MIGraphX.csproj" />
+    <ProjectReference Include="..\..\modules\Themis.Maf\Themis.Maf.csproj" />
+    <ProjectReference Include="..\..\examples\Themis.ModelTools\Themis.ModelTools.csproj" />
+    <ProjectReference Include="..\Themis.TestSupport\Themis.TestSupport.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

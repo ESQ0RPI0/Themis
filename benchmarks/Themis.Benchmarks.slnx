@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="Themis.Benchmarks/Themis.Benchmarks.csproj" />
+    <Project Path="Themis.BenchmarkTests/Themis.BenchmarkTests.csproj" />
+    <Project Path="Themis.BenchmarkTests.WinML/Themis.BenchmarkTests.WinML.csproj" />
+  </Folder>
+</Solution>

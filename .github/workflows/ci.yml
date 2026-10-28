@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check framework support policy
+        run: python .ci/check_support_policy.py
+      - name: Build solution
+        run: dotnet build ./Themis.slnx --configuration Release --artifacts-path ./artifacts
+      - name: Pack WebGPU prototype for validation
+        run: >-
+          dotnet pack ./src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --output ./artifacts/webgpu-prototype-packages
+          --no-build
+      - name: Pack Core ML prototype for validation
+        run: >-
+          dotnet pack ./src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --output ./artifacts/coreml-prototype-packages
+          --no-build
+      - name: Pack TensorRT prototype for validation
+        run: >-
+          dotnet pack ./src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --output ./artifacts/tensorrt-prototype-packages
+          --no-build
+      - name: Pack and validate agent skills package
+        run: |
+          dotnet pack ./supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/packages --no-build
+          python .ci/check_agent_skills_package.py ./artifacts/packages
+      - name: Run model-independent tests
+        run: >-
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+      - name: Run WebGPU provider tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=WebGpuIntegration"
+      - name: Run TensorRT provider tests
+        run: >-
+          dotnet test ./tests/Themis.Tests.TensorRT/Themis.Tests.TensorRT.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory!=TensorRTIntegration"
+      - name: Run OpenVINO hardware integration tests
+        run: >-
+          dotnet test ./tests/Themis.Tests/Themis.Tests.csproj
+          --configuration Release
+          --artifacts-path ./artifacts
+          --filter "TestCategory=OpenVINOIntegration"
+      - name: Test release version calculation
+        run: python -m unittest discover -s .ci -p 'test_*.py' -v

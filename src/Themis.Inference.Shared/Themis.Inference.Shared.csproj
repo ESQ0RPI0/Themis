@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <Description>Shared model artifact, tokenizer, and decision-mapping utilities for Themis inference packages.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Themis.Inference" />
+    <InternalsVisibleTo Include="Themis.Inference.Gguf" />
+    <InternalsVisibleTo Include="Themis.Tests" />
+    <InternalsVisibleTo Include="Themis.ModelTools" />
+    <InternalsVisibleTo Include="Themis.ModelTools.WinML" />
+    <InternalsVisibleTo Include="Themis.TestSupport" />
+    <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.13" />
+    <Compile Include="..\Themis.Inference\ArtifactsAndBundles\InferenceArtifactFile.cs" Link="Artifacts\InferenceArtifactFile.cs" />
+    <Compile Include="..\Themis.Inference\ArtifactsAndBundles\InferenceArtifactSource.cs" Link="Artifacts\InferenceArtifactSource.cs" />
+    <Compile Include="..\Themis.Inference\ArtifactsAndBundles\ModelArtifactPath.cs" Link="Artifacts\ModelArtifactPath.cs" />
+    <Compile Include="..\Themis.Inference\Tokenizers\BpeTokenizerLoader.cs" Link="Tokenizers\BpeTokenizerLoader.cs" />
+    <Compile Include="..\Themis.Inference\Onnx\OnnxDecisionAnswerMapper.cs" Link="Decisions\DecisionAnswerMapper.cs" />
+  </ItemGroup>
+
+</Project>

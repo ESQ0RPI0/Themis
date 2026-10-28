@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Shared\Themis.Inference.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
+  </ItemGroup>
+
+</Project>

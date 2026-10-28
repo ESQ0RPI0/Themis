@@ -1,0 +1,44 @@
+<Solution>
+  <Folder Name="/examples/">
+    <Project Path="examples/Themis.ModelTools/Themis.ModelTools.csproj" />
+    <Project Path="examples/Themis.ModelTools.WinML/Themis.ModelTools.WinML.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Themis.Benchmarks/Themis.Benchmarks.csproj" />
+    <Project Path="benchmarks/Themis.BenchmarkTests/Themis.BenchmarkTests.csproj" />
+    <Project Path="benchmarks/Themis.BenchmarkTests.WinML/Themis.BenchmarkTests.WinML.csproj" />
+  </Folder>
+  <Folder Name="/modules/">
+    <Project Path="modules/Themis.Maf/Themis.Maf.csproj" Id="0a1c56ff-a69f-4791-aee1-e8f3b36e4fc5" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Themis.Common/Themis.Common.csproj" />
+    <Project Path="src/Themis.Core/Themis.Core.csproj" />
+    <Project Path="src/Themis.Inference.Cuda/Themis.Inference.Cuda.csproj" />
+    <Project Path="src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj" />
+    <Project Path="src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj" />
+    <Project Path="src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj" />
+    <Project Path="src/Themis.Inference.QNN/Themis.Inference.QNN.csproj" />
+    <Project Path="src/Themis.Inference.WinML/Themis.Inference.WinML.csproj" />
+    <Project Path="src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj" />
+    <Project Path="src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj" />
+    <Project Path="src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj" />
+    <Project Path="src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj" />
+    <Project Path="src/Themis.Inference.Shared/Themis.Inference.Shared.csproj" />
+    <Project Path="src/Themis.Inference.Gguf/Themis.Inference.Gguf.csproj" />
+    <Project Path="src/Themis.Inference/Themis.Inference.csproj" />
+    <Project Path="src/Themis/Themis.csproj" />
+  </Folder>
+  <Folder Name="/support/">
+    <File Path="README_AI.md" />
+    <Project Path="supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Themis.Tests.WinML/Themis.Tests.WinML.csproj" />
+    <Project Path="tests/Themis.Tests.Cuda/Themis.Tests.Cuda.csproj" />
+    <Project Path="tests/Themis.Tests.TensorRT/Themis.Tests.TensorRT.csproj" />
+    <Project Path="tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj" />
+    <Project Path="tests/Themis.Tests/Themis.Tests.csproj" />
+    <Project Path="tests/Themis.TestSupport/Themis.TestSupport.csproj" />
+  </Folder>
+</Solution>

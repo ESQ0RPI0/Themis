@@ -1,0 +1,32 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Themis.Common;
+
+/// <summary>Defines one typed question and its optional answer criteria.</summary>
+public sealed record QuestionDefinition
+{
+    /// <summary>Creates a question definition.</summary>
+    /// <param name="type">Question answer type.</param>
+    /// <param name="instructions">Instructions presented to the inference provider.</param>
+    /// <param name="criteria">Optional criteria used to select an answer.</param>
+    public QuestionDefinition(QuestionType type, string instructions, JsonElement criteria = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instructions);
+        Type = type;
+        Instructions = instructions;
+        Criteria = criteria;
+    }
+
+    /// <summary>Gets the answer type.</summary>
+    [JsonPropertyName("type")]
+    public QuestionType Type { get; init; }
+
+    /// <summary>Gets the provider instructions.</summary>
+    [JsonPropertyName("instructions")]
+    public string Instructions { get; init; }
+
+    /// <summary>Gets the optional answer criteria.</summary>
+    [JsonPropertyName("criteria")]
+    public JsonElement Criteria { get; init; }
+}
