@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Themis.Common;
 using Themis.Common.Exceptions;
 using Themis.Common.Requests;
@@ -282,6 +283,31 @@ public sealed class ThemisServiceCollectionExtensionsTests
             {
                 ["is_test"] = new(QuestionType.Noul, "Is this a test?")
             })).Model);
+    }
+
+    [TestMethod]
+    public void AddThemisOllamaSystemOneDecisionInference_WhenRegisteredKeyedAndUnkeyed_UsesIndependentConfiguration()
+    {
+        // Arrange
+        var services = new ServiceCollection();
+        services.AddThemisOllamaSystemOneDecisionInference(options =>
+            options.Endpoint = new Uri("http://default.example/"));
+        services.AddThemisOllamaSystemOneDecisionInference(
+            "secondary",
+            options => options.Endpoint = new Uri("http://secondary.example/"));
+        using var provider = services.BuildServiceProvider();
+
+        // Act
+        var unkeyedProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
+        var keyedProvider = provider.GetRequiredKeyedService<IDecisionInferenceProvider>("secondary");
+        var clientFactory = provider.GetRequiredService<IHttpClientFactory>();
+        var unkeyedClient = clientFactory.CreateClient(nameof(OllamaSystemOneDecisionInferenceProvider));
+        var keyedClient = clientFactory.CreateClient("Themis.Ollama:secondary");
+
+        // Assert
+        Assert.AreNotSame(unkeyedProvider, keyedProvider);
+        Assert.AreEqual(new Uri("http://default.example/"), unkeyedClient.BaseAddress);
+        Assert.AreEqual(new Uri("http://secondary.example/"), keyedClient.BaseAddress);
     }
 
     [TestMethod]

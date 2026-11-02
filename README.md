@@ -34,6 +34,8 @@ transitively. Add another package only when you need that integration:
 | `Themis` | The usual starting point: dependency-injection registration and default runtime configuration. |
 | `Themis.Maf` | Typed decision inference through Microsoft.Extensions.AI and Microsoft Agent Framework integrations. |
 | `Themis.Inference.Ollama` | Typed decisions through Ollama's System One API, without ONNX Runtime or tokenizer dependencies. |
+| `Themis.Inference.Remote.Http` | Configurable HTTP transport for a host-provided decision protocol mapper. |
+| `Themis.Inference.Remote.Jev` | Typed decisions through Jev/TypeSafe AI System One using the shared host-configurable HTTP pipeline. |
 | `Themis.Inference.Gguf` | RLCD GGUF decision inference and GGUF packing without ONNX Runtime. |
 | `Themis.Inference.Foundry` | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | `Themis.Inference.WinML` | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
@@ -637,7 +639,10 @@ missing, acquisition fails with actionable registration/local-bundle guidance.
 
 For a non-ONNX provider, register an implementation of
 `IDecisionInferenceProvider` explicitly. Themis does not register a
-deterministic provider in production.
+deterministic provider in production. Provider packages expose keyed overloads;
+custom providers can use `AddThemisKeyedDecisionInferenceProvider`. Existing
+unkeyed registration remains available and can be used alongside keyed
+registrations as the default route.
 
 For typed decisions from a non-ONNX provider, applications can reference
 `Themis.Core` and the selected provider package without registering the default
@@ -645,6 +650,8 @@ ONNX runtime or model-artifact services. Register the shared decision router
 alongside the provider:
 
 ```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Themis.Common.Requests;
 using Themis.Core;
 using Themis.Core.Extensions;
 using Themis.Inference.Ollama.Extensions;
@@ -660,6 +667,81 @@ services.AddThemisOllamaSystemOneDecisionInference(
 This uses the same `ThemisDecisionRouter` path as the default ONNX registration.
 `AddThemis` remains the convenience entry point for applications that want the
 default ONNX services.
+
+Applications can keep the unkeyed provider as their default and register one or
+more independently configured keyed providers. Keys are application-selected
+registration names, not implementation type names, so the same provider
+implementation can be registered more than once with separate endpoints:
+
+```csharp
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Ollama.Extensions;
+
+var services = new ServiceCollection();
+services.AddThemisDecisionRouter(new DecisionRouterOptions("qwen3", MaxLoaded: 2)
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddThemisOllamaSystemOneDecisionInference(
+    options => options.Endpoint = new Uri("http://localhost:11434/"));
+services.AddThemisOllamaSystemOneDecisionInference(
+    "secondary",
+    options => options.Endpoint = new Uri("http://localhost:11435/"));
+
+using var serviceProvider = services.BuildServiceProvider();
+var router = serviceProvider.GetRequiredService<ThemisDecisionRouter>();
+var decisionRequest = new DecisionRequest(
+    JsonSerializer.SerializeToElement(new { customer = "Mina", issue = "duplicate invoice" }),
+    "How should the support team resolve this issue?",
+    new Dictionary<string, QuestionDefinition>
+    {
+        ["action"] = new(QuestionType.Noul, "Should the support team take action?")
+    },
+    model: "qwen3");
+var response = await router.PredictRoutedAsync(
+    new RouteRequest(decisionRequest, "secondary"),
+    CancellationToken.None);
+```
+
+`RouteRequest.ProviderKey` selects the provider registration; the nested
+`DecisionRequest.Model` continues to select a model within that provider.
+Use `PredictRoutedAsync` and `PredictRoutedBatchAsync` for routed envelopes;
+existing `PredictAsync(DecisionRequest)` calls use the unkeyed provider.
+Keyed provider registrations isolate their options and provider-owned clients.
+The router's model-selection options remain shared; set `DecisionRequest.Model`
+when providers use different model identifiers.
+
+For Jev/TypeSafe AI, reference `Themis.Inference.Remote.Jev`; for another HTTP
+decision API, reference `Themis.Inference.Remote.Http` and provide an
+`IRemoteDecisionHttpProtocol` implementation. Both use the shared
+`IDecisionInferenceProvider` contract, while applications remain free to
+implement that provider directly for any transport. Jev registration uses
+`https://api.typesafe.ai/` and reads its API key from `TYPESAFE_API_KEY` by
+default through `AddThemisJevDefaultDecisionInference`. For host-supplied HTTP
+configuration, use `AddThemisJevDecisionInference` with a client configuration
+callback; pass `apiKeyEnvironmentVariableName: null` when the callback also
+supplies authentication. See the
+[`Themis.Inference.Remote.Http`](src/Themis.Inference.Remote.Http/README.md) and
+[`Themis.Inference.Remote.Jev`](src/Themis.Inference.Remote.Jev/README.md)
+package guides for setup and constraints.
+
+```csharp
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Remote.Jev;
+
+services.AddThemisJevDefaultDecisionInference();
+services.AddThemisDecisionRouter(new DecisionRouterOptions("jev-latest")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+```
 
 Windows-targeted applications can opt into Windows ML's execution-provider
 catalog while continuing to use the same ONNX model bundles and inference

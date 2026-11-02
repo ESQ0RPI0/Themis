@@ -8,11 +8,15 @@ namespace Themis.Common;
 /// <param name="Script">Gets the Script value.</param>
 /// <param name="Repository">Gets the Repository value.</param>
 /// <param name="Workflow">Gets the Workflow value.</param>
+/// <param name="ProviderKey">Gets the keyed provider registration used for inference.</param>
 public sealed record RoutingMetadata(
     [property: JsonPropertyName("model")] string Model,
     [property: JsonPropertyName("reason")] string Reason,
     [property: JsonPropertyName("language")] string? Language = null,
     [property: JsonPropertyName("script")] string? Script = null,
     [property: JsonPropertyName("repo")] string? Repository = null,
-    [property: JsonPropertyName("workflow")] string? Workflow = null
+    [property: JsonPropertyName("workflow")] string? Workflow = null,
+    [property: JsonPropertyName("providerKey")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ProviderKey = null
 );

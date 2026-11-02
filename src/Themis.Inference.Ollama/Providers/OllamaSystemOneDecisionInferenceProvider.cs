@@ -20,6 +20,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
     private const int MaximumScoreCriteria = 10;
     private const int MaximumChoiceCriteria = 255;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly string _httpClientName;
     private readonly ILogger<OllamaSystemOneDecisionInferenceProvider> _logger;
 
     /// <summary>Creates a provider that uses the configured Ollama HTTP client factory.</summary>
@@ -28,9 +29,19 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
     public OllamaSystemOneDecisionInferenceProvider(
         IHttpClientFactory httpClientFactory,
         ILogger<OllamaSystemOneDecisionInferenceProvider>? logger = null)
+        : this(httpClientFactory, logger, nameof(OllamaSystemOneDecisionInferenceProvider))
+    {
+    }
+
+    internal OllamaSystemOneDecisionInferenceProvider(
+        IHttpClientFactory httpClientFactory,
+        ILogger<OllamaSystemOneDecisionInferenceProvider>? logger,
+        string httpClientName)
     {
         _httpClientFactory = httpClientFactory
             ?? throw new ArgumentNullException(nameof(httpClientFactory));
+        ArgumentException.ThrowIfNullOrWhiteSpace(httpClientName);
+        _httpClientName = httpClientName;
         _logger = logger ?? NullLogger<OllamaSystemOneDecisionInferenceProvider>.Instance;
     }
 
@@ -71,7 +82,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            using var httpClient = _httpClientFactory.CreateClient(nameof(OllamaSystemOneDecisionInferenceProvider));
+            using var httpClient = _httpClientFactory.CreateClient(_httpClientName);
             var ollamaClient = new OllamaApiClient(httpClient, model);
             var response = await ollamaClient.SystemOneAsync(systemOneRequest, cancellationToken)
                 .ConfigureAwait(false);

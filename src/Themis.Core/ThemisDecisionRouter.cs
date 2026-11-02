@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Themis.Common;
@@ -12,11 +13,13 @@ namespace Themis.Core;
 /// <summary>Routes decision requests and manages loaded decision agents.</summary>
 public sealed class ThemisDecisionRouter
 {
-    private readonly IDecisionInferenceProvider _provider;
+    private readonly IDecisionInferenceProvider? _provider;
+    private readonly IServiceProvider? _keyedServices;
     private readonly DecisionRouterOptions _options;
     private readonly ILogger<ThemisDecisionRouter> _logger;
-    private readonly ConcurrentDictionary<string, ThemisDecisionAgent> _agents = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<string> _usage = [];
+    private readonly ConcurrentDictionary<AgentCacheKey, ThemisDecisionAgent> _agents =
+        new(AgentCacheKeyComparer.Instance);
+    private readonly List<AgentCacheKey> _usage = [];
     private readonly SemaphoreSlim _cacheSemaphore = new(1, 1);
     private int _maxLoaded;
 
@@ -28,11 +31,23 @@ public sealed class ThemisDecisionRouter
         IDecisionInferenceProvider provider,
         DecisionRouterOptions? options = null,
         ILogger<ThemisDecisionRouter>? logger = null)
+        : this(provider ?? throw new ArgumentNullException(nameof(provider)), null, options, logger)
     {
-        _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+    }
+
+    internal ThemisDecisionRouter(
+        IDecisionInferenceProvider? provider,
+        IServiceProvider? keyedServices,
+        DecisionRouterOptions? options = null,
+        ILogger<ThemisDecisionRouter>? logger = null)
+    {
+        _provider = provider;
+        _keyedServices = keyedServices;
         _options = options ?? new();
         _logger = logger ?? NullLogger<ThemisDecisionRouter>.Instance;
-        if (_options.MaxLoaded <= 0) throw new ArgumentOutOfRangeException(nameof(options));
+        if (_options.MaxLoaded <= 0)
+            throw new ArgumentOutOfRangeException(nameof(options));
+
         _maxLoaded = _options.MaxLoaded;
     }
 
@@ -44,7 +59,7 @@ public sealed class ThemisDecisionRouter
             _cacheSemaphore.Wait();
             try
             {
-                return _usage.ToArray();
+                return _usage.Select(static key => key.Model).ToArray();
             }
             finally
             {
@@ -58,17 +73,44 @@ public sealed class ThemisDecisionRouter
     /// <returns>The loaded decision agent.</returns>
     public ThemisDecisionAgent Load(string model)
     {
+        return Load(null, model);
+    }
+
+    /// <summary>Loads or reuses an agent for the provider and model selected by a request.</summary>
+    /// <param name="request">Request identifying the provider and model to load.</param>
+    /// <returns>The loaded decision agent.</returns>
+    public ThemisDecisionAgent LoadRouted(RouteRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var route = RouteRouted(request);
+        return Load(route.ProviderKey, route.Model);
+    }
+
+    private ThemisDecisionAgent Load(string? providerKey, string model)
+    {
         var canonical = _options.RouteUnspecifiedRequestsToDefaultModel
             ? model.Trim()
             : CanonicalModel(model);
+
+        var cacheKey = new AgentCacheKey(providerKey, canonical);
         _cacheSemaphore.Wait();
         try
         {
-            var isNewAgent = !_agents.ContainsKey(canonical);
-            var agent = _agents.GetOrAdd(canonical, value => new ThemisDecisionAgent(value, _provider));
+            var isNewAgent = !_agents.ContainsKey(cacheKey);
+            var agent = _agents.GetOrAdd(
+                cacheKey,
+                key => new ThemisDecisionAgent(key.Model, ResolveProvider(key.ProviderKey)));
             if (isNewAgent && _logger.IsEnabled(LogLevel.Information))
-                _logger.LogInformation("Loaded decision agent for model {ModelId}", canonical);
-            Touch(canonical);
+            {
+                if (providerKey is null)
+                    _logger.LogInformation("Loaded decision agent for model {ModelId}", canonical);
+                else
+                    _logger.LogInformation(
+                        "Loaded decision agent for model {ModelId} using provider {ProviderKey}",
+                        canonical,
+                        providerKey);
+            }
+            Touch(cacheKey);
             Evict();
             return agent;
         }
@@ -109,11 +151,35 @@ public sealed class ThemisDecisionRouter
         _cacheSemaphore.Wait();
         try
         {
-            _agents[canonical] = agent;
+            var key = new AgentCacheKey(null, canonical);
+            _agents[key] = agent;
             _maxLoaded = Math.Max(_maxLoaded, _agents.Count);
             if (_logger.IsEnabled(LogLevel.Information))
                 _logger.LogInformation("Attached decision agent for model {ModelId}", canonical);
-            Touch(canonical);
+            Touch(key);
+            Evict();
+        }
+        finally
+        {
+            _cacheSemaphore.Release();
+        }
+    }
+
+    /// <summary>Associates an existing agent with a routed provider and model.</summary>
+    /// <param name="request">Request identifying the provider and model.</param>
+    /// <param name="agent">Agent to attach.</param>
+    public void AttachRouted(RouteRequest request, ThemisDecisionAgent agent)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(agent);
+        var route = RouteRouted(request);
+        var key = new AgentCacheKey(route.ProviderKey, route.Model);
+        _cacheSemaphore.Wait();
+        try
+        {
+            _agents[key] = agent;
+            _maxLoaded = Math.Max(_maxLoaded, _agents.Count);
+            Touch(key);
             Evict();
         }
         finally
@@ -138,10 +204,33 @@ public sealed class ThemisDecisionRouter
                 return;
             }
 
-            var canonical = CanonicalModel(model);
-            if (_agents.TryRemove(canonical, out _) && _logger.IsEnabled(LogLevel.Information))
-                _logger.LogInformation("Unloaded decision agent for model {ModelId}", canonical);
-            _usage.Remove(canonical);
+            var key = new AgentCacheKey(null, CanonicalModel(model));
+            if (_agents.TryRemove(key, out _) && _logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Unloaded decision agent for model {ModelId}", key.Model);
+            RemoveUsage(key);
+        }
+        finally
+        {
+            _cacheSemaphore.Release();
+        }
+    }
+
+    /// <summary>Unloads the agent associated with a routed provider and model.</summary>
+    /// <param name="request">Request identifying the provider and model to unload.</param>
+    public void UnloadRouted(RouteRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var route = RouteRouted(request);
+        var key = new AgentCacheKey(route.ProviderKey, route.Model);
+        _cacheSemaphore.Wait();
+        try
+        {
+            if (_agents.TryRemove(key, out _) && _logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Unloaded decision agent for model {ModelId} using provider {ProviderKey}",
+                    key.Model,
+                    key.ProviderKey);
+            RemoveUsage(key);
         }
         finally
         {
@@ -150,7 +239,7 @@ public sealed class ThemisDecisionRouter
     }
 
     /// <summary>Routes and evaluates a decision request.</summary>
-    /// <param name="request">Decision request to evaluate.</param>
+    /// <param name="request">Decision request to evaluate using the unkeyed provider.</param>
     /// <param name="cancellationToken">Token used to cancel inference.</param>
     /// <returns>The response with routing metadata.</returns>
     public async Task<DecisionResponse> PredictAsync(DecisionRequest request, CancellationToken cancellationToken = default)
@@ -184,17 +273,78 @@ public sealed class ThemisDecisionRouter
         }
     }
 
+    /// <summary>Routes and evaluates a decision request through the selected provider.</summary>
+    /// <param name="request">Request containing the decision and optional provider key.</param>
+    /// <param name="cancellationToken">Token used to cancel inference.</param>
+    /// <returns>The response with provider and model routing metadata.</returns>
+    public async Task<DecisionResponse> PredictRoutedAsync(RouteRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var route = RouteRouted(request);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug(
+                "Routed decision request to {ModelId} using provider {ProviderKey} and {RoutingReason}",
+                route.Model,
+                route.ProviderKey,
+                route.Reason);
+        try
+        {
+            var response = await Load(route.ProviderKey, route.Model)
+                .PredictAsync(request.Request, cancellationToken)
+                .ConfigureAwait(false);
+            return response with { Routing = route };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Decision inference failed for model {ModelId} using provider {ProviderKey}",
+                route.Model,
+                route.ProviderKey);
+            throw;
+        }
+    }
+
     /// <summary>Evaluates independent decision requests with a bounded number of concurrent provider calls.</summary>
     /// <param name="requests">Decision requests to evaluate in input order.</param>
     /// <param name="maxConcurrency">Maximum number of provider calls active at once; defaults to one.</param>
     /// <param name="cancellationToken">Token used to cancel the batch.</param>
     /// <returns>One ordered result for each input, including request-specific inference errors.</returns>
-    public async Task<IReadOnlyList<DecisionInferenceBatchItemResult>> PredictBatchAsync(
+    public Task<IReadOnlyList<DecisionInferenceBatchItemResult>> PredictBatchAsync(
         IReadOnlyList<DecisionRequest> requests,
         int maxConcurrency = 1,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requests);
+        return PredictBatchCoreAsync(
+            requests.Select(static request => new RouteRequest(request)).ToArray(),
+            maxConcurrency,
+            cancellationToken);
+    }
+
+    /// <summary>Evaluates routed requests with a bounded number of concurrent provider calls.</summary>
+    /// <param name="requests">Routed decision requests to evaluate in input order.</param>
+    /// <param name="maxConcurrency">Maximum number of provider calls active at once; defaults to one.</param>
+    /// <param name="cancellationToken">Token used to cancel the batch.</param>
+    /// <returns>One ordered result for each input, including request-specific inference errors.</returns>
+    public Task<IReadOnlyList<DecisionInferenceBatchItemResult>> PredictRoutedBatchAsync(
+        IReadOnlyList<RouteRequest> requests,
+        int maxConcurrency = 1,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+        return PredictBatchCoreAsync(requests, maxConcurrency, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<DecisionInferenceBatchItemResult>> PredictBatchCoreAsync(
+        IReadOnlyList<RouteRequest> requests,
+        int maxConcurrency,
+        CancellationToken cancellationToken)
+    {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency, nameof(maxConcurrency));
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug(
@@ -206,37 +356,48 @@ public sealed class ThemisDecisionRouter
         for (var index = 0; index < requests.Count; index++)
         {
             ArgumentNullException.ThrowIfNull(requests[index]);
-            routes[index] = Route(requests[index]);
+            routes[index] = RouteRouted(requests[index]);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var models = routes.Select(static route => route.Model)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (models.Length > 0 && _provider is IDecisionInferenceBatchInitializer initializer)
+        foreach (var providerGroup in routes.GroupBy(static route => route.ProviderKey, StringComparer.Ordinal))
         {
-            try
+            var provider = ResolveProvider(providerGroup.Key);
+            if (provider is IDecisionInferenceBatchInitializer initializer)
             {
-                await initializer.PrepareBatchAsync(models, cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(
-                    exception,
-                    "Failed to initialize the decision provider for a batch of {ModelCount} models",
-                    models.Length);
-                throw;
+                var models = providerGroup.Select(static route => route.Model)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                try
+                {
+                    await initializer.PrepareBatchAsync(models, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    if (providerGroup.Key is null)
+                        _logger.LogError(
+                            exception,
+                            "Failed to initialize the decision provider for a batch of {ModelCount} models",
+                            models.Length);
+                    else
+                        _logger.LogError(
+                            exception,
+                            "Failed to initialize the decision provider {ProviderKey} for a batch of {ModelCount} models",
+                            providerGroup.Key,
+                            models.Length);
+                    throw;
+                }
             }
         }
 
         using var concurrencyGate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
         var tasks = Enumerable.Range(0, requests.Count)
             .Select(index => PredictBatchItemAsync(
-                requests[index],
+                requests[index].Request,
                 routes[index],
                 index,
                 concurrencyGate,
@@ -287,6 +448,18 @@ public sealed class ThemisDecisionRouter
         return detected.Script is not "unknown" ? RouteLanguage(detected.Language, "detected language/script", detected) : new(CanonicalModel(_options.DefaultModel), "default", _options.DefaultLanguage);
     }
 
+    /// <summary>Selects a model and provider and explains the routing decision.</summary>
+    /// <param name="request">Routed decision request.</param>
+    /// <returns>Metadata describing the selected provider and model.</returns>
+    public RoutingMetadata RouteRouted(RouteRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Request);
+        if (request.ProviderKey is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderKey);
+        return Route(request.Request) with { ProviderKey = request.ProviderKey };
+    }
+
     private async Task<DecisionInferenceBatchItemResult> PredictBatchItemAsync(
         DecisionRequest request,
         RoutingMetadata route,
@@ -300,7 +473,9 @@ public sealed class ThemisDecisionRouter
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var response = await Load(route.Model).PredictAsync(request, cancellationToken).ConfigureAwait(false);
+                var response = await Load(route.ProviderKey, route.Model)
+                    .PredictAsync(request, cancellationToken)
+                    .ConfigureAwait(false);
                 return new DecisionInferenceBatchItemResult(index, route, response with { Routing = route }, null);
             }
             catch (OperationCanceledException)
@@ -335,22 +510,51 @@ public sealed class ThemisDecisionRouter
     {
         while (_agents.Count > _maxLoaded)
         {
-            var old = _usage.FirstOrDefault();
-            if (old is null)
+            if (_usage.Count == 0)
                 break;
-            _usage.Remove(old);
+            var old = _usage[0];
+            RemoveUsage(old);
             if (_agents.TryRemove(old, out _) && _logger.IsEnabled(LogLevel.Information))
-                _logger.LogInformation(
-                    "Evicted decision agent for model {ModelId} because the cache reached capacity {CacheCapacity}",
-                    old,
-                    _maxLoaded);
+            {
+                if (old.ProviderKey is null)
+                    _logger.LogInformation(
+                        "Evicted decision agent for model {ModelId} because the cache reached capacity {CacheCapacity}",
+                        old.Model,
+                        _maxLoaded);
+                else
+                    _logger.LogInformation(
+                        "Evicted decision agent for model {ModelId} using provider {ProviderKey} because the cache reached capacity {CacheCapacity}",
+                        old.Model,
+                        old.ProviderKey,
+                        _maxLoaded);
+            }
         }
     }
 
-    private void Touch(string model)
+    private void Touch(AgentCacheKey key)
     {
-        _usage.Remove(model);
-        _usage.Add(model);
+        RemoveUsage(key);
+        _usage.Add(key);
+    }
+
+    private void RemoveUsage(AgentCacheKey key)
+    {
+        var index = _usage.FindIndex(existing => AgentCacheKeyComparer.Instance.Equals(existing, key));
+        if (index >= 0)
+            _usage.RemoveAt(index);
+    }
+
+    private IDecisionInferenceProvider ResolveProvider(string? providerKey)
+    {
+        if (providerKey is null)
+            return _provider
+                ?? throw new InvalidOperationException(
+                    "No unkeyed IDecisionInferenceProvider is registered. Supply a provider key in RouteRequest.");
+
+        return (_keyedServices
+                ?? throw new InvalidOperationException(
+                    "This decision router was not created with keyed provider resolution."))
+            .GetRequiredKeyedService<IDecisionInferenceProvider>(providerKey);
     }
 
     private static string? MatchTypedWorkflow(DecisionRequest request)
@@ -383,5 +587,21 @@ public sealed class ThemisDecisionRouter
             "typed" or "typed_decisions" or "themis" or "decisions" or "laya-themis" => "themis",
             var value => value
         };
+    }
+
+    private readonly record struct AgentCacheKey(string? ProviderKey, string Model);
+
+    private sealed class AgentCacheKeyComparer : IEqualityComparer<AgentCacheKey>
+    {
+        public static AgentCacheKeyComparer Instance { get; } = new();
+
+        public bool Equals(AgentCacheKey left, AgentCacheKey right) =>
+            string.Equals(left.ProviderKey, right.ProviderKey, StringComparison.Ordinal) &&
+            string.Equals(left.Model, right.Model, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode(AgentCacheKey key) =>
+            HashCode.Combine(
+                key.ProviderKey is null ? 0 : StringComparer.Ordinal.GetHashCode(key.ProviderKey),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(key.Model));
     }
 }

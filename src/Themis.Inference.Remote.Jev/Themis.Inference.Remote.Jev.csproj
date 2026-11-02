@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ThemisNuGetPackage>true</ThemisNuGetPackage>
+    <Description>Optional Jev System One decision inference adapter using Themis' shared HTTP transport.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
+    <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\Themis.Inference.Remote.Http\Themis.Inference.Remote.Http.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -33,6 +33,10 @@ jobs:
         run: python .ci/check_support_policy.py
       - name: Build solution
         run: dotnet build ./Themis.slnx --configuration Release --artifacts-path ./artifacts
+      - name: Pack remote decision providers for validation
+        run: |
+          dotnet pack ./src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
+          dotnet pack ./src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
       - name: Pack WebGPU prototype for validation
         run: >-
           dotnet pack ./src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj

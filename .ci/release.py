@@ -33,6 +33,8 @@ PACKAGES = (
     ("src/Themis.Inference/Themis.Inference.csproj", "Themis.Inference"),
     ("src/Themis.Inference.Ollama/Themis.Inference.Ollama.csproj", "Themis.Inference.Ollama"),
     ("src/Themis.Inference.Foundry/Themis.Inference.Foundry.csproj", "Themis.Inference.Foundry"),
+    ("src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj", "Themis.Inference.Remote.Http"),
+    ("src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj", "Themis.Inference.Remote.Jev"),
     ("src/Themis.Inference.Gguf/Themis.Inference.Gguf.csproj", "Themis.Inference.Gguf"),
     ("src/Themis/Themis.csproj", "Themis"),
     ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),

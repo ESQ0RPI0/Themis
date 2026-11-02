@@ -38,6 +38,24 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_remote_http_provider_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj",
+                "Themis.Inference.Remote.Http",
+            ),
+            PACKAGES,
+        )
+
+    def test_remote_jev_provider_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj",
+                "Themis.Inference.Remote.Jev",
+            ),
+            PACKAGES,
+        )
+
     def test_agent_skills_package_is_published(self) -> None:
         self.assertIn(
             (

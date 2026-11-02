@@ -1,9 +1,13 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Themis.Common;
 using Themis.Common.Answers;
+using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Core.Interfaces;
 using Themis.Tests.Models;
 
 namespace Themis.Tests;
@@ -45,6 +49,64 @@ public sealed class ThemisDecisionRouterTests
         // Assert
         Assert.HasCount(3, result.Answers);
         Assert.AreEqual("english", result.Model);
+    }
+
+    [TestMethod]
+    public async Task PredictRoutedAsync_WhenProviderIsRegisteredBothKeyedAndUnkeyed_UsesSelectedRegistration()
+    {
+        // Arrange
+        var unkeyedProvider = new BatchTestDecisionInferenceProvider(
+            (_, model, _) => Task.FromResult(CreateProviderResponse(model, 1)));
+        var keyedProvider = new BatchTestDecisionInferenceProvider(
+            (_, model, _) => Task.FromResult(CreateProviderResponse(model, 2)));
+        var services = new ServiceCollection();
+        services.AddSingleton<IDecisionInferenceProvider>(unkeyedProvider);
+        services.AddThemisKeyedDecisionInferenceProvider("secondary", _ => keyedProvider);
+        services.AddThemisDecisionRouter(new DecisionRouterOptions("batch-model", MaxLoaded: 2)
+        {
+            RouteUnspecifiedRequestsToDefaultModel = true
+        });
+        using var serviceProvider = services.BuildServiceProvider();
+        var router = serviceProvider.GetRequiredService<ThemisDecisionRouter>();
+        var decisionRequest = CreateRequest(7);
+
+        // Act
+        var defaultResponse = await router.PredictAsync(decisionRequest, CancellationToken.None);
+        var keyedResponse = await router.PredictRoutedAsync(
+            new RouteRequest(decisionRequest, "secondary"),
+            CancellationToken.None);
+
+        // Assert
+        Assert.AreEqual(1, defaultResponse.Usage.InputTokens);
+        Assert.AreEqual(2, keyedResponse.Usage.InputTokens);
+        Assert.IsNull(defaultResponse.Routing?.ProviderKey);
+        Assert.AreEqual("secondary", keyedResponse.Routing?.ProviderKey);
+        CollectionAssert.AreEqual(new[] { "batch-model", "batch-model" }, router.Loaded.ToArray());
+    }
+
+    [TestMethod]
+    public async Task PredictRoutedAsync_WhenOnlyKeyedProviderIsRegistered_UsesRoutedProvider()
+    {
+        // Arrange
+        var keyedProvider = new BatchTestDecisionInferenceProvider(
+            (_, model, _) => Task.FromResult(CreateProviderResponse(model, 3)));
+        var services = new ServiceCollection();
+        services.AddThemisKeyedDecisionInferenceProvider("secondary", _ => keyedProvider);
+        services.AddThemisDecisionRouter(new DecisionRouterOptions("batch-model")
+        {
+            RouteUnspecifiedRequestsToDefaultModel = true
+        });
+        using var serviceProvider = services.BuildServiceProvider();
+        var router = serviceProvider.GetRequiredService<ThemisDecisionRouter>();
+
+        // Act
+        var response = await router.PredictRoutedAsync(
+            new RouteRequest(CreateRequest(5), "secondary"),
+            CancellationToken.None);
+
+        // Assert
+        Assert.AreEqual(3, response.Usage.InputTokens);
+        Assert.AreEqual("secondary", response.Routing?.ProviderKey);
     }
 
     [TestMethod]
@@ -168,6 +230,39 @@ public sealed class ThemisDecisionRouterTests
             results.Select(result => result.Response?.Model).ToArray());
         Assert.AreEqual(2, maximumActiveCalls);
         Assert.IsTrue(results.All(static result => result.IsSuccess));
+    }
+
+    [TestMethod]
+    public async Task PredictRoutedBatchAsync_WhenRequestsSelectDifferentProviders_UsesEachProviderInOrder()
+    {
+        // Arrange
+        var unkeyedProvider = new BatchTestDecisionInferenceProvider(
+            (_, model, _) => Task.FromResult(CreateProviderResponse(model, 1)));
+        var keyedProvider = new BatchTestDecisionInferenceProvider(
+            (_, model, _) => Task.FromResult(CreateProviderResponse(model, 2)));
+        var services = new ServiceCollection();
+        services.AddSingleton<IDecisionInferenceProvider>(unkeyedProvider);
+        services.AddThemisKeyedDecisionInferenceProvider("secondary", _ => keyedProvider);
+        services.AddThemisDecisionRouter(new DecisionRouterOptions("batch-model", MaxLoaded: 2)
+        {
+            RouteUnspecifiedRequestsToDefaultModel = true
+        });
+        using var serviceProvider = services.BuildServiceProvider();
+        var router = serviceProvider.GetRequiredService<ThemisDecisionRouter>();
+        RouteRequest[] requests =
+        [
+            new(CreateRequest(1)),
+            new(CreateRequest(2), "secondary")
+        ];
+
+        // Act
+        var results = await router.PredictRoutedBatchAsync(requests, maxConcurrency: 2, CancellationToken.None);
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { 0, 1 }, results.Select(result => result.Index).ToArray());
+        CollectionAssert.AreEqual(new[] { 1, 2 }, results.Select(result => result.Response?.Usage.InputTokens).ToArray());
+        Assert.IsNull(results[0].Routing.ProviderKey);
+        Assert.AreEqual("secondary", results[1].Routing.ProviderKey);
     }
 
     [TestMethod]
@@ -312,6 +407,9 @@ public sealed class ThemisDecisionRouterTests
 
     private static DecisionResponse CreateResponse(string responseModel) =>
         new(new Dictionary<string, DecisionAnswer>(), responseModel, new(0, 0));
+
+    private static DecisionResponse CreateProviderResponse(string responseModel, int inputTokens) =>
+        new(new Dictionary<string, DecisionAnswer>(), responseModel, new(inputTokens, 0));
 
     private static void UpdateMaximum(ref int maximum, int candidate)
     {

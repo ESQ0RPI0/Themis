@@ -37,7 +37,8 @@ public static class DecisionRouterServiceCollectionExtensions
             var options = configureOptions(provider)
                 ?? throw new InvalidOperationException("The decision router options factory returned null.");
             return new ThemisDecisionRouter(
-                provider.GetRequiredService<IDecisionInferenceProvider>(),
+                provider.GetService<IDecisionInferenceProvider>(),
+                provider,
                 options,
                 provider.GetService<ILogger<ThemisDecisionRouter>>());
         });

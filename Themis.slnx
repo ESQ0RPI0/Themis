@@ -29,6 +29,10 @@
     <Project Path="src/Themis.Inference/Themis.Inference.csproj" />
     <Project Path="src/Themis/Themis.csproj" />
   </Folder>
+  <Folder Name="/src/Remote/">
+    <Project Path="src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj" />
+    <Project Path="src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj" />
+  </Folder>
   <Folder Name="/support/">
     <File Path="README_AI.md" />
     <Project Path="supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj" />

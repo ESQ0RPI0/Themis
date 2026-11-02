@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Themis.Core.Extensions;
 using Themis.Core.Interfaces;
 using Themis.Inference.Models;
 using Themis.Inference.Providers;
@@ -35,9 +36,47 @@ public static class OllamaServiceCollectionExtensions
         return services;
     }
 
-    private static void ConfigureOllamaClient(IServiceProvider services, HttpClient client)
+    /// <summary>Registers a separately configured keyed Ollama System One decision provider.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Unique key used to resolve this provider.</param>
+    /// <param name="configure">Optional Ollama endpoint configuration.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisOllamaSystemOneDecisionInference(
+        this IServiceCollection services,
+        string serviceKey,
+        Action<OllamaOptions>? configure = null)
     {
-        var endpoint = services.GetRequiredService<IOptions<OllamaOptions>>().Value.Endpoint;
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
+
+        var optionsName = GetOptionsName(serviceKey);
+        var httpClientName = GetHttpClientName(serviceKey);
+        services.AddThemisKeyedDecisionInferenceProvider(serviceKey, provider =>
+            new OllamaSystemOneDecisionInferenceProvider(
+                provider.GetRequiredService<IHttpClientFactory>(),
+                provider.GetService<ILogger<OllamaSystemOneDecisionInferenceProvider>>(),
+                httpClientName));
+        services.AddOptions<OllamaOptions>(optionsName);
+        if (configure is not null)
+            services.Configure(optionsName, configure);
+        services.AddHttpClient(httpClientName, (serviceProvider, client) =>
+            ConfigureOllamaClient(serviceProvider, client, optionsName));
+        return services;
+    }
+
+    private static string GetOptionsName(string serviceKey) => $"Themis.Ollama:{serviceKey}";
+
+    private static string GetHttpClientName(string serviceKey) => $"Themis.Ollama:{serviceKey}";
+
+    private static void ConfigureOllamaClient(IServiceProvider services, HttpClient client) =>
+        ConfigureOllamaClient(services, client, Options.DefaultName);
+
+    private static void ConfigureOllamaClient(
+        IServiceProvider services,
+        HttpClient client,
+        string optionsName)
+    {
+        var endpoint = services.GetRequiredService<IOptionsMonitor<OllamaOptions>>().Get(optionsName).Endpoint;
         if (endpoint is null ||
             !endpoint.IsAbsoluteUri ||
             (endpoint.Scheme is not "http" and not "https") ||
