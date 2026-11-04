@@ -64,3 +64,22 @@ explicitly. The supported .NET target frameworks are unchanged.
 For compatibility-sensitive changes, CI must build all supported targets, run the applicable model-independent tests, retain relevant platform-specific coverage, and test packed package assets where feasible. Report skipped integration tests and any unavailable target/runtime explicitly. Keep vulnerability auditing enabled and treat unresolved high-impact advisories as a release decision.
 
 Update the README and changelog with supported frameworks, prerequisites, package/dependency compatibility changes, breaking behavior, and migration steps. Preserve the existing shared package version and release-directive semantics unless a reviewed release-policy change says otherwise.
+
+## Next major release
+
+The next major release removes Themis-owned conversational generation APIs,
+including `IInferenceProvider`, the llama.cpp chat adapter, and `AddThemisMaf`.
+Use a dedicated chat package for generation. Keep typed RLCD decisions on
+`IDecisionInferenceProvider`; use `AddThemisDecisionMaf` for decision requests
+through `IChatClient`, or `AddThemisDecisionMafProxy` to constrain a host chat
+client to Themis' typed decision contract.
+
+## Package migration
+
+Package IDs, .NET namespaces, public symbols, and model-path environment
+variables differ between earlier releases and the current packages. Previously
+published package IDs remain separate NuGet packages. See the
+[major-version migration notes](#major-version-migration) for removed
+compatibility APIs and data formats. The serialized `extras.rldc` namespace,
+`rldc.usage` chat-usage property, and existing local GGUF artifact directory
+are intentionally retained to preserve data and wire compatibility.

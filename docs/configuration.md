@@ -1,0 +1,347 @@
+# Model configuration and providers
+
+## Configure a model
+
+For an already prepared local ONNX bundle, use its absolute directory. The
+composition root validates the bundle and derives the default route from its
+manifest model ID:
+
+```csharp
+services.AddThemis(options =>
+{
+    options.ModelBundleDirectory = @"E:\models\mattepiu-laya-onnx";
+    options.Rlcd.PromptAndOptionsTokenBudget = 160;
+    options.Rlcd.MaximumTokensPerOption = 40;
+});
+```
+
+The default ONNX provider uses `ThemisOptions.Rlcd` to configure text
+preprocessing. The defaults are a combined 192-token prompt/options budget and
+at most 48 tokens per option. The budget must be at least 16, the per-option
+limit must be between 4 and the combined budget, and the combined budget must
+leave four positions within the bundle's declared sequence length.
+
+Requests without an explicit model use that single bundle, regardless of
+language or task routing. An optional `DefaultModel` or an explicit request
+model must match the bundle's manifest `modelId`; it is not the bundle
+directory name. For example, the RLCD ONNX packer derives
+`modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. This direct-bundle setup does
+not require `THEMIS_MODEL_PATH`.
+
+To resolve a local bundle by name or a prepared Hugging Face bundle by URL,
+continue to use `ThemisOptions.Model`. Local names require `THEMIS_MODEL_PATH` to
+be set to an absolute model-data directory; it is also the root for downloaded
+bundle caches. Provider resolution fails explicitly when it is missing or
+relative; there is no machine-local or application-base fallback. If
+`ThemisOptions.ModelStorageDirectory` is set, it must match this environment
+value. Runtime downloads remain opt-in. Direct `ModelBundleDirectory`
+configuration does not need `THEMIS_MODEL_PATH`.
+
+```powershell
+$env:THEMIS_MODEL_PATH = 'C:\models'
+```
+
+The name resolves to `C:\models\laya-production`, which must contain an
+Themis-compatible `manifest.json` and ONNX bundle. Missing or incompatible
+bundles fail explicitly.
+
+To download a prepared bundle from Hugging Face:
+
+```csharp
+using Themis.Inference.Artifacts;
+
+services.AddThemisHuggingFaceModelDownloader();
+services.AddThemis(options =>
+{
+    options.Model =
+        "https://huggingface.co/my-org/laya-receptron/tree/<commit-sha>";
+    options.HuggingFaceCacheDirectory = "cache";
+    options.AllowModelDownloads = true;
+});
+```
+
+Model downloads are disabled by default. Both downloader registration and
+`AllowModelDownloads = true` are required to fetch remote artifacts; otherwise
+provide a valid local bundle. The optional cache path must stay beneath
+`THEMIS_MODEL_PATH`. Private Hugging
+Face credentials are read only from `HF_TOKEN`; supply the secret through the
+host environment or a secret manager, not source code.
+
+`AllowModelDownloads` permits fetching missing remote artifacts; it does not
+force a download or refresh. A valid cached bundle remains usable without
+network access, and a direct `ModelBundleDirectory` is local-only. Model
+packing uses its independent `ModelPackRequest.AllowDownload` opt-in.
+
+The repository must contain `manifest.json`, the declared ONNX file, tokenizer,
+and any external ONNX data files. The SDK downloads and validates those files
+on a cache miss only when downloads are enabled and an `IModelDownloader` is
+registered; it does not run a preparation script. If the downloader is
+missing, acquisition fails with actionable registration/local-bundle guidance.
+
+For a non-ONNX provider, register an implementation of
+`IDecisionInferenceProvider` explicitly. Themis does not register a
+deterministic provider in production. Provider packages expose keyed overloads;
+custom providers can use `AddThemisKeyedDecisionInferenceProvider`. Existing
+unkeyed registration remains available and can be used alongside keyed
+registrations as the default route.
+
+For typed decisions from a non-ONNX provider, applications can reference
+`Themis.Core` and the selected provider package without registering the default
+ONNX runtime or model-artifact services. Register the shared decision router
+alongside the provider:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Themis.Common.Requests;
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Ollama.Extensions;
+
+services.AddThemisDecisionRouter(new DecisionRouterOptions("nimble")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddThemisOllamaSystemOneDecisionInference(
+    options => options.Endpoint = new Uri("http://localhost:11434/"));
+```
+
+This uses the same `ThemisDecisionRouter` path as the default ONNX registration.
+`AddThemis` remains the convenience entry point for applications that want the
+default ONNX services.
+
+Applications can keep the unkeyed provider as their default and register one or
+more independently configured keyed providers. Keys are application-selected
+registration names, not implementation type names, so the same provider
+implementation can be registered more than once with separate endpoints:
+
+```csharp
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Themis.Common;
+using Themis.Common.Answers;
+using Themis.Common.Requests;
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Ollama.Extensions;
+
+var services = new ServiceCollection();
+services.AddThemisDecisionRouter(new DecisionRouterOptions("qwen3", MaxLoaded: 2)
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+services.AddThemisOllamaSystemOneDecisionInference(
+    options => options.Endpoint = new Uri("http://localhost:11434/"));
+services.AddThemisOllamaSystemOneDecisionInference(
+    "secondary",
+    options => options.Endpoint = new Uri("http://localhost:11435/"));
+
+using var serviceProvider = services.BuildServiceProvider();
+var router = serviceProvider.GetRequiredService<ThemisDecisionRouter>();
+var decisionRequest = new DecisionRequest(
+    JsonSerializer.SerializeToElement(new { customer = "Mina", issue = "duplicate invoice" }),
+    "How should the support team resolve this issue?",
+    new Dictionary<string, QuestionDefinition>
+    {
+        ["action"] = new(QuestionType.Noul, "Should the support team take action?")
+    },
+    model: "qwen3");
+var response = await router.PredictRoutedAsync(
+    new RouteRequest(decisionRequest, "secondary"),
+    CancellationToken.None);
+```
+
+`RouteRequest.ProviderKey` selects the provider registration; the nested
+`DecisionRequest.Model` continues to select a model within that provider.
+Use `PredictRoutedAsync` and `PredictRoutedBatchAsync` for routed envelopes;
+existing `PredictAsync(DecisionRequest)` calls use the unkeyed provider.
+Keyed provider registrations isolate their options and provider-owned clients.
+The router's model-selection options remain shared; set `DecisionRequest.Model`
+when providers use different model identifiers.
+
+For Jev/TypeSafe AI, reference `Themis.Inference.Remote.Jev`; for another HTTP
+decision API, reference `Themis.Inference.Remote.Http` and provide an
+`IRemoteDecisionHttpProtocol` implementation. Both use the shared
+`IDecisionInferenceProvider` contract, while applications remain free to
+implement that provider directly for any transport. Jev registration uses
+`https://api.typesafe.ai/` and reads its API key from `TYPESAFE_API_KEY` by
+default through `AddThemisJevDefaultDecisionInference`. For host-supplied HTTP
+configuration, use `AddThemisJevDecisionInference` with a client configuration
+callback; pass `apiKeyEnvironmentVariableName: null` when the callback also
+supplies authentication. See the
+[`Themis.Inference.Remote.Http`](../src/Themis.Inference.Remote.Http/README.md) and
+[`Themis.Inference.Remote.Jev`](../src/Themis.Inference.Remote.Jev/README.md)
+package guides for setup and constraints.
+
+```csharp
+using Themis.Core;
+using Themis.Core.Extensions;
+using Themis.Inference.Remote.Jev;
+
+services.AddThemisJevDefaultDecisionInference();
+services.AddThemisDecisionRouter(new DecisionRouterOptions("jev-latest")
+{
+    RouteUnspecifiedRequestsToDefaultModel = true
+});
+```
+
+Windows-targeted applications can opt into Windows ML's execution-provider
+catalog while continuing to use the same ONNX model bundles and inference
+contracts:
+
+```csharp
+services.AddThemis(options => options.Model = "laya-production");
+services.AddThemisWinML();
+```
+
+`AddThemisWinML` is available when targeting
+`net10.0-windows10.0.18362.0` or later. Windows ML can download compatible,
+certified GPU or NPU execution providers during the first inference; dynamic
+hardware-specific providers require Windows 11 version 24H2 or later. The
+regular `net10.0` target remains a cross-platform CPU ONNX Runtime path.
+If execution-provider initialization fails, the inference call reports the
+failure instead of silently falling back to CPU.
+
+The optional `Themis.Inference.OpenVINO` package registers the Intel OpenVINO
+plugin for the same ONNX bundles and contracts:
+
+```csharp
+services.AddThemis(options => options.Model = "laya-production");
+services.AddThemisOpenVINO();
+```
+
+By default, `AddThemisOpenVINO()` requires a GPU or NPU and reports an error
+instead of silently falling back to CPU. Pass
+`new InferenceRuntimeConfiguration { ExecutionPreference = InferenceExecutionPreference.PreferAccelerator }`
+to allow ONNX Runtime's default path when no accelerator is available. The
+upstream plugin package supplies native assets for Windows x64 and Linux x64;
+validate the exact model, device, driver, and runtime on each deployment
+target. The integration has not been validated on Intel accelerator hardware
+in this repository, so provider registration alone is not a support claim.
+
+ModelTools provides an interactive quick-test flow with no arguments, or
+accepts explicit `quick-test` options. The cross-platform tool exercises
+typed ONNX decisions; the neighboring Windows-targeted tool adds WinML GPU
+execution and confirms that a GPU provider actually ran model nodes:
+
+```powershell
+$env:THEMIS_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Themis.ModelTools -- quick-test `
+  --bundle laya-production --scenario decision --device cpu
+
+dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
+  --bundle laya-production --scenario decision --device gpu
+```
+
+Use `--device both` to run decision checks on CPU and GPU; a missing GPU is
+reported as skipped, never as a CPU-backed GPU success.
+
+Use the optional service callback to select custom implementations of
+`IDecisionInferenceProvider`, `IModelArtifactSource`,
+`IInferenceRuntimeInitializer`, or other Themis services.
+Custom registrations made in this callback take precedence over Themis defaults:
+
+```csharp
+services.AddThemis(
+    options => options.Model = "my-model",
+    configureServices: registrations =>
+    {
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>();
+        registrations.AddSingleton<IModelArtifactSource, MyArtifactSource>();
+    });
+```
+
+The callback uses standard `IServiceCollection` registration methods, so
+applications can choose their own implementation types, factories, instances,
+and lifetimes.
+
+Model-packer registration is explicit and keyed. Register the built-in ONNX
+packer with `AddThemisOnnxModelPackers()`, the RLCD GGUF packer from
+`Themis.Inference.Gguf` with `AddThemisRlcdGgufModelPacker()`, or register a
+custom `IModelPacker` under its format key; requesting an unregistered key
+fails with a `KeyNotFoundException` rather than selecting an implicit default.
+
+## Prepare an existing ONNX repository
+
+The upstream `receptron/laya-onnx` and `Mattepiu/laya-onnx` repositories are
+valid ONNX distributions but are not Themis bundles because they do not contain
+`manifest.json`. Prepare one once with the C# tool:
+
+```powershell
+$env:THEMIS_MODEL_PATH = 'E:\HuggingFaceModels'
+dotnet run --project .\examples\Themis.ModelTools -- pack `
+  --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
+  --model-file laya.onnx `
+  --tokenizer-file tokenizer.json `
+  --output "$env:THEMIS_MODEL_PATH\mattepiu-laya-onnx" `
+  --sequence-length 512 `
+  --max-options 32 `
+  --allow-download true `
+  --format rlcd-onnx
+```
+
+Hugging Face downloads are opt-in for both model tools and runtime
+acquisition. The `rlcd-gguf` packer prepares the pinned
+`fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
+config; see `examples/Themis.ModelTools/README.md` for offline packing and llama.cpp
+setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` or
+`%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
+Ollama storage.
+
+The command copies the existing ONNX graph, external data, tokenizer, and
+optional calibration configuration, discovers the graph's input/output names,
+calculates hashes, and writes `manifest.json`. It does not convert the model.
+Publish the resulting directory to a versioned Hugging Face repository or
+place it below `ModelStorageDirectory`.
+
+For a fused Laya export named `model.onnx`, pass `--model-file model.onnx
+--config-file rl_agent_config.json`. The packer recognizes the named `logits`
+and `act_logits` outputs and includes the matching `model.onnx.data` sidecar
+when present. Batching is an artifact contract, not a Laya config setting:
+`rlcdModelContract.supportsQuestionBatching` defaults to `false`; set it to
+`true` in the packed manifest only after validating batches larger than one
+against the graph and each claimed execution provider. If the capability is
+disabled, the DirectML path keeps its batch-size-one compatibility override.
+If an action-logits output is present, each answer includes its model-specific
+signal under `extras.laya.actionProbability`; without that output, the Laya
+namespace is omitted. Answer-level `extras` is an arbitrary JSON extension
+point for provider-specific metadata.
+
+Validate a prepared bundle and run choice, score, and noul fixtures:
+
+```powershell
+dotnet run --project .\examples\Themis.ModelTools -- validate `
+  --bundle "$env:THEMIS_MODEL_PATH\mattepiu-laya-onnx"
+```
+
+The C# tool replaces the previous Python importer and validation scripts.
+There is no Python dependency in the runtime or preparation workflow.
+
+The integration-test fixture uses the same public Mattepiu repository at the
+pinned revision above. It downloads the default and INT8 variants on demand,
+then reuses the cached bundles from `THEMIS_MODEL_PATH` or
+`%LOCALAPPDATA%\Rldc\test-models`.
+
+## Bundle contract
+
+Every bundle uses `manifest.json` schema version `1` and declares:
+
+- `runtime: "onnx"`;
+- `contractType`, such as `typed-heads` or `rlcd-v1`;
+- the canonical `rlcdContractType: "rlcd-v1"` discriminator for RLCD bundles;
+- ONNX model and tokenizer paths;
+- contract-specific tensor names and dimensions;
+- declared files with optional SHA-256 and byte-length checks.
+
+The RLCD contract uses `input_ids`, `attention_mask`, `marker_pos`,
+`marker_mask`, and `qtype`, with decision and action outputs. Bundles use
+`rlcdModelContract`; the removed `layaModelContract` and
+`contractType: "laya-v1"` forms must be migrated to `rlcd-v1`. Themis performs
+RLCD inference and maps the marker logits into typed choice, score, and noul
+answers. The optional `supportsQuestionBatching` capability defaults
+to false; enable it only for a batch-validated graph. The optional action head
+is exposed under `extras.laya.actionProbability` on each answer when the ONNX
+graph provides that output. RLCD training is outside Themis.
+
+Raw ONNX, SafeTensors, arbitrary custom Transformers checkpoints, missing
+tokenizers, unsupported contracts, invalid paths, and missing manifests are
+rejected rather than guessed.
