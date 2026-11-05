@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+option csharp_namespace = "Themis.Tests.Inference.RemoteRpc";
+
+package themis.tests.remote;
+
+service DecisionInferenceService {
+  rpc Infer (DecisionInferenceRequest) returns (DecisionInferenceResponse);
+}
+
+message DecisionInferenceRequest {
+  string model = 1;
+  int32 question_count = 2;
+}
+
+message DecisionInferenceResponse {
+  string model = 1;
+  double noul_probability = 2;
+}

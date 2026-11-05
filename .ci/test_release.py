@@ -47,11 +47,29 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_remote_grpc_provider_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.Remote.Grpc/Themis.Inference.Remote.Grpc.csproj",
+                "Themis.Inference.Remote.Grpc",
+            ),
+            PACKAGES,
+        )
+
     def test_remote_jev_provider_package_is_published(self) -> None:
         self.assertIn(
             (
                 "src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj",
                 "Themis.Inference.Remote.Jev",
+            ),
+            PACKAGES,
+        )
+
+    def test_remote_rpc_provider_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj",
+                "Themis.Inference.Remote.Rpc",
             ),
             PACKAGES,
         )

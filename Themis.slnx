@@ -30,8 +30,10 @@
     <Project Path="src/Themis/Themis.csproj" />
   </Folder>
   <Folder Name="/src/Remote/">
+    <Project Path="src/Themis.Inference.Remote.Grpc/Themis.Inference.Remote.Grpc.csproj" />
     <Project Path="src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj" />
     <Project Path="src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj" />
+    <Project Path="src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj" />
   </Folder>
   <Folder Name="/support/">
     <File Path="README_AI.md" />

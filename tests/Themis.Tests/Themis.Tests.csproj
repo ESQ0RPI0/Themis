@@ -9,12 +9,21 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.36.2" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.85.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.12" />
     <PackageReference Include="MSTest" Version="4.5.1" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="Themis.Common.Requests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="Inference\Providers\RemoteRpcDecisionInferenceProviderTests.proto" GrpcServices="Both" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,7 +35,9 @@
     <ProjectReference Include="..\..\src\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Foundry\Themis.Inference.Foundry.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Remote.Http\Themis.Inference.Remote.Http.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Remote.Grpc\Themis.Inference.Remote.Grpc.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Remote.Jev\Themis.Inference.Remote.Jev.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Remote.Rpc\Themis.Inference.Remote.Rpc.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.OpenVINO\Themis.Inference.OpenVINO.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.CoreML\Themis.Inference.CoreML.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.MIGraphX\Themis.Inference.MIGraphX.csproj" />

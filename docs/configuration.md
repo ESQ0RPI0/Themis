@@ -184,6 +184,16 @@ services.AddThemisDecisionRouter(new DecisionRouterOptions("jev-latest")
 });
 ```
 
+For a gRPC decision service using Themis' default protobuf contract, reference
+`Themis.Inference.Remote.Grpc`. It provides a configurable client protocol and a
+server service backed by `ThemisDecisionRouter`; authentication, deadlines,
+interceptors, and transport settings remain host-configured. For another RPC
+framework or wire contract, reference `Themis.Inference.Remote.Rpc` and
+implement `IRemoteDecisionRpcProtocol` using the host's client. See the
+[`gRPC`](../src/Themis.Inference.Remote.Grpc/README.md) and
+[`transport-neutral RPC`](../src/Themis.Inference.Remote.Rpc/README.md)
+package guides.
+
 Windows-targeted applications can opt into Windows ML's execution-provider
 catalog while continuing to use the same ONNX model bundles and inference
 contracts:

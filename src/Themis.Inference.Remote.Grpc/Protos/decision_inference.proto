@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+option csharp_namespace = "Themis.Inference.Remote.Grpc.V1";
+
+package themis.inference.v1;
+
+service ThemisDecisionInference {
+  rpc Infer (DecisionInferenceRequest) returns (DecisionInferenceResponse);
+  rpc InferRouted (RoutedDecisionInferenceRequest) returns (DecisionInferenceResponse);
+}
+
+message RoutedDecisionInferenceRequest {
+  DecisionInferenceRequest request = 1;
+  optional string provider_key = 2;
+}
+
+enum DecisionQuestionType {
+  DECISION_QUESTION_TYPE_UNSPECIFIED = 0;
+  DECISION_QUESTION_TYPE_CHOICE = 1;
+  DECISION_QUESTION_TYPE_SCORE = 2;
+  DECISION_QUESTION_TYPE_NOUL = 3;
+}
+
+message DecisionInferenceRequest {
+  string model = 1;
+  string state_json = 2;
+  string central_question = 3;
+  map<string, DecisionQuestion> questions = 4;
+  optional string task = 5;
+  optional string language = 6;
+  optional string extras_json = 7;
+}
+
+message DecisionQuestion {
+  DecisionQuestionType type = 1;
+  string instructions = 2;
+  optional string criteria_json = 3;
+}
+
+message DecisionInferenceResponse {
+  map<string, DecisionAnswer> answers = 1;
+  string model = 2;
+  DecisionUsage usage = 3;
+  ThemisRoutingMetadata routing = 4;
+}
+
+message DecisionAnswer {
+  oneof answer {
+    NoulAnswer noul = 1;
+    ChoiceAnswer choice = 2;
+    ScoreAnswer score = 3;
+  }
+  optional string extras_json = 4;
+}
+
+message NoulAnswer {
+  double noul = 1;
+  double probability = 2;
+  double confidence = 3;
+}
+
+message ChoiceAnswer {
+  string choice = 1;
+  map<string, double> probabilities = 2;
+  double confidence = 3;
+}
+
+message ScoreAnswer {
+  double score = 1;
+  double expected_score = 2;
+  map<string, double> probabilities = 3;
+  repeated string legend = 4;
+  double confidence = 5;
+}
+
+message DecisionUsage {
+  int32 input_tokens = 1;
+  int32 questions = 2;
+  double latency_milliseconds = 3;
+  optional int32 output_tokens = 4;
+}
+
+message ThemisRoutingMetadata {
+  string model = 1;
+  string reason = 2;
+  optional string language = 3;
+  optional string script = 4;
+  optional string repository = 5;
+  optional string workflow = 6;
+  optional string provider_key = 7;
+}

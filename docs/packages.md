@@ -11,7 +11,9 @@ transitively. Add another package only when you need that integration:
 | [`Themis.Maf`](../modules/Themis.Maf/README.md) | Typed decision inference through Microsoft.Extensions.AI and Microsoft Agent Framework integrations. |
 | [`Themis.Inference.Ollama`](../src/Themis.Inference.Ollama/README.md) | Typed decisions through Ollama's System One API, without ONNX Runtime or tokenizer dependencies. |
 | [`Themis.Inference.Remote.Http`](../src/Themis.Inference.Remote.Http/README.md) | Configurable HTTP transport for a host-provided decision protocol mapper. |
+| [`Themis.Inference.Remote.Grpc`](../src/Themis.Inference.Remote.Grpc/README.md) | Default gRPC decision protocol, client integration, and router-backed server service. |
 | [`Themis.Inference.Remote.Jev`](../src/Themis.Inference.Remote.Jev/README.md) | Typed decisions through Jev/TypeSafe AI System One using the shared host-configurable HTTP pipeline. |
+| [`Themis.Inference.Remote.Rpc`](../src/Themis.Inference.Remote.Rpc/README.md) | Transport-neutral decision provider wrapper for host-supplied RPC clients and protocol adapters. |
 | [`Themis.Inference.Gguf`](../src/Themis.Inference.Gguf/README.md) | RLCD GGUF decision inference and GGUF packing without ONNX Runtime. |
 | [`Themis.Inference.Foundry`](../src/Themis.Inference.Foundry/README.md) | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | [`Themis.Inference.WinML`](../src/Themis.Inference.WinML/README.md) | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
