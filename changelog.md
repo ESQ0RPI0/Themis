@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: RPC support introduced, gRPC default module added <!-- commit:dc7fcf68d4ac3bee42ac98d32d3d9c3a691d59ba -->
+
 - [RELEASE] #minor: HTTP remote provider added, Jev as a first HTTP provider implementation introduced; Added support for keyed registration; Added support for keyed providers in Router <!-- commit:c2751908d53a858efbeaf029d4573e0c0a72b30f -->
 
 - [RELEASE] #patch: Experimental modules moved out of repository. <!-- commit:58a5532968105372b912f15ccbe3671c17e23292 -->
