@@ -52,9 +52,17 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         try
         {
             _bundle = RlcdGgufBundle.Load(bundleDirectory);
-            _tokenizer = ThemisRlcdTokenizer.Load(_bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile));
+            var tokenizerFile = ResolveArtifactPath(
+                configuration.TokenizerFile,
+                _bundle.Manifest.TokenizerFile,
+                nameof(configuration.TokenizerFile));
+            var headFile = ResolveArtifactPath(
+                configuration.HeadFile,
+                _bundle.Manifest.HeadFile,
+                nameof(configuration.HeadFile));
+            _tokenizer = ThemisRlcdTokenizer.Load(_bundle.GetArtifactPath(tokenizerFile));
             _head = new RlcdGgufDecisionHead(
-                _bundle.GetArtifactPath(_bundle.Manifest.HeadFile),
+                _bundle.GetArtifactPath(headFile),
                 _bundle.Manifest.HiddenSize,
                 _bundle.Manifest.HeadLayers);
             if (_logger.IsEnabled(LogLevel.Information))
@@ -208,18 +216,25 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         if (string.IsNullOrWhiteSpace(path))
             path = Environment.GetEnvironmentVariable(RlcdGgufModelPacker.ModelPathEnvironmentVariable);
         if (string.IsNullOrWhiteSpace(path))
-        {
-            path = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Rldc",
-                "models",
-                "laya-gguf");
-        }
+            throw new ThemisConfigurationException(
+                $"Set {RlcdGgufModelPacker.ModelPathEnvironmentVariable} or RlcdGgufOptions.BundleDirectory to an absolute bundle directory.");
 
         if (!Path.IsPathRooted(path))
             throw new ThemisConfigurationException(
                 $"{RlcdGgufModelPacker.ModelPathEnvironmentVariable} must contain an absolute bundle directory path.");
         return Path.GetFullPath(path);
+    }
+
+    private string ResolveArtifactPath(string? configuredPath, string manifestPath, string settingName)
+    {
+        var path = string.IsNullOrWhiteSpace(configuredPath) ? manifestPath : configuredPath;
+        if (!_bundle.Manifest.Files.Any(file => file.Path.Equals(path, StringComparison.Ordinal)))
+        {
+            throw new ThemisConfigurationException(
+                $"RlcdGgufOptions.{settingName} must name an artifact declared in the GGUF bundle manifest.");
+        }
+
+        return path;
     }
 
     private sealed record EmbeddingsRequest(IReadOnlyList<IReadOnlyList<int>> Content);

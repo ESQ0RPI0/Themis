@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Core.Packing;
+using Themis.Inference.Gguf;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Gguf.Runtime;
 
@@ -16,6 +17,10 @@ namespace Themis.Tests;
 [TestClass]
 public sealed class RlcdGgufModelTests
 {
+    private const string ModelFile = "laya-Q8_0.gguf";
+    private const string HeadFile = "laya-head.safetensors";
+    private const string TokenizerFile = "tokenizer.json";
+    private const string ConfigFile = "rl_agent_config.json";
     private string _root = string.Empty;
 
     [TestInitialize]
@@ -111,16 +116,83 @@ public sealed class RlcdGgufModelTests
             Source = source,
             OutputDirectory = "bundle",
             ModelRootDirectory = outputRoot,
-            ModelFile = RlcdGgufModelPacker.DefaultModelFile,
-            ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
+            ModelFile = ModelFile,
+            HeadFile = HeadFile,
+            TokenizerFile = TokenizerFile,
+            ConfigFile = ConfigFile
         });
 
         using var bundle = RlcdGgufBundle.Load(Path.Combine(outputRoot, "bundle"));
         Assert.AreEqual("fixture-laya", bundle.Manifest.ModelId);
-        Assert.AreEqual(RlcdGgufModelPacker.DefaultModelFile, bundle.Manifest.ModelFile);
+        Assert.AreEqual(ModelFile, bundle.Manifest.ModelFile);
         Assert.AreEqual(64, bundle.Manifest.HiddenSize);
         Assert.IsTrue(File.Exists(Path.Combine(outputRoot, "bundle", "rlcd-gguf-manifest.json")));
         Assert.IsFalse(File.Exists(Path.Combine(outputRoot, "bundle", "laya-gguf-manifest.json")));
+    }
+
+    [TestMethod]
+    public async Task RlcdGgufPacker_WhenSourceArtifactsAreNested_FlattensManifestAndFiles()
+    {
+        var source = Path.Combine(_root, "source");
+        var outputRoot = Path.Combine(_root, "output");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(outputRoot);
+        CreateLocalSourceArtifacts(source);
+        MoveFile(source, ModelFile, "models/" + ModelFile);
+        MoveFile(source, HeadFile, "heads/" + HeadFile);
+        MoveFile(source, TokenizerFile, "tokenizers/" + TokenizerFile);
+        MoveFile(source, ConfigFile, "config/" + ConfigFile);
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var packer = new RlcdGgufModelPacker(services);
+
+        await packer.PackAsync(new ModelPackRequest
+        {
+            Source = source,
+            OutputDirectory = "bundle",
+            ModelRootDirectory = outputRoot,
+            ModelFile = "models/" + ModelFile,
+            HeadFile = "heads/" + HeadFile,
+            TokenizerFile = "tokenizers/" + TokenizerFile,
+            ConfigFile = "config/" + ConfigFile
+        });
+
+        var bundlePath = Path.Combine(outputRoot, "bundle");
+        using var bundle = RlcdGgufBundle.Load(bundlePath);
+        Assert.AreEqual(ModelFile, bundle.Manifest.ModelFile);
+        Assert.AreEqual("models/" + ModelFile, bundle.Manifest.Source!.ModelFile);
+        Assert.IsFalse(Directory.EnumerateDirectories(bundlePath).Any());
+    }
+
+    [TestMethod]
+    public async Task RlcdGgufPacker_WhenDefaultsAreConfigured_UsesOptionsMonitorValues()
+    {
+        var source = Path.Combine(_root, "source");
+        var outputRoot = Path.Combine(_root, "output");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(outputRoot);
+        CreateLocalSourceArtifacts(source);
+        var services = new ServiceCollection();
+        services.AddThemisRlcdGgufModelPacker(options =>
+        {
+            options.DefaultModelFile = ModelFile;
+            options.DefaultHeadFile = HeadFile;
+            options.DefaultTokenizerFile = TokenizerFile;
+            options.DefaultConfigFile = ConfigFile;
+            options.SupportedModelFiles = [ModelFile];
+        });
+        using var serviceProvider = services.BuildServiceProvider();
+        var packer = serviceProvider.GetRequiredService<IModelPackerRegistry>()
+            .Get(GgufModelPackerServiceCollectionExtensions.RlcdGgufFormatKey);
+
+        await packer.PackAsync(new ModelPackRequest
+        {
+            Source = source,
+            OutputDirectory = "bundle",
+            ModelRootDirectory = outputRoot
+        });
+
+        using var bundle = RlcdGgufBundle.Load(Path.Combine(outputRoot, "bundle"));
+        Assert.AreEqual(ModelFile, bundle.Manifest.ModelFile);
     }
 
     [TestMethod]
@@ -143,8 +215,10 @@ public sealed class RlcdGgufModelTests
             Source = source,
             OutputDirectory = "bundle",
             ModelRootDirectory = outputRoot,
-            ModelFile = RlcdGgufModelPacker.DefaultModelFile,
-            ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
+            ModelFile = ModelFile,
+            HeadFile = HeadFile,
+            TokenizerFile = TokenizerFile,
+            ConfigFile = ConfigFile
         });
 
         var bundlePath = Path.Combine(outputRoot, "bundle");
@@ -216,7 +290,7 @@ public sealed class RlcdGgufModelTests
         var embedding = Enumerable.Range(0, 64).Select(static value => (float)value).ToArray();
         var originalEmbedding = embedding.ToArray();
         var head = new RlcdGgufDecisionHead(
-            Path.Combine(source, RlcdGgufModelPacker.DefaultHeadFile),
+            Path.Combine(source, HeadFile),
             hiddenSize: 64,
             layerCount: 1);
 
@@ -254,8 +328,10 @@ public sealed class RlcdGgufModelTests
             Source = source,
             OutputDirectory = "bundle",
             ModelRootDirectory = outputRoot,
-            ModelFile = RlcdGgufModelPacker.DefaultModelFile,
-            ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
+            ModelFile = ModelFile,
+            HeadFile = HeadFile,
+            TokenizerFile = TokenizerFile,
+            ConfigFile = ConfigFile
         });
         var handler = new BatchedEmbeddingsHandler();
         using var httpClient = new HttpClient(handler);
@@ -302,10 +378,10 @@ public sealed class RlcdGgufModelTests
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
         {
-            ["laya-Q8_0.gguf"] = "GGUF"u8.ToArray(),
-            ["laya-head.safetensors"] = [1, 2, 3],
-            ["tokenizer.json"] = "{}"u8.ToArray(),
-            ["rl_agent_config.json"] = "{}"u8.ToArray(),
+            [ModelFile] = "GGUF"u8.ToArray(),
+            [HeadFile] = [1, 2, 3],
+            [TokenizerFile] = "{}"u8.ToArray(),
+            [ConfigFile] = "{}"u8.ToArray(),
             ["tokenizer_config.json"] = "{}"u8.ToArray()
         };
         foreach (var (name, content) in files)
@@ -314,10 +390,10 @@ public sealed class RlcdGgufModelTests
         var manifest = new RlcdGgufModelManifest
         {
             ModelId = "rl-agent",
-            ModelFile = "laya-Q8_0.gguf",
-            HeadFile = "laya-head.safetensors",
-            TokenizerFile = "tokenizer.json",
-            ConfigFile = "rl_agent_config.json",
+            ModelFile = ModelFile,
+            HeadFile = HeadFile,
+            TokenizerFile = TokenizerFile,
+            ConfigFile = ConfigFile,
             SequenceLength = 512,
             HeadSequenceLength = 192,
             HiddenSize = 1024,
@@ -341,11 +417,11 @@ public sealed class RlcdGgufModelTests
     private static void CreateLocalSourceArtifacts(string source)
     {
         File.WriteAllBytes(
-            Path.Combine(source, RlcdGgufModelPacker.DefaultModelFile),
+            Path.Combine(source, ModelFile),
             "GGUFfixture"u8.ToArray());
         File.WriteAllText(Path.Combine(source, "tokenizer_config.json"), "{}");
         File.WriteAllText(
-            Path.Combine(source, RlcdGgufModelPacker.DefaultConfigFile),
+            Path.Combine(source, ConfigFile),
             """
             {
               "model_name": "fixture-laya",
@@ -355,7 +431,7 @@ public sealed class RlcdGgufModelTests
             }
             """);
         File.WriteAllText(
-            Path.Combine(source, RlcdGgufModelPacker.DefaultTokenizerFile),
+            Path.Combine(source, TokenizerFile),
             """
             {
               "model": {
@@ -432,7 +508,7 @@ public sealed class RlcdGgufModelTests
         }
 
         var serializedHeader = JsonSerializer.SerializeToUtf8Bytes(header);
-        using var stream = File.Create(Path.Combine(source, RlcdGgufModelPacker.DefaultHeadFile));
+        using var stream = File.Create(Path.Combine(source, HeadFile));
         Span<byte> headerLength = stackalloc byte[sizeof(ulong)];
         BinaryPrimitives.WriteUInt64LittleEndian(headerLength, (ulong)serializedHeader.Length);
         stream.Write(headerLength);
@@ -444,6 +520,15 @@ public sealed class RlcdGgufModelTests
             stream.Write(zeroBuffer[..count]);
             offset -= count;
         }
+    }
+
+    private static void MoveFile(string root, string sourcePath, string targetPath)
+    {
+        var target = Path.Combine(root, targetPath);
+        var targetDirectory = Path.GetDirectoryName(target)
+            ?? throw new InvalidDataException("A test artifact destination has no parent directory.");
+        Directory.CreateDirectory(targetDirectory);
+        File.Move(Path.Combine(root, sourcePath), target);
     }
 
     private sealed class BatchedEmbeddingsHandler : HttpMessageHandler

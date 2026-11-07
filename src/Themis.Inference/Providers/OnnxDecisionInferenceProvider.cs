@@ -7,6 +7,7 @@ using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
+using Themis.Core.Configuration;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Decisions;
 using Themis.Inference.Onnx;
@@ -99,13 +100,15 @@ public sealed class OnnxDecisionInferenceProvider :
     /// <param name="loggerFactory">Optional factory used to create provider and session loggers.</param>
     /// <param name="executionProviderPolicies">Optional provider-specific selection, session, and run policies.</param>
     /// <param name="rlcdInputOptions">Optional token-budget policy for RLCD input preprocessing.</param>
+    /// <param name="providerConfiguration">Optional provider-specific artifact path overrides.</param>
     public OnnxDecisionInferenceProvider(
         InferenceArtifactBundle bundle,
         RunOptions runOptions,
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory,
         IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies,
-        RlcdInputOptions? rlcdInputOptions)
+        RlcdInputOptions? rlcdInputOptions,
+        ThemisProviderConfiguration? providerConfiguration = null)
     {
         _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
         _rlcdInputOptions = rlcdInputOptions ?? new RlcdInputOptions();
@@ -126,8 +129,16 @@ public sealed class OnnxDecisionInferenceProvider :
             if (rlcdModelContract is not null)
                 _rlcdInputOptions.ValidateForSequenceLength(rlcdModelContract.SequenceLength);
 
-            var tokenizerPath = _bundle.GetArtifactPath(_bundle.Manifest.TokenizerFile);
-            var modelPath = _bundle.GetArtifactPath(_bundle.Manifest.OnnxModelFile!);
+            var tokenizerPath = ResolveArtifactPath(
+                _bundle,
+                _bundle.Manifest.TokenizerFile,
+                providerConfiguration,
+                "tokenizerFile");
+            var modelPath = ResolveArtifactPath(
+                _bundle,
+                _bundle.Manifest.OnnxModelFile!,
+                providerConfiguration,
+                "onnxModelFile");
             var freeDimensionOverrides = rlcdModelContract is { SupportsQuestionBatching: false }
                 ? new Dictionary<string, long>(StringComparer.Ordinal)
                 {
@@ -170,7 +181,7 @@ public sealed class OnnxDecisionInferenceProvider :
             runOptions.Dispose();
             _bundle.Dispose();
 
-            if (exception is InvalidDataException or NotSupportedException)
+            if (exception is InvalidDataException or NotSupportedException or ThemisConfigurationException)
                 throw;
             throw new InvalidDataException(
                 $"ONNX model bundle '{_bundle.RootPath}' could not be loaded.",
@@ -626,6 +637,25 @@ public sealed class OnnxDecisionInferenceProvider :
 
     private static bool IsRlcdContract(string contractType) =>
         contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase);
+
+    private static string ResolveArtifactPath(
+        InferenceArtifactBundle bundle,
+        string manifestPath,
+        ThemisProviderConfiguration? providerConfiguration,
+        string configurationProperty)
+    {
+        var configuredPath = providerConfiguration?.GetProperty<string>(configurationProperty);
+        var relativePath = string.IsNullOrWhiteSpace(configuredPath)
+            ? manifestPath
+            : configuredPath;
+        if (!bundle.Manifest.Files.Any(file => file.Path.Equals(relativePath, StringComparison.Ordinal)))
+        {
+            throw new ThemisConfigurationException(
+                $"ONNX provider path '{relativePath}' for '{configurationProperty}' must name an artifact declared in the bundle manifest.");
+        }
+
+        return bundle.GetArtifactPath(relativePath);
+    }
 
     private RlcdOnnxModelContract? GetRlcdModelContract() => _bundle.Manifest.RlcdModelContract;
 

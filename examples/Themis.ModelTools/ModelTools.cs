@@ -112,18 +112,17 @@ internal static class ModelTools
             "revision",
             "sequence-length",
             "max-options",
+            "head-file",
+            "include-file",
+            "exclude-file",
+            "include-extension",
+            "exclude-extension",
             "allow-download");
         var (format, isGguf) = ResolveFormat(options.Get(
             "format",
             Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey));
         var modelRoot = ResolveModelRoot(isGguf);
-        var source = options.Get("source") ??
-                     (isGguf
-                         ? RlcdGgufModelPacker.DefaultRepository
-                         : throw new ArgumentException("Missing required option '--source'."));
-        var defaultRevision = isGguf
-            ? RlcdGgufModelPacker.DefaultRevision
-            : "main";
+        var source = options.Get("source", string.Empty);
         var request = new ModelPackRequest
         {
             Source = source,
@@ -132,22 +131,19 @@ internal static class ModelTools
                 modelRoot,
                 isGguf ? RlcdGgufModelPacker.ModelPathEnvironmentVariable : "THEMIS_MODEL_PATH"),
             ModelRootDirectory = modelRoot,
-            ModelFile = options.Get(
-                "model-file",
-                isGguf
-                    ? RlcdGgufModelPacker.DefaultModelFile
-                    : "laya.onnx"),
+            ModelFile = options.Get("model-file", string.Empty),
+            HeadFile = options.Get("head-file"),
             TokenizerFile = options.Get("tokenizer-file", "tokenizer.json"),
-            ConfigFile = options.Get(
-                "config-file",
-                isGguf
-                    ? RlcdGgufModelPacker.DefaultConfigFile
-                    : "laya_config.json"),
+            ConfigFile = options.Get("config-file", string.Empty),
             ExternalDataFiles = options.GetMany("external-data-file").ToArray(),
-            Revision = options.Get("revision", defaultRevision),
-            SequenceLength = options.GetInt("sequence-length", 512),
-            MaxOptions = options.GetInt("max-options", 32),
-            AllowDownload = options.GetBool("allow-download", false)
+            Revision = options.Get("revision", string.Empty),
+            SequenceLength = options.GetOptionalInt("sequence-length"),
+            MaxOptions = options.GetOptionalInt("max-options"),
+            AllowDownload = options.GetBool("allow-download", false),
+            IncludeFileNames = options.GetMany("include-file").ToArray(),
+            ExcludeFileNames = options.GetMany("exclude-file").ToArray(),
+            IncludeExtensions = options.GetMany("include-extension").ToArray(),
+            ExcludeExtensions = options.GetMany("exclude-extension").ToArray()
         };
         var registrations = new ServiceCollection()
             .AddThemisOnnxModelPackers();

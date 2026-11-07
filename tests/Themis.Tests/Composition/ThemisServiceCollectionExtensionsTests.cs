@@ -5,6 +5,7 @@ using Themis.Common;
 using Themis.Common.Exceptions;
 using Themis.Common.Requests;
 using Themis.Core;
+using Themis.Core.Configuration;
 using Themis.Core.Extensions;
 using Themis.Core.Interfaces;
 using Themis.Inference;
@@ -81,6 +82,36 @@ public sealed class ThemisServiceCollectionExtensionsTests
 
             Assert.ThrowsExactly<ThemisConfigurationException>(
                 () => provider.GetRequiredService<ThemisDecisionRouter>());
+        }
+        finally
+        {
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void AddThemis_WhenOnnxModelPathOverrideIsNotDeclared_ThrowsThemisConfigurationException()
+    {
+        var bundleDirectory = CreateBundle("mattepiu-laya-onnx");
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddThemis(options =>
+            {
+                options.ModelBundleDirectory = bundleDirectory;
+                options.Providers[ThemisOptions.DefaultOnnxProviderConfigurationKey] =
+                    new ThemisProviderConfiguration
+                    {
+                        Properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["onnxModelFile"] = "missing.onnx"
+                        }
+                    };
+            });
+            using var provider = services.BuildServiceProvider();
+
+            Assert.ThrowsExactly<ThemisConfigurationException>(
+                () => provider.GetRequiredService<IDecisionInferenceProvider>());
         }
         finally
         {
@@ -224,7 +255,7 @@ public sealed class ThemisServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddThemis_WhenRlcdBudgetExceedsBundleContract_ThrowsInvalidDataException()
+    public void AddThemis_WhenRlcdBudgetExceedsBundleContract_ThrowsThemisConfigurationException()
     {
         var bundleDirectory = CreateRlcdBundle(512);
         try
@@ -237,9 +268,8 @@ public sealed class ThemisServiceCollectionExtensionsTests
             });
             using var provider = services.BuildServiceProvider();
 
-            var exception = Assert.ThrowsExactly<InvalidDataException>(
+            Assert.ThrowsExactly<ThemisConfigurationException>(
                 () => provider.GetRequiredService<IDecisionInferenceProvider>());
-            Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
         }
         finally
         {

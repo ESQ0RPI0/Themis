@@ -34,6 +34,76 @@ can be packed without registering a downloader when the selected packer
 supports local inputs; the built-in GGUF packer accepts a local artifact
 directory.
 
+RLCD ONNX packing supports app-configured defaults through
+`RlcdOnnxPackerOptions`. Bind a section or set the defaults in the registration
+callback:
+
+```csharp
+using Themis.Inference.Onnx;
+
+services.Configure<RlcdOnnxPackerOptions>(
+    configuration.GetSection("RlcdOnnxPacker"));
+services.AddThemisOnnxModelPackers();
+```
+
+```json
+{
+  "RlcdOnnxPacker": {
+    "defaultRepository": "owner/model",
+    "defaultRevision": "release-1",
+    "defaultModelFile": "model.onnx",
+    "defaultTokenizerFile": "tokenizer.json",
+    "defaultConfigFile": "model-config.json",
+    "defaultSequenceLength": 512,
+    "defaultMaxOptions": 32,
+    "externalDataFiles": ["weights/model.bin"],
+    "includeExtensions": [".onnx", ".json", ".bin"],
+    "excludeFileNames": ["README.md"]
+  }
+}
+```
+
+Non-empty `ModelPackRequest` values override configured string/list/numeric
+defaults; a Hugging Face revision embedded in a `/tree/` or `/resolve/` source
+URL remains authoritative. Explicit request filters replace the configured
+filter of the same category.
+The ONNX graph's external-data references take precedence over configured
+external-data files; those files are used when the graph does not declare any.
+Sequence length and option width can be configured as defaults but remain
+per-request overrides and are still validated against the model graph and
+written into the manifest. Options are captured when the singleton packer is
+first resolved; updating the options monitor does not alter an already-created
+packer.
+
+Hugging Face acquisition flattens selected repository files into the bundle
+root. `ThemisOptions.HuggingFaceIncludeFileNames`,
+`HuggingFaceExcludeFileNames`, `HuggingFaceIncludeExtensions`, and
+`HuggingFaceExcludeExtensions` filter by basename or exact repository-relative
+path and extension; exclusions take precedence. Required manifest artifacts
+cannot be excluded, and selected files with colliding basenames are rejected.
+The downloaded manifest paths and hashes are updated, including ONNX external
+data locations. ONNX role overrides are configured under the `onnx` provider
+key (`tokenizerFile` and `onnxModelFile`) and must refer to manifest-declared
+files. These configuration values are read when services/providers are
+created; changing options does not reload existing sessions.
+
+The GGUF packer's repository, revision, role filenames, optional supporting
+files, model-file allowlist, and file filters are configurable through
+`RlcdGgufPackerOptions`. Register configuration from an application section
+before resolving the packer:
+
+```csharp
+services.Configure<RlcdGgufPackerOptions>(
+    configuration.GetSection("RlcdGgufPacker"));
+services.AddThemisRlcdGgufModelPacker();
+```
+
+Only format and model-contract requirements remain intrinsic: the selected
+GGUF backbone, safetensors head, tokenizer, and configuration must be present
+and pass validation. The packer does not impose a repository, revision,
+filename allowlist, or Laya file defaults when these options and the
+`ModelPackRequest` do not supply them.
+
 ## RLCD GGUF decisions
 
 Use `Themis.Inference.Gguf` and `Themis.Inference.Gguf.Runtime` for new GGUF

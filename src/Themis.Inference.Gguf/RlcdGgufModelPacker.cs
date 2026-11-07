@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using Themis.Common.Exceptions;
 using Themis.Core;
 using Themis.Core.Packing;
@@ -12,68 +13,60 @@ namespace Themis.Inference.Gguf.Runtime;
 
 internal sealed class RlcdGgufModelPacker(
     IServiceProvider services,
-    ILogger<RlcdGgufModelPacker>? logger = null) : IModelPacker
+    ILogger<RlcdGgufModelPacker>? logger = null,
+    IOptionsMonitor<RlcdGgufPackerOptions>? packerOptions = null) : IModelPacker
 {
     internal const string DefaultFormatKey = "rlcd-gguf";
-    internal const string DefaultRepository = "fr0stbit3/laya-gguf";
-    internal const string DefaultRevision = "ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c";
-    internal const string DefaultModelFile = "laya-Q8_0.gguf";
-    internal const string DefaultHeadFile = "laya-head.safetensors";
-    internal const string DefaultTokenizerFile = "tokenizer.json";
-    internal const string DefaultConfigFile = "rl_agent_config.json";
     internal const string ModelPathEnvironmentVariable = "THEMIS_RLCD_GGUF_MODEL_PATH";
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         WriteIndented = true
     };
 
-    private static readonly string[] RequiredSupportingFiles =
-    [
-        DefaultHeadFile,
-        "tokenizer_config.json"
-    ];
-    private static readonly HashSet<string> SupportedModelFiles = new(StringComparer.Ordinal)
-    {
-        "laya-F16.gguf",
-        "laya-Q8_0.gguf",
-        "laya-Q6_K.gguf",
-        "laya-Q4_K_M.gguf"
-    };
-
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
     private readonly ILogger<RlcdGgufModelPacker> _logger = logger ?? NullLogger<RlcdGgufModelPacker>.Instance;
+    private readonly RlcdGgufPackerOptions _options = packerOptions?.CurrentValue ?? new();
 
     public string FormatKey => DefaultFormatKey;
 
     public async Task PackAsync(ModelPackRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.Source);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.OutputDirectory);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.TokenizerFile);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.ConfigFile);
+        var source = string.IsNullOrWhiteSpace(request.Source)
+            ? _options.DefaultRepository
+            : request.Source;
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        var revision = string.IsNullOrWhiteSpace(request.Revision)
+            ? _options.DefaultRevision ?? "main"
+            : request.Revision;
+        var modelFile = SelectValue(request.ModelFile, _options.DefaultModelFile, "model file");
+        var headFile = SelectValue(request.HeadFile, _options.DefaultHeadFile, "head file");
+        var tokenizerFile = SelectValue(request.TokenizerFile, _options.DefaultTokenizerFile, "tokenizer file");
+        var configFile = SelectValue(request.ConfigFile, _options.DefaultConfigFile, "configuration file");
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(
                 "Packing RLCD GGUF bundle with model file {ModelFile} at revision {Revision}",
-                request.ModelFile,
-                request.Revision);
-        var modelFile = request.ModelFile;
-        if (!SupportedModelFiles.Contains(modelFile))
-            throw new ArgumentException(
-                $"The RLCD GGUF packer supports: {string.Join(", ", SupportedModelFiles)}.",
-                nameof(request));
-        var requiredFiles = RequiredSupportingFiles.Prepend(modelFile).ToArray();
-        var tokenizerFile = request.TokenizerFile;
-        var configFile = request.ConfigFile;
-        requiredFiles = requiredFiles
+                modelFile,
+                revision);
+        if (_options.SupportedModelFiles.Count > 0 &&
+            !_options.SupportedModelFiles.Contains(modelFile, StringComparer.Ordinal))
+        {
+            throw new ThemisConfigurationException(
+                $"GGUF model file '{modelFile}' is not in the configured supportedModelFiles list.");
+        }
+
+        var requiredFiles = _options.RequiredSupportingFiles
+            .Concat(request.AdditionalRequiredFiles)
+            .Append(modelFile)
+            .Append(headFile)
             .Append(tokenizerFile)
             .Append(configFile)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
         var modelRoot = request.ModelRootDirectory ??
-                        Environment.GetEnvironmentVariable(ModelPathEnvironmentVariable) ??
-                        GetDefaultModelRoot();
+                        Environment.GetEnvironmentVariable(ModelPathEnvironmentVariable);
         if (!Path.IsPathRooted(modelRoot))
         {
             throw new ThemisConfigurationException(
@@ -85,64 +78,69 @@ internal sealed class RlcdGgufModelPacker(
             modelRoot,
             ModelPathEnvironmentVariable);
         Directory.CreateDirectory(output);
-        var isLocal = Directory.Exists(request.Source);
+        var isLocal = Directory.Exists(source);
         ModelArtifactReference? reference = null;
         IReadOnlyCollection<string> repositoryFiles;
+        var includeNames = _options.IncludeFileNames.Concat(request.IncludeFileNames).ToArray();
+        var includeExtensions = _options.IncludeExtensions.Concat(request.IncludeExtensions).ToArray();
+        var excludeNames = _options.ExcludeFileNames.Concat(request.ExcludeFileNames).ToArray();
+        var excludeExtensions = _options.ExcludeExtensions.Concat(request.ExcludeExtensions).ToArray();
+        IReadOnlyDictionary<string, string> flatPathMap;
         if (isLocal)
         {
-            var localRoot = Path.GetFullPath(request.Source);
+            var localRoot = Path.GetFullPath(source);
             repositoryFiles = Directory
-                .EnumerateFiles(localRoot, "*", SearchOption.TopDirectoryOnly)
-                .Select(static path => new FileInfo(path).Name)
+                .EnumerateFiles(localRoot, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(localRoot, path).Replace('\\', '/'))
                 .ToArray();
-            requiredFiles = requiredFiles
-                .Concat(ModelLicenseNoticeFiles.Select(repositoryFiles))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
-            foreach (var file in requiredFiles)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var sourcePath = ResolveLocalFile(localRoot, file);
-                var targetPath = ResolveOutputFile(output, file);
-                if (!string.Equals(sourcePath, targetPath, StringComparison.OrdinalIgnoreCase))
-                    File.Copy(sourcePath, targetPath, overwrite: true);
-            }
+            EnsureRequiredFilesExist(requiredFiles, repositoryFiles, "local model directory");
+            flatPathMap = CreateFlatPathMap(
+                requiredFiles.Concat(ModelLicenseNoticeFiles.Select(repositoryFiles)),
+                includeNames,
+                includeExtensions,
+                excludeNames,
+                excludeExtensions);
+            EnsureNoRequiredFilesFiltered(requiredFiles, flatPathMap);
+            CopySelectedFiles(localRoot, output, flatPathMap, cancellationToken);
         }
         else
         {
             ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
             var downloader = ModelDownloaderResolution.Resolve(_services);
             reference = HuggingFaceModelReferenceParser.Parse(
-                request.Source,
-                string.Equals(request.Revision, "main", StringComparison.Ordinal)
-                    ? DefaultRevision
-                    : request.Revision);
+                source,
+                revision);
             repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
-            requiredFiles = requiredFiles
-                .Concat(ModelLicenseNoticeFiles.Select(repositoryFiles))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
-            foreach (var file in requiredFiles)
+            EnsureRequiredFilesExist(requiredFiles, repositoryFiles, reference.RepositoryId);
+            flatPathMap = CreateFlatPathMap(
+                requiredFiles.Concat(ModelLicenseNoticeFiles.Select(repositoryFiles)),
+                includeNames,
+                includeExtensions,
+                excludeNames,
+                excludeExtensions);
+            EnsureNoRequiredFilesFiltered(requiredFiles, flatPathMap);
+            foreach (var (sourcePath, targetName) in flatPathMap)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!repositoryFiles.Contains(file, StringComparer.Ordinal))
-                    throw new InvalidDataException(
-                        $"Hugging Face repository '{reference.RepositoryId}' is missing required file '{file}'.");
                 await downloader.DownloadFileAsync(
                     reference,
-                    file,
-                    ResolveOutputFile(output, file),
+                    sourcePath,
+                    Path.Combine(output, targetName),
                     cancellationToken).ConfigureAwait(false);
             }
         }
 
-        ValidateGgufFile(Path.Combine(output, modelFile));
-        var tensorFile = SafeTensorFile.Load(Path.Combine(output, DefaultHeadFile), readFloat32Tensors: false);
+        var modelTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(modelFile)];
+        var headTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(headFile)];
+        var tokenizerTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(tokenizerFile)];
+        var configTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(configFile)];
+        ValidateGgufFile(Path.Combine(output, modelTarget));
+        var tensorFile = SafeTensorFile.Load(Path.Combine(output, headTarget), readFloat32Tensors: false);
         var modelConfig = ReadHeadConfiguration(tensorFile);
         ValidateHeadTensors(tensorFile, modelConfig);
-        _ = ThemisRlcdTokenizer.Load(Path.Combine(output, tokenizerFile));
+        _ = ThemisRlcdTokenizer.Load(Path.Combine(output, tokenizerTarget));
         using var externalConfig = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(output, configFile), cancellationToken)
+            await File.ReadAllTextAsync(Path.Combine(output, configTarget), cancellationToken)
                 .ConfigureAwait(false));
         ValidateConfigConsistency(externalConfig.RootElement, modelConfig);
 
@@ -150,19 +148,21 @@ internal sealed class RlcdGgufModelPacker(
         {
             ModelId = externalConfig.RootElement.TryGetProperty("model_name", out var modelName) &&
                       modelName.ValueKind is JsonValueKind.String
-                ? modelName.GetString() ?? "laya"
-                : "laya",
-            ModelFile = modelFile,
-            HeadFile = DefaultHeadFile,
-            TokenizerFile = tokenizerFile,
-            ConfigFile = configFile,
+                ? modelName.GetString() ?? reference?.RepositoryId.Split('/').Last() ?? Path.GetFileName(output)
+                : reference?.RepositoryId.Split('/').Last() ?? Path.GetFileName(output),
+            ModelFile = modelTarget,
+            HeadFile = headTarget,
+            TokenizerFile = tokenizerTarget,
+            ConfigFile = configTarget,
             SequenceLength = modelConfig.SequenceLength,
             HeadSequenceLength = modelConfig.HeadSequenceLength,
             HiddenSize = modelConfig.HiddenSize,
             HeadLayers = modelConfig.HeadLayers,
             Temperature = modelConfig.Temperature,
             TemperatureByOptions = modelConfig.TemperatureByOptions,
-            Files = requiredFiles.Select(file => CreateFileEntry(output, file)).ToArray(),
+            Files = flatPathMap.Values.Distinct(StringComparer.Ordinal)
+                .Select(file => CreateFileEntry(output, file))
+                .ToArray(),
             Source = new InferenceArtifactSource
             {
                 RepositoryId = reference?.RepositoryId ?? "local",
@@ -183,12 +183,75 @@ internal sealed class RlcdGgufModelPacker(
                 manifest.Files.Count);
     }
 
-    private static string GetDefaultModelRoot() =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Rldc",
-            "models",
-            "laya-gguf");
+    private static string SelectValue(string? requested, string? configuredDefault, string role)
+    {
+        var value = string.IsNullOrWhiteSpace(requested) ? configuredDefault : requested;
+        return string.IsNullOrWhiteSpace(value)
+            ? throw new ThemisConfigurationException(
+                $"Configure the GGUF packer's {role} in RlcdGgufPackerOptions or ModelPackRequest.")
+            : value;
+    }
+
+    private static void EnsureRequiredFilesExist(
+        IEnumerable<string> requiredFiles,
+        IReadOnlyCollection<string> repositoryFiles,
+        string repositoryDescription)
+    {
+        var normalizedFiles = repositoryFiles
+            .Select(ModelArtifactFileSelection.NormalizeRepositoryPath)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var requiredFile in requiredFiles)
+        {
+            var normalizedRequired = ModelArtifactFileSelection.NormalizeRepositoryPath(requiredFile);
+            if (!normalizedFiles.Contains(normalizedRequired))
+            {
+                throw new InvalidDataException(
+                    $"Model source '{repositoryDescription}' is missing required file '{requiredFile}'.");
+            }
+        }
+    }
+
+    private static IReadOnlyDictionary<string, string> CreateFlatPathMap(
+        IEnumerable<string> paths,
+        IReadOnlyCollection<string> includeNames,
+        IReadOnlyCollection<string> includeExtensions,
+        IReadOnlyCollection<string> excludeNames,
+        IReadOnlyCollection<string> excludeExtensions) =>
+        ModelArtifactFileSelection.CreateFlatPathMap(
+            paths,
+            includeNames,
+            includeExtensions,
+            excludeNames,
+            excludeExtensions);
+
+    private static void EnsureNoRequiredFilesFiltered(
+        IEnumerable<string> requiredFiles,
+        IReadOnlyDictionary<string, string> flatPathMap)
+    {
+        var excluded = requiredFiles.FirstOrDefault(file =>
+            !flatPathMap.ContainsKey(ModelArtifactFileSelection.NormalizeRepositoryPath(file)));
+        if (excluded is not null)
+        {
+            throw new ThemisConfigurationException(
+                $"The configured model file filter excludes required artifact '{excluded}'.");
+        }
+    }
+
+    private static void CopySelectedFiles(
+        string localRoot,
+        string outputRoot,
+        IReadOnlyDictionary<string, string> flatPathMap,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (sourcePath, targetName) in flatPathMap)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var source = ResolveLocalFile(localRoot, sourcePath);
+            var target = Path.Combine(outputRoot, targetName);
+            if (!string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+                File.Copy(source, target, overwrite: true);
+        }
+    }
 
     private static string ResolveLocalFile(string root, string relativePath)
     {
@@ -198,15 +261,6 @@ internal sealed class RlcdGgufModelPacker(
             throw new InvalidDataException($"Unsafe local RLCD GGUF file path '{relativePath}'.");
         if (!File.Exists(fullPath))
             throw new FileNotFoundException($"Local RLCD GGUF source is missing '{relativePath}'.", fullPath);
-        return fullPath;
-    }
-
-    private static string ResolveOutputFile(string outputRoot, string relativePath)
-    {
-        var fullPath = Path.GetFullPath(Path.Combine(outputRoot, relativePath));
-        if (!fullPath.StartsWith(outputRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Unsafe RLCD GGUF artifact path '{relativePath}'.");
         return fullPath;
     }
 

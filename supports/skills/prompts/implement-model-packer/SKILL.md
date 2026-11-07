@@ -32,11 +32,13 @@ contract.
 Before editing:
 
 1. Locate and read `IModelPacker`, its request type, registry, and registration
-   extensions. In this repository, the contract is in
-   `Themis.Core\ModelPacking.cs`.
+   extensions. In this repository, `IModelPacker` and
+   `IModelPackerRegistry` are under `src\Themis.Core\Packing\`; the request is
+   `ModelPackRequest.cs`.
 2. Read the closest existing packer and its service registration. In this
-   repository, use `Themis.Inference\Onnx\RLCDOnnxModelPacker.cs` as an example,
-   not as a format template.
+   repository, use `src\Themis.Inference\Onnx\RlcdOnnxModelPacker.cs` and
+   `src\Themis.Inference\Extensions\ModelPackerServiceCollectionExtensions.cs`
+   as examples, not as format templates.
 3. Inspect the model-tools CLI dispatch, existing packer tests, bundle loader,
    and relevant documentation.
 4. Verify which project owns the implementation, registration, and any CLI
@@ -70,6 +72,31 @@ Register the packer by a keyed registration using the established composition
 root and lifetime. Add CLI format selection only when requested or required by
 the existing command architecture. Do not modify the generic registry to
 special-case the new packer.
+
+## Configuration and defaults
+
+- Separate per-operation values in `ModelPackRequest` from packer defaults.
+  Add an options type in the packer's owning project when repository, revision,
+  artifact paths, or filters should be app-configurable.
+- Register options in the packer's service-registration extension and support
+  both standard options binding (for example
+  `services.Configure<PackerOptions>(configuration.GetSection("Packer"))`)
+  and a configure callback where that matches adjacent packers.
+- Resolve each value with an explicit precedence: request value, configured
+  default, then a documented format-neutral fallback or a clear configuration
+  error. Keep model-derived contract values in the request or artifact metadata
+  rather than silently imposing defaults from an example model. When the
+  contract allows configurable defaults, persist the resolved values in the
+  output manifest and validate them against source artifacts.
+- Respect source references that already pin immutable revisions; do not
+  silently replace an explicit repository URL revision with a configured
+  branch/revision default.
+- Make allowlists optional and configurable. Do not hard-code a model family's
+  repository, revision, quantization names, or artifact filenames into a
+  generic packer foundation.
+- State whether the packer snapshots options at construction or observes later
+  updates, and test that behavior. Document the appsettings section and request
+  override rules.
 
 ## Tests and documentation
 

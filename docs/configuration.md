@@ -72,6 +72,91 @@ force a download or refresh. A valid cached bundle remains usable without
 network access, and a direct `ModelBundleDirectory` is local-only. Model
 packing uses its independent `ModelPackRequest.AllowDownload` opt-in.
 
+## Shared provider and artifact settings
+
+The default ONNX provider uses manifest paths by default. Applications can
+override the tokenizer or ONNX model role through the provider configuration,
+but each override must name a file already declared by the bundle manifest;
+manifest checksums and contract validation remain authoritative. Configure
+these settings through the same options section used by `AddThemis`:
+
+```json
+{
+  "Themis": {
+    "providers": {
+      "onnx": {
+        "properties": {
+          "tokenizerFile": "tokenizer.json",
+          "onnxModelFile": "model.onnx"
+        }
+      }
+    },
+    "huggingFaceIncludeExtensions": [".onnx", ".json", ".bin"],
+    "huggingFaceExcludeFileNames": ["README.md"]
+  }
+}
+```
+
+```csharp
+services.AddThemis();
+services.Configure<ThemisOptions>(configuration.GetSection("Themis"));
+```
+
+Provider entries are indexed by registration key. The unkeyed default ONNX
+provider uses the `onnx` key; provider-specific property values are read as
+strings and can also contain JSON values for typed `GetProperty<T>` reads.
+`extras` is available for application/provider-specific values that do not
+belong to a common setting. Hugging Face filename filters match either a
+basename or an exact repository-relative path; extension filters match the
+extension. Include filters are optional, exclusions win, and required manifest
+artifacts cannot be filtered out. Downloaded files are flattened to one
+directory level; duplicate basenames are rejected. Existing ONNX external-data
+references are rewritten to the flattened names.
+
+The root `ThemisOptions` values are captured when their singleton services are
+created, and provider path choices are captured when the provider is resolved.
+Changing options later does not reload an already-created provider, session, or
+artifact source.
+
+The built-in RLCD ONNX packer has a separate options section for source and
+artifact defaults. It is intentionally distinct from inference-provider
+settings:
+
+```json
+{
+  "RlcdOnnxPacker": {
+    "defaultRepository": "owner/model",
+    "defaultRevision": "release-1",
+    "defaultModelFile": "model.onnx",
+    "defaultTokenizerFile": "tokenizer.json",
+    "defaultConfigFile": "model-config.json",
+    "defaultSequenceLength": 512,
+    "defaultMaxOptions": 32,
+    "externalDataFiles": ["weights/model.bin"],
+    "includeExtensions": [".onnx", ".json", ".bin"],
+    "excludeFileNames": ["README.md"]
+  }
+}
+```
+
+```csharp
+using Themis.Inference.Onnx;
+
+services.Configure<RlcdOnnxPackerOptions>(
+    configuration.GetSection("RlcdOnnxPacker"));
+services.AddThemisOnnxModelPackers();
+```
+
+Explicit non-empty `ModelPackRequest` values take precedence over these
+defaults; request filters replace the configured filter in the same category.
+A revision embedded in a Hugging Face `/tree/` or `/resolve/` source URL remains
+authoritative. Graph-declared ONNX external-data references take precedence
+over configured external-data files. Sequence length and maximum options can
+be configured as defaults, but explicit request values override them and the
+resolved values are validated against the graph and written into the manifest.
+The packer snapshots these settings when first resolved, so later monitor
+changes do not alter it.
+
 The repository must contain `manifest.json`, the declared ONNX file, tokenizer,
 and any external ONNX data files. The SDK downloads and validates those files
 on a cache miss only when downloads are enabled and an `IModelDownloader` is
@@ -290,10 +375,11 @@ dotnet run --project .\examples\Themis.ModelTools -- pack `
 ```
 
 Hugging Face downloads are opt-in for both model tools and runtime
-acquisition. The `rlcd-gguf` packer prepares the pinned
-`fr0stbit3/laya-gguf` Q8_0 backbone, safetensors decision head, tokenizer, and
-config; see `examples/Themis.ModelTools/README.md` for offline packing and llama.cpp
-setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` or
+acquisition. The `rlcd-gguf` packer validates and packages the selected
+backbone, safetensors head, tokenizer, and config; it does not select a
+repository or model-specific filenames unless configured. See
+`examples/Themis.ModelTools/README.md` for a Laya example, offline packing, and
+llama.cpp setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` or
 `%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
 Ollama storage.
 

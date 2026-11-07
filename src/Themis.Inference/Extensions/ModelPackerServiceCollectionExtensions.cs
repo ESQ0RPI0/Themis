@@ -13,11 +13,17 @@ public static class ModelPackerServiceCollectionExtensions
 
     /// <summary>Adds the built-in RLCD ONNX packer.</summary>
     /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Optional source and file-selection defaults.</param>
     /// <returns>The same service collection.</returns>
-    public static IServiceCollection AddThemisOnnxModelPackers(this IServiceCollection services)
+    public static IServiceCollection AddThemisOnnxModelPackers(
+        this IServiceCollection services,
+        Action<RlcdOnnxPackerOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddThemisModelPackers();
+        services.AddOptions<RlcdOnnxPackerOptions>();
+        if (configure is not null)
+            services.Configure(configure);
         services.TryAddKeyedSingleton<IModelPacker, RlcdOnnxModelPacker>(RlcdOnnxFormatKey);
         return services;
     }

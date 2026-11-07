@@ -41,14 +41,18 @@ public static class ThemisServiceCollectionExtensions
         services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
         services.TryAddSingleton<IModelArtifactSource>(x =>
         {
-            var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
+            var options = x.GetRequiredService<IOptionsMonitor<ThemisOptions>>().CurrentValue;
             var modelStorageDirectory = ResolveModelStorageDirectory(options);
             var sourceOptions = new HuggingFaceModelSourceOptions
             {
                 CacheDirectory = ThemisModelStorage.ResolveCacheDirectory(
                     modelStorageDirectory,
                     options.HuggingFaceCacheDirectory),
-                AllowModelDownloads = options.AllowModelDownloads
+                AllowModelDownloads = options.AllowModelDownloads,
+                IncludeFileNames = options.HuggingFaceIncludeFileNames,
+                ExcludeFileNames = options.HuggingFaceExcludeFileNames,
+                IncludeExtensions = options.HuggingFaceIncludeExtensions,
+                ExcludeExtensions = options.HuggingFaceExcludeExtensions
             };
 
             return new HuggingFaceModelArtifactSource(
@@ -58,7 +62,7 @@ public static class ThemisServiceCollectionExtensions
         });
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
-            var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
+            var options = x.GetRequiredService<IOptionsMonitor<ThemisOptions>>().CurrentValue;
             var rlcdInputOptions = options.Rlcd
                 ?? throw new ThemisConfigurationException("ThemisOptions.Rlcd must not be null.");
             if (!string.IsNullOrWhiteSpace(options.ModelBundleDirectory))
@@ -82,7 +86,8 @@ public static class ThemisServiceCollectionExtensions
                     x.GetRequiredService<IInferenceRuntimeInitializer>(),
                     x.GetService<ILoggerFactory>(),
                     x.GetServices<IOnnxExecutionProviderPolicy>(),
-                    rlcdInputOptions);
+                    rlcdInputOptions,
+                    options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
             }
 
             if (!string.IsNullOrWhiteSpace(options.Model))
@@ -96,7 +101,8 @@ public static class ThemisServiceCollectionExtensions
                         x.GetRequiredService<IInferenceRuntimeInitializer>(),
                         x.GetService<ILoggerFactory>(),
                         x.GetServices<IOnnxExecutionProviderPolicy>(),
-                        rlcdInputOptions);
+                        rlcdInputOptions,
+                        options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
                 }
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
@@ -107,7 +113,8 @@ public static class ThemisServiceCollectionExtensions
                     x.GetRequiredService<IInferenceRuntimeInitializer>(),
                     x.GetService<ILoggerFactory>(),
                     x.GetServices<IOnnxExecutionProviderPolicy>(),
-                    rlcdInputOptions);
+                    rlcdInputOptions,
+                    options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
             }
 
             throw new ThemisConfigurationException(
@@ -117,7 +124,7 @@ public static class ThemisServiceCollectionExtensions
         });
         services.AddThemisDecisionRouter(x =>
         {
-            var options = x.GetRequiredService<IOptions<ThemisOptions>>().Value;
+            var options = x.GetRequiredService<IOptionsMonitor<ThemisOptions>>().CurrentValue;
             var provider = x.GetRequiredService<IDecisionInferenceProvider>();
             var defaultModel = options.DefaultModel;
             var routeUnspecifiedRequestsToDefaultModel = options.RouteUnspecifiedRequestsToDefaultModel;

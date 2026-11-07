@@ -1,10 +1,16 @@
 using Themis.Inference.Onnx;
+using Themis.Core.Configuration;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Themis;
 
 /// <summary>Configures the default Themis services.</summary>
-public sealed class ThemisOptions
+public sealed class ThemisOptions : ThemisConfiguration
 {
+    /// <summary>The provider configuration key used by the unkeyed default ONNX provider.</summary>
+    public const string DefaultOnnxProviderConfigurationKey = "onnx";
+
     /// <summary>Gets or sets the local model name or Hugging Face model URL.</summary>
     public string? Model { get; set; }
 
@@ -24,6 +30,22 @@ public sealed class ThemisOptions
 
     /// <summary>Gets or sets the local Hugging Face model cache directory.</summary>
     public string? HuggingFaceCacheDirectory { get; set; }
+
+    /// <summary>Gets model file names or repository paths allowed in Hugging Face model artifacts.</summary>
+    [JsonPropertyName("huggingFaceIncludeFileNames")]
+    public IReadOnlyList<string> HuggingFaceIncludeFileNames { get; set; } = [];
+
+    /// <summary>Gets model file names or repository paths excluded from Hugging Face model artifacts.</summary>
+    [JsonPropertyName("huggingFaceExcludeFileNames")]
+    public IReadOnlyList<string> HuggingFaceExcludeFileNames { get; set; } = [];
+
+    /// <summary>Gets file extensions allowed in Hugging Face model artifacts.</summary>
+    [JsonPropertyName("huggingFaceIncludeExtensions")]
+    public IReadOnlyList<string> HuggingFaceIncludeExtensions { get; set; } = [];
+
+    /// <summary>Gets file extensions excluded from Hugging Face model artifacts.</summary>
+    [JsonPropertyName("huggingFaceExcludeExtensions")]
+    public IReadOnlyList<string> HuggingFaceExcludeExtensions { get; set; } = [];
 
     /// <summary>Gets or sets the maximum number of cached models.</summary>
     public int ModelCacheCapacity { get; set; } = 4;

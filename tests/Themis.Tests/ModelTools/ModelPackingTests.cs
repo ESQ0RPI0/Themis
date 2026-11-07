@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 using Themis.Common.Exceptions;
 using Themis.Core.Packing;
+using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Gguf;
 using Themis.Inference.Gguf.Runtime;
@@ -25,6 +28,54 @@ public sealed class ModelPackingTests
         Assert.AreEqual(
             Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey,
             packer.FormatKey);
+    }
+
+    [TestMethod]
+    public void AddThemisOnnxModelPackers_WhenDefaultsAreConfigured_ExposesOptionsMonitorValues()
+    {
+        var services = new ServiceCollection()
+            .AddThemisOnnxModelPackers(options =>
+            {
+                options.DefaultRepository = "owner/model";
+                options.DefaultModelFile = "model.onnx";
+            });
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptionsMonitor<RlcdOnnxPackerOptions>>().CurrentValue;
+
+        Assert.AreEqual("owner/model", options.DefaultRepository);
+        Assert.AreEqual("model.onnx", options.DefaultModelFile);
+    }
+
+    [TestMethod]
+    public void AddThemisOnnxModelPackers_WhenConfigurationSectionIsBound_ExposesConfiguredDefaults()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RlcdOnnxPacker:defaultRepository"] = "owner/model",
+                ["RlcdOnnxPacker:defaultRevision"] = "release-1",
+                ["RlcdOnnxPacker:defaultModelFile"] = "model.onnx",
+                ["RlcdOnnxPacker:defaultTokenizerFile"] = "tokenizer.json",
+                ["RlcdOnnxPacker:defaultSequenceLength"] = "256",
+                ["RlcdOnnxPacker:defaultMaxOptions"] = "12",
+                ["RlcdOnnxPacker:includeExtensions:0"] = ".onnx"
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.Configure<RlcdOnnxPackerOptions>(configuration.GetSection("RlcdOnnxPacker"));
+        services.AddThemisOnnxModelPackers();
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptionsMonitor<RlcdOnnxPackerOptions>>().CurrentValue;
+
+        Assert.AreEqual("owner/model", options.DefaultRepository);
+        Assert.AreEqual("release-1", options.DefaultRevision);
+        Assert.AreEqual("model.onnx", options.DefaultModelFile);
+        Assert.AreEqual("tokenizer.json", options.DefaultTokenizerFile);
+        Assert.AreEqual(256, options.DefaultSequenceLength);
+        Assert.AreEqual(12, options.DefaultMaxOptions);
+        CollectionAssert.AreEqual(new[] { ".onnx" }, options.IncludeExtensions.ToArray());
     }
 
     [TestMethod]
@@ -56,8 +107,10 @@ public sealed class ModelPackingTests
                     Source = "fr0stbit3/laya-gguf",
                     OutputDirectory = "bundle",
                     ModelRootDirectory = root,
-                    ModelFile = RlcdGgufModelPacker.DefaultModelFile,
-                    ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
+                    ModelFile = "laya-Q8_0.gguf",
+                    HeadFile = "laya-head.safetensors",
+                    TokenizerFile = "tokenizer.json",
+                    ConfigFile = "rl_agent_config.json"
                 }));
 
             StringAssert.Contains(exception.Message, "Model downloads are disabled");
@@ -83,8 +136,10 @@ public sealed class ModelPackingTests
                     OutputDirectory = "bundle",
                     ModelRootDirectory = root,
                     AllowDownload = true,
-                    ModelFile = RlcdGgufModelPacker.DefaultModelFile,
-                    ConfigFile = RlcdGgufModelPacker.DefaultConfigFile
+                    ModelFile = "laya-Q8_0.gguf",
+                    HeadFile = "laya-head.safetensors",
+                    TokenizerFile = "tokenizer.json",
+                    ConfigFile = "rl_agent_config.json"
                 }));
 
             StringAssert.Contains(exception.Message, "no IModelDownloader is registered");
@@ -168,6 +223,78 @@ public sealed class ModelPackingTests
     }
 
     [TestMethod]
+    public void ResolveSettings_WhenRequestValuesAreMissing_UsesConfiguredDefaults()
+    {
+        var request = new ModelPackRequest { OutputDirectory = "bundle" };
+        var options = new RlcdOnnxPackerOptions
+        {
+            DefaultRepository = "owner/model",
+            DefaultRevision = "release-1",
+            DefaultModelFile = "models/decision.onnx",
+            DefaultTokenizerFile = "tokenizer/tokenizer.json",
+            DefaultConfigFile = "config/model.json",
+            DefaultSequenceLength = 256,
+            DefaultMaxOptions = 12,
+            ExternalDataFiles = ["weights/model.bin"],
+            IncludeFileNames = ["decision.onnx"],
+            IncludeExtensions = [".json"],
+            ExcludeFileNames = ["README.md"],
+            ExcludeExtensions = [".md"]
+        };
+
+        var settings = RlcdOnnxModelPacker.ResolveSettings(request, options);
+
+        Assert.AreEqual("owner/model", settings.Source);
+        Assert.AreEqual("release-1", settings.Revision);
+        Assert.AreEqual("models/decision.onnx", settings.ModelFile);
+        Assert.AreEqual("tokenizer/tokenizer.json", settings.TokenizerFile);
+        Assert.AreEqual("config/model.json", settings.ConfigFile);
+        Assert.AreEqual(256, settings.SequenceLength);
+        Assert.AreEqual(12, settings.MaxOptions);
+        CollectionAssert.AreEqual(new[] { "weights/model.bin" }, settings.ExternalDataFiles.ToArray());
+        CollectionAssert.AreEqual(new[] { "decision.onnx" }, settings.IncludeFileNames.ToArray());
+        CollectionAssert.AreEqual(new[] { ".json" }, settings.IncludeExtensions.ToArray());
+        CollectionAssert.AreEqual(new[] { "README.md" }, settings.ExcludeFileNames.ToArray());
+        CollectionAssert.AreEqual(new[] { ".md" }, settings.ExcludeExtensions.ToArray());
+    }
+
+    [TestMethod]
+    public void ResolveSettings_WhenRequestValuesAreProvided_PrefersRequestValues()
+    {
+        var request = new ModelPackRequest
+        {
+            OutputDirectory = "bundle",
+            Source = "other/model",
+            Revision = "commit-2",
+            ModelFile = "export.onnx",
+            TokenizerFile = "vocab/tokenizer.json",
+            SequenceLength = 128,
+            MaxOptions = 8,
+            IncludeExtensions = [".onnx"]
+        };
+        var options = new RlcdOnnxPackerOptions
+        {
+            DefaultRepository = "owner/model",
+            DefaultRevision = "release-1",
+            DefaultModelFile = "model.onnx",
+            DefaultTokenizerFile = "tokenizer.json",
+            DefaultSequenceLength = 256,
+            DefaultMaxOptions = 12,
+            IncludeExtensions = [".json"]
+        };
+
+        var settings = RlcdOnnxModelPacker.ResolveSettings(request, options);
+
+        Assert.AreEqual("other/model", settings.Source);
+        Assert.AreEqual("commit-2", settings.Revision);
+        Assert.AreEqual("export.onnx", settings.ModelFile);
+        Assert.AreEqual("vocab/tokenizer.json", settings.TokenizerFile);
+        Assert.AreEqual(128, settings.SequenceLength);
+        Assert.AreEqual(8, settings.MaxOptions);
+        CollectionAssert.AreEqual(new[] { ".onnx" }, settings.IncludeExtensions.ToArray());
+    }
+
+    [TestMethod]
     public void SelectExternalDataFiles_WhenModelHasNoSidecar_DoesNotSelectUnrelatedWeights()
     {
         var request = new ModelPackRequest
@@ -200,6 +327,44 @@ public sealed class ModelPackingTests
             ["custom/model.onnx.data", "laya.onnx.data"]);
 
         CollectionAssert.AreEqual(new[] { "custom/weights.bin" }, result.ToArray());
+    }
+
+    [TestMethod]
+    public void ModelArtifactFileSelection_WhenExtensionIsAllowedButNameIsExcluded_ExcludesFile()
+    {
+        var result = ModelArtifactFileSelection.IsIncluded(
+            "nested/model.gguf",
+            [],
+            [".gguf"],
+            ["model.gguf"],
+            []);
+
+        Assert.IsFalse(result);
+    }
+
+    [TestMethod]
+    public void ModelArtifactFileSelection_WhenNestedFilesShareBasename_RejectsFlatMapping()
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ModelArtifactFileSelection.CreateFlatPathMap(
+                ["models/one/model.onnx", "models/two/model.onnx"],
+                [],
+                [],
+                [],
+                []));
+    }
+
+    [TestMethod]
+    public void ModelArtifactFileSelection_WhenRepositoryPathIsNested_MapsToBasename()
+    {
+        var result = ModelArtifactFileSelection.CreateFlatPathMap(
+            ["models/decision.onnx"],
+            [],
+            [],
+            [],
+            []);
+
+        Assert.AreEqual("decision.onnx", result["models/decision.onnx"]);
     }
 
     [TestMethod]

@@ -1,18 +1,22 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.ML.OnnxRuntime;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Themis.Common.Exceptions;
 using Themis.Core;
 using Themis.Core.Interfaces;
 using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
+
 namespace Themis.Inference.Onnx;
 
 /// <summary>Packs an ONNX repository using the RLCD tensor contract.</summary>
 internal sealed class RlcdOnnxModelPacker(
     IServiceProvider services,
-    ILogger<RlcdOnnxModelPacker>? logger = null) : IModelPacker
+    ILogger<RlcdOnnxModelPacker>? logger = null,
+    IOptionsMonitor<RlcdOnnxPackerOptions>? packerOptions = null) : IModelPacker
 {
     /// <summary>The default explicit format key for RLCD ONNX bundles.</summary>
     internal const string DefaultFormatKey = "rlcd-onnx";
@@ -22,6 +26,7 @@ internal sealed class RlcdOnnxModelPacker(
     };
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
     private readonly ILogger<RlcdOnnxModelPacker> _logger = logger ?? NullLogger<RlcdOnnxModelPacker>.Instance;
+    private readonly RlcdOnnxPackerOptions _options = packerOptions?.CurrentValue ?? new();
 
     /// <inheritdoc />
     public string FormatKey => DefaultFormatKey;
@@ -30,154 +35,288 @@ internal sealed class RlcdOnnxModelPacker(
     public async Task PackAsync(ModelPackRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ValidateRequest(request);
+        var settings = ResolveSettings(request, _options);
+        ValidateRequest(
+            settings.Source,
+            request.OutputDirectory,
+            settings.ModelFile,
+            settings.TokenizerFile,
+            settings.SequenceLength,
+            settings.MaxOptions);
         ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
         var downloader = ModelDownloaderResolution.Resolve(_services);
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(
                 "Packing ONNX model {ModelFile} from revision {Revision}",
-                request.ModelFile,
-                request.Revision);
+                settings.ModelFile,
+                settings.Revision);
         var output = ModelArtifactPath.ResolveUnderRoot(
             request.OutputDirectory,
             request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH"));
-        var reference = HuggingFaceModelReferenceParser.Parse(request.Source, request.Revision);
+        var reference = HuggingFaceModelReferenceParser.Parse(settings.Source, settings.Revision);
         Directory.CreateDirectory(output);
 
-        var modelTarget = await DownloadAsync(downloader, reference, request.ModelFile, output, cancellationToken)
-            .ConfigureAwait(false);
-        var tokenizerTarget = await DownloadAsync(downloader, reference, request.TokenizerFile, output, cancellationToken)
-            .ConfigureAwait(false);
         var repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
-        var externalFiles = SelectExternalDataFiles(request, repositoryFiles);
-
-        var copiedFiles = new List<string> { modelTarget, tokenizerTarget };
-        foreach (var externalFile in externalFiles.Distinct(StringComparer.Ordinal))
-            copiedFiles.Add(await DownloadAsync(
-                downloader,
-                reference,
-                externalFile,
-                output,
-                cancellationToken).ConfigureAwait(false));
-
-        foreach (var noticeFile in ModelLicenseNoticeFiles.Select(repositoryFiles))
-            copiedFiles.Add(await DownloadAsync(
-                downloader,
-                reference,
-                noticeFile,
-                output,
-                cancellationToken).ConfigureAwait(false));
-
-        if (repositoryFiles.Contains(request.ConfigFile, StringComparer.Ordinal))
-            copiedFiles.Add(await DownloadAsync(
-                downloader,
-                reference,
-                request.ConfigFile,
-                output,
-                cancellationToken).ConfigureAwait(false));
-
-        var modelPath = Path.Combine(output, modelTarget);
-        RlcdDirectMlModelCompatibilityPatcher.EnsurePatched(modelPath, request.SequenceLength);
-        using var session = new InferenceSession(modelPath);
-        var requiredInputs = new[] { "input_ids", "attention_mask", "marker_pos", "marker_mask", "qtype" };
-        var missingInputs = requiredInputs.Where(input => !session.InputMetadata.ContainsKey(input)).ToArray();
-        if (missingInputs.Length > 0)
-            throw new InvalidDataException($"ONNX graph is missing RLCD inputs: {string.Join(", ", missingInputs)}.");
-        if (session.OutputMetadata.Count == 0)
-            throw new InvalidDataException("ONNX graph does not declare outputs.");
-
-        var (decisionLogitsOutput, actionLogitsOutput) =
-            ResolveOutputNames(session.OutputMetadata.Keys.ToArray());
-        var maxOptions = ResolveMaxOptions(
-            request.MaxOptions,
-            session.InputMetadata["marker_pos"].Dimensions,
-            session.InputMetadata["marker_mask"].Dimensions,
-            session.OutputMetadata[decisionLogitsOutput].Dimensions);
-        var calibration = await ReadCalibrationAsync(
-            output,
-            copiedFiles,
-            request.ConfigFile,
-            cancellationToken).ConfigureAwait(false);
-        var contract = new RlcdOnnxModelContract
+        var sourceModelPath = Path.Combine(output, $".{Guid.NewGuid():N}.source-model");
+        try
         {
-            TokenIdsInput = "input_ids",
-            AttentionMaskInput = "attention_mask",
-            MarkerPositionsInput = "marker_pos",
-            MarkerMaskInput = "marker_mask",
-            QuestionTypeInput = "qtype",
-            DecisionLogitsOutput = decisionLogitsOutput,
-            ActionLogitsOutput = actionLogitsOutput,
-            SequenceLength = request.SequenceLength,
-            MaxOptions = maxOptions,
-            Temperature = calibration?.Temperature,
-            TemperatureByOptions = calibration?.TemperatureByOptions
-        };
-        var manifest = new InferenceArtifactManifest
-        {
-            SchemaVersion = 1,
-            ModelId = reference.RepositoryId.Split('/').Last(),
-            Architecture = "rlcd-onnx-import",
-            Runtime = "onnx",
-            ContractType = "rlcd-v1",
-            RlcdContractType = "rlcd-v1",
-            WeightsFile = modelTarget,
-            TokenizerFile = tokenizerTarget,
-            TokenizerFormat = "huggingface-tokenizer-json",
-            OnnxModelFile = modelTarget,
-            RlcdModelContract = contract,
-            InputShape = [1, request.SequenceLength],
-            OutputShapes = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+            await downloader.DownloadFileAsync(
+                reference,
+                settings.ModelFile,
+                sourceModelPath,
+                cancellationToken).ConfigureAwait(false);
+            var graphExternalFiles = OnnxExternalDataPathRewriter.GetExternalDataSourcePaths(
+                sourceModelPath,
+                settings.ModelFile);
+            var externalFiles = graphExternalFiles.Count > 0
+                ? graphExternalFiles
+                : SelectExternalDataFiles(settings.ModelFile, settings.ExternalDataFiles, repositoryFiles);
+
+            var requiredFiles = new[] { settings.ModelFile, settings.TokenizerFile }
+                .Concat(externalFiles)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            foreach (var file in requiredFiles)
             {
-                ["decision"] = [1, maxOptions],
-                ["action"] = [1, ResolveActionLogitWidth(session, decisionLogitsOutput, actionLogitsOutput)]
-            },
-            Files = copiedFiles.Distinct(StringComparer.Ordinal).Select(path => new InferenceArtifactFile
-            {
-                Path = path,
-                Sha256 = ComputeHash(Path.Combine(output, path)),
-                ByteLength = new FileInfo(Path.Combine(output, path)).Length
-            }).ToArray(),
-            Source = new InferenceArtifactSource
-            {
-                RepositoryId = reference.RepositoryId,
-                Revision = reference.Revision,
-                ModelFile = request.ModelFile,
-                TokenizerFile = request.TokenizerFile
+                if (!repositoryFiles.Contains(file, StringComparer.Ordinal))
+                    throw new InvalidDataException(
+                        $"Hugging Face repository '{reference.RepositoryId}' is missing required file '{file}'.");
             }
-        };
 
-        await File.WriteAllTextAsync(
-            Path.Combine(output, "manifest.json"),
-            JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine,
-            cancellationToken).ConfigureAwait(false);
-        if (_logger.IsEnabled(LogLevel.Information))
-            _logger.LogInformation(
-                "Packed ONNX model bundle {ModelId} with {ArtifactCount} artifacts",
-                manifest.ModelId,
-                manifest.Files.Count);
-        Console.WriteLine($"Created Themis ONNX bundle at {output}");
+            var optionalFiles = ModelLicenseNoticeFiles.Select(repositoryFiles)
+                .Concat(repositoryFiles.Contains(settings.ConfigFile, StringComparer.Ordinal)
+                    ? [settings.ConfigFile]
+                    : [])
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            var flatPathMap = ModelArtifactFileSelection.CreateFlatPathMap(
+                requiredFiles.Concat(optionalFiles),
+                settings.IncludeFileNames,
+                settings.IncludeExtensions,
+                settings.ExcludeFileNames,
+                settings.ExcludeExtensions);
+            var missingRequiredFile = requiredFiles
+                .FirstOrDefault(file => !flatPathMap.ContainsKey(
+                    ModelArtifactFileSelection.NormalizeRepositoryPath(file)));
+            if (missingRequiredFile is not null)
+            {
+                throw new ThemisConfigurationException(
+                    $"The configured model file filter excludes required artifact '{missingRequiredFile}'.");
+            }
+            if (flatPathMap.Values.Any(static path => path.Equals("manifest.json", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("A model artifact cannot use the reserved flat-bundle name 'manifest.json'.");
+
+            var modelSourcePath = ModelArtifactFileSelection.NormalizeRepositoryPath(settings.ModelFile);
+            var modelTarget = flatPathMap[modelSourcePath];
+            var tokenizerTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(settings.TokenizerFile)];
+            var stagedModelPath = Path.Combine(output, modelTarget);
+            File.Move(sourceModelPath, stagedModelPath, overwrite: true);
+
+            var copiedFiles = new List<string> { modelTarget };
+            foreach (var (sourcePath, targetName) in flatPathMap)
+            {
+                if (sourcePath.Equals(modelSourcePath, StringComparison.Ordinal))
+                    continue;
+
+                await downloader.DownloadFileAsync(
+                    reference,
+                    sourcePath,
+                    Path.Combine(output, targetName),
+                    cancellationToken).ConfigureAwait(false);
+                copiedFiles.Add(targetName);
+            }
+
+            OnnxExternalDataPathRewriter.RewriteLocations(
+                stagedModelPath,
+                modelSourcePath,
+                flatPathMap);
+
+            var modelPath = stagedModelPath;
+            RlcdDirectMlModelCompatibilityPatcher.EnsurePatched(modelPath, settings.SequenceLength);
+            using var session = new InferenceSession(modelPath);
+            var requiredInputs = new[] { "input_ids", "attention_mask", "marker_pos", "marker_mask", "qtype" };
+            var missingInputs = requiredInputs.Where(input => !session.InputMetadata.ContainsKey(input)).ToArray();
+            if (missingInputs.Length > 0)
+                throw new InvalidDataException($"ONNX graph is missing RLCD inputs: {string.Join(", ", missingInputs)}.");
+            if (session.OutputMetadata.Count == 0)
+                throw new InvalidDataException("ONNX graph does not declare outputs.");
+
+            var (decisionLogitsOutput, actionLogitsOutput) =
+                ResolveOutputNames(session.OutputMetadata.Keys.ToArray());
+            var maxOptions = ResolveMaxOptions(
+                settings.MaxOptions,
+                session.InputMetadata["marker_pos"].Dimensions,
+                session.InputMetadata["marker_mask"].Dimensions,
+                session.OutputMetadata[decisionLogitsOutput].Dimensions);
+            var calibration = await ReadCalibrationAsync(
+                output,
+                copiedFiles,
+                settings.ConfigFile,
+                cancellationToken).ConfigureAwait(false);
+            var contract = new RlcdOnnxModelContract
+            {
+                TokenIdsInput = "input_ids",
+                AttentionMaskInput = "attention_mask",
+                MarkerPositionsInput = "marker_pos",
+                MarkerMaskInput = "marker_mask",
+                QuestionTypeInput = "qtype",
+                DecisionLogitsOutput = decisionLogitsOutput,
+                ActionLogitsOutput = actionLogitsOutput,
+                SequenceLength = settings.SequenceLength,
+                MaxOptions = maxOptions,
+                Temperature = calibration?.Temperature,
+                TemperatureByOptions = calibration?.TemperatureByOptions
+            };
+            var manifest = new InferenceArtifactManifest
+            {
+                SchemaVersion = 1,
+                ModelId = reference.RepositoryId.Split('/').Last(),
+                Architecture = "rlcd-onnx-import",
+                Runtime = "onnx",
+                ContractType = "rlcd-v1",
+                RlcdContractType = "rlcd-v1",
+                WeightsFile = modelTarget,
+                TokenizerFile = tokenizerTarget,
+                TokenizerFormat = "huggingface-tokenizer-json",
+                OnnxModelFile = modelTarget,
+                RlcdModelContract = contract,
+                InputShape = [1, settings.SequenceLength],
+                OutputShapes = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    ["decision"] = [1, maxOptions],
+                    ["action"] = [1, ResolveActionLogitWidth(session, decisionLogitsOutput, actionLogitsOutput)]
+                },
+                Files = copiedFiles.Distinct(StringComparer.Ordinal).Select(path => new InferenceArtifactFile
+                {
+                    Path = path,
+                    Sha256 = ComputeHash(Path.Combine(output, path)),
+                    ByteLength = new FileInfo(Path.Combine(output, path)).Length
+                }).ToArray(),
+                Source = new InferenceArtifactSource
+                {
+                    RepositoryId = reference.RepositoryId,
+                    Revision = reference.Revision,
+                    ModelFile = settings.ModelFile,
+                    TokenizerFile = settings.TokenizerFile
+                }
+            };
+
+            await File.WriteAllTextAsync(
+                Path.Combine(output, "manifest.json"),
+                JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine,
+                cancellationToken).ConfigureAwait(false);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "Packed ONNX model bundle {ModelId} with {ArtifactCount} artifacts",
+                    manifest.ModelId,
+                    manifest.Files.Count);
+            Console.WriteLine($"Created Themis ONNX bundle at {output}");
+        }
+        finally
+        {
+            if (File.Exists(sourceModelPath))
+                File.Delete(sourceModelPath);
+        }
     }
 
-    private static void ValidateRequest(ModelPackRequest request)
+    private static void ValidateRequest(
+        string source,
+        string outputDirectory,
+        string modelFile,
+        string tokenizerFile,
+        int sequenceLength,
+        int maxOptions)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.Source);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.OutputDirectory);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.ModelFile);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.TokenizerFile);
-        if (request.SequenceLength <= 0 || request.MaxOptions < 2)
-            throw new ArgumentException("Sequence length must be positive and max options must be at least two.", nameof(request));
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelFile);
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenizerFile);
+        if (sequenceLength <= 0 || maxOptions < 2)
+            throw new ArgumentException(
+                "Sequence length must be positive and max options must be at least two.",
+                nameof(sequenceLength));
     }
 
+    /// <summary>Uses explicit request values before packer defaults.</summary>
+    /// <param name="request">Values supplied for this packing operation.</param>
+    /// <param name="options">Configured packer defaults.</param>
+    /// <returns>The resolved repository, artifact paths, revision, and filters.</returns>
+    internal static (
+        string Source,
+        string Revision,
+        string ModelFile,
+        string TokenizerFile,
+        string ConfigFile,
+        int SequenceLength,
+        int MaxOptions,
+        IReadOnlyList<string> ExternalDataFiles,
+        IReadOnlyList<string> IncludeFileNames,
+        IReadOnlyList<string> IncludeExtensions,
+        IReadOnlyList<string> ExcludeFileNames,
+        IReadOnlyList<string> ExcludeExtensions) ResolveSettings(
+            ModelPackRequest request,
+            RlcdOnnxPackerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(options);
+        return (
+            ResolveString(request.Source, options.DefaultRepository) ?? string.Empty,
+            ResolveRevision(request.Revision, options.DefaultRevision),
+            ResolveString(request.ModelFile, options.DefaultModelFile) ?? string.Empty,
+            ResolveString(request.TokenizerFile, options.DefaultTokenizerFile) ?? string.Empty,
+            ResolveString(request.ConfigFile, options.DefaultConfigFile) ?? string.Empty,
+            request.SequenceLength ?? options.DefaultSequenceLength,
+            request.MaxOptions ?? options.DefaultMaxOptions,
+            ResolveList(request.ExternalDataFiles, options.ExternalDataFiles),
+            ResolveList(request.IncludeFileNames, options.IncludeFileNames),
+            ResolveList(request.IncludeExtensions, options.IncludeExtensions),
+            ResolveList(request.ExcludeFileNames, options.ExcludeFileNames),
+            ResolveList(request.ExcludeExtensions, options.ExcludeExtensions));
+    }
+
+    private static string? ResolveString(string? requested, string? configuredDefault) =>
+        string.IsNullOrWhiteSpace(requested) ? configuredDefault : requested;
+
+    private static string ResolveRevision(string? requested, string? configuredDefault)
+    {
+        var revision = ResolveString(requested, configuredDefault);
+        return string.IsNullOrWhiteSpace(revision) ? "main" : revision;
+    }
+
+    private static IReadOnlyList<string> ResolveList(
+        IReadOnlyList<string> requested,
+        IReadOnlyList<string> configuredDefault) =>
+        requested.Count > 0 ? requested : configuredDefault;
+
+    /// <summary>Selects explicitly requested external data files before checking for a conventional sidecar.</summary>
+    /// <param name="request">The packing request.</param>
+    /// <param name="repositoryFiles">Files listed by the source repository.</param>
+    /// <returns>The external data files to include.</returns>
     internal static IReadOnlyList<string> SelectExternalDataFiles(
         ModelPackRequest request,
         IReadOnlyCollection<string> repositoryFiles)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(repositoryFiles);
-        if (request.ExternalDataFiles.Count > 0)
-            return request.ExternalDataFiles.Distinct(StringComparer.Ordinal).ToArray();
+        return SelectExternalDataFiles(request.ModelFile, request.ExternalDataFiles, repositoryFiles);
+    }
 
-        var modelDataFile = $"{request.ModelFile}.data";
+    /// <summary>Selects configured external data files or the model's conventional sidecar.</summary>
+    /// <param name="modelFile">The repository path of the ONNX model.</param>
+    /// <param name="externalDataFiles">Configured external data file paths.</param>
+    /// <param name="repositoryFiles">Files listed by the source repository.</param>
+    /// <returns>The external data files to include.</returns>
+    internal static IReadOnlyList<string> SelectExternalDataFiles(
+        string modelFile,
+        IReadOnlyList<string> externalDataFiles,
+        IReadOnlyCollection<string> repositoryFiles)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelFile);
+        ArgumentNullException.ThrowIfNull(externalDataFiles);
+        ArgumentNullException.ThrowIfNull(repositoryFiles);
+        if (externalDataFiles.Count > 0)
+            return externalDataFiles.Distinct(StringComparer.Ordinal).ToArray();
+
+        var modelDataFile = $"{modelFile}.data";
         return repositoryFiles.Contains(modelDataFile, StringComparer.Ordinal)
             ? [modelDataFile]
             : [];

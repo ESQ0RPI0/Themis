@@ -51,13 +51,12 @@ internal sealed class CommandLine
 
     /// <summary>Gets an optional integer option value.</summary>
     /// <param name="name">Option name without the leading dashes.</param>
-    /// <param name="fallback">Value returned when the option is absent.</param>
-    /// <returns>The parsed value, or <paramref name="fallback"/> when absent.</returns>
-    internal int GetInt(string name, int fallback)
+    /// <returns>The parsed value, or <see langword="null"/> when absent.</returns>
+    internal int? GetOptionalInt(string name)
     {
         var rawValue = Get(name);
         if (rawValue is null)
-            return fallback;
+            return null;
         return int.TryParse(rawValue, out var value)
             ? value
             : throw new ArgumentException($"Option '--{name}' must be an integer.");

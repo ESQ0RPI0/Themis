@@ -64,31 +64,43 @@ format key and invoke it through `IModelPackerRegistry`.
 
 ## Package RLCD GGUF for themis
 
-`fr0stbit3/laya-gguf` contains a ModernBERT GGUF embedding backbone plus a
-separate `laya-head.safetensors` decision head, tokenizer, and
-`rl_agent_config.json`. The built-in `rlcd-gguf` packer defaults to the
-recommended Q8_0 backbone and pins the repository revision
-`ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c`.
-Use `--model-file laya-F16.gguf`, `laya-Q6_K.gguf`, or `laya-Q4_K_M.gguf` to
-select another published quantization.
+The built-in `rlcd-gguf` packer does not choose a repository, revision, or
+model-specific filenames. Supply the artifact names for your model with
+`--model-file`, `--head-file`, `--tokenizer-file`, and `--config-file`; set
+`--source` and `--revision` for remote repositories. Repeated
+`--include-file`, `--exclude-file`, `--include-extension`, and
+`--exclude-extension` options filter optional repository files. Filters cannot
+remove required artifacts, and the flat output rejects duplicate basenames.
+Repository, revision, role filenames, supporting files, allowlists, and filters
+can also be supplied through `RlcdGgufPackerOptions` when registering the
+packer from an application.
 
 ```powershell
 $env:THEMIS_RLCD_GGUF_MODEL_PATH = 'E:\Models\laya-gguf'
 dotnet run --project .\examples\Themis.ModelTools -- pack `
   --format rlcd-gguf `
+  --source 'https://huggingface.co/fr0stbit3/laya-gguf/tree/ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c' `
+  --revision ce2afdc0a8766af56a29a22dcf4a781e1f5c7d3c `
+  --model-file laya-Q8_0.gguf `
+  --head-file laya-head.safetensors `
+  --tokenizer-file tokenizer.json `
+  --config-file rl_agent_config.json `
   --output . `
   --allow-download true
 ```
 
-For offline packing, download/provision the five required source files
-(`laya-Q8_0.gguf`, `laya-head.safetensors`, `tokenizer.json`,
-`tokenizer_config.json`, and `rl_agent_config.json`) into one directory, then
-pass that directory as `--source` and omit `--allow-download`:
+For offline packing, place the selected model, head, tokenizer, configuration,
+and any required supporting files in one source directory, then pass that
+directory as `--source` and omit `--allow-download`:
 
 ```powershell
 dotnet run --project .\examples\Themis.ModelTools -- pack `
   --format rlcd-gguf `
   --source 'E:\ModelFiles\laya-gguf' `
+  --model-file laya-Q8_0.gguf `
+  --head-file laya-head.safetensors `
+  --tokenizer-file tokenizer.json `
+  --config-file rl_agent_config.json `
   --output .
 ```
 

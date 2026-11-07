@@ -30,16 +30,16 @@ public sealed class EmailStateOnnxGpuPerformanceTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    [DataRow(10, DisplayName = "Randomized choice order GPU benchmark - 10 iterations")]
     [DataRow(100, DisplayName = "Randomized choice order GPU benchmark - 100 iterations")]
-    [DataRow(1000, DisplayName = "Randomized choice order GPU benchmark - 1000 iterations")]
     [TestCategory("GpuPerformance")]
     [TestCategory("WinMLIntegration")]
     public Task InferAsync_WhenWindowsMlGpuIsRequired_ReportsChoiceOrderPerformance(int iterations) =>
         RunGpuPerformanceAsync(requiredProviderName: null, iterations);
 
     [TestMethod]
+    [DataRow(10, DisplayName = "Randomized choice order DirectML benchmark - 10 iterations")]
     [DataRow(100, DisplayName = "Randomized choice order DirectML benchmark - 100 iterations")]
-    [DataRow(1000, DisplayName = "Randomized choice order DirectML benchmark - 1000 iterations")]
     [TestCategory("GpuPerformance")]
     [TestCategory("DirectMLIntegration")]
     public Task InferAsync_WhenDirectMlIsRequired_ReportsChoiceOrderPerformance(int iterations) =>

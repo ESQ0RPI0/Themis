@@ -68,6 +68,28 @@ The paths and behavior below describe the current Themis implementation. Use the
 - The pinned RLCD ONNX graph defaults to per-question inference because its internal shapes assume batch size one. This is a model-specific safeguard, not a general ONNX batching rule; other RLCD artifacts may opt into batching through the generic contract only after graph validation.
 - Current contract-specific input paths are distinct: Transformers sequence classification uses BPE token IDs, attention masks, optional token-type IDs, and one logits output; typed-head ONNX uses named tensor inputs and maps choice, score, and noul logits; RLCD uses its RLCD tokenizer, token/attention tensors, marker positions/masks, question-type IDs, and decision logits. Re-read each contract before reusing its tensor layout.
 
+## Themis ONNX artifact and packer settings
+
+- For the default ONNX inference provider, manifest artifact paths are the
+  source of truth. The current unkeyed provider key is `onnx`; configured
+  `tokenizerFile` or `onnxModelFile` overrides must identify files declared in
+  the bundle manifest. Do not bypass manifest integrity checks to make an
+  override work.
+- Keep inference-provider path settings separate from packer defaults. The
+  RLCD ONNX packer uses `RlcdOnnxPackerOptions`, registered with
+  `AddThemisOnnxModelPackers` and bindable from an application configuration
+  section. Per-operation `ModelPackRequest` values override configured string
+  and numeric defaults; request filters replace the configured filter in the
+  same category, and graph external-data references take precedence over
+  configured external-data file lists.
+- Sequence length and option width describe the packed model contract. If a
+  packer option supplies a default, persist the resolved value in the manifest
+  and validate it against the model graph. Do not treat the pinned Laya values
+  as universal model requirements.
+- These packer options are captured when the singleton packer is resolved;
+  they do not hot-reload an existing packer. Verify snapshot behavior and
+  document the selected precedence when adding or changing settings.
+
 ## Extending ONNX execution providers
 
 - Treat ONNX Runtime execution providers as separate integrations. Windows ML/DirectML, NVIDIA CUDA or TensorRT, Qualcomm QNN, and other providers can differ in native package assets, registration APIs, runtime options, graph partitioning, device selection, and run concurrency. Mention these as candidates only; do not imply they ship with Themis unless the repository has a tested package for them.

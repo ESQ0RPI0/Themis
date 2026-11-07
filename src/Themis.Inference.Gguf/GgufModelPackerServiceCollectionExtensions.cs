@@ -13,11 +13,17 @@ public static class GgufModelPackerServiceCollectionExtensions
 
     /// <summary>Adds the built-in RLCD GGUF packer.</summary>
     /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Optional defaults and file-selection configuration.</param>
     /// <returns>The same service collection for chaining.</returns>
-    public static IServiceCollection AddThemisRlcdGgufModelPacker(this IServiceCollection services)
+    public static IServiceCollection AddThemisRlcdGgufModelPacker(
+        this IServiceCollection services,
+        Action<RlcdGgufPackerOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddThemisModelPackers();
+        services.AddOptions<RlcdGgufPackerOptions>();
+        if (configure is not null)
+            services.Configure(configure);
         services.TryAddKeyedSingleton<IModelPacker, RlcdGgufModelPacker>(RlcdGgufFormatKey);
         return services;
     }

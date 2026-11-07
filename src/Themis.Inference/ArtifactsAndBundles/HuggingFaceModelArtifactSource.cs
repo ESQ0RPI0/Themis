@@ -5,7 +5,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Themis.Core;
 using Themis.Core.Interfaces;
+using Themis.Common.Exceptions;
 using Themis.Inference.Models;
+using Themis.Inference.Onnx;
 
 namespace Themis.Inference.Artifacts;
 
@@ -50,8 +52,7 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 
         var cacheRoot = Path.GetFullPath(_options.CacheDirectory);
         Directory.CreateDirectory(cacheRoot);
-        var cacheKey = Convert.ToHexString(SHA256.HashData(
-            Encoding.UTF8.GetBytes($"{reference.RepositoryId}@{reference.Revision}"))).ToLowerInvariant();
+        var cacheKey = CreateCacheKey(reference);
         var bundlePath = Path.Combine(cacheRoot, cacheKey);
         var manifestPath = Path.Combine(bundlePath, "manifest.json");
 
@@ -95,25 +96,84 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
                 Path.Combine(stagingPath, "manifest.json"),
                 cancellationToken).ConfigureAwait(false);
             var manifest = ReadManifest(Path.Combine(stagingPath, "manifest.json"));
-            var files = manifest.Files
+            var manifestFiles = manifest.Files
                 .Select(file => file.Path)
-                .Append(manifest.WeightsFile)
-                .Append(manifest.TokenizerFile)
-                .Append(manifest.OnnxModelFile)
                 .Where(static path => !string.IsNullOrWhiteSpace(path))
+                .Select(ModelArtifactFileSelection.NormalizeRepositoryPath)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
-
-            foreach (var file in files)
+            var rolePaths = new[]
             {
-                ValidateRelativePath(file!);
+                manifest.WeightsFile,
+                manifest.TokenizerFile,
+                manifest.OnnxModelFile
+            }.Select(ModelArtifactFileSelection.NormalizeRepositoryPath).Distinct(StringComparer.Ordinal).ToArray();
+
+            var sourceModelPath = ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.OnnxModelFile);
+            var stagedModelPath = Path.Combine(stagingPath, $".{Guid.NewGuid():N}.source-model");
+            await downloader.DownloadFileAsync(
+                reference,
+                sourceModelPath,
+                stagedModelPath,
+                cancellationToken).ConfigureAwait(false);
+            var externalDataPaths = OnnxExternalDataPathRewriter.GetExternalDataSourcePaths(
+                stagedModelPath,
+                sourceModelPath);
+            var requiredPaths = rolePaths.Concat(externalDataPaths).Distinct(StringComparer.Ordinal).ToArray();
+            var candidateFiles = manifestFiles.Concat(requiredPaths).Distinct(StringComparer.Ordinal).ToArray();
+            var flatPathMap = ModelArtifactFileSelection.CreateFlatPathMap(
+                candidateFiles,
+                _options.IncludeFileNames,
+                _options.IncludeExtensions,
+                _options.ExcludeFileNames,
+                _options.ExcludeExtensions);
+            if (requiredPaths.Any(path => !flatPathMap.ContainsKey(path)))
+            {
+                var excluded = requiredPaths.First(path => !flatPathMap.ContainsKey(path));
+                throw new ThemisConfigurationException(
+                    $"The Hugging Face file filter excludes required bundle artifact '{excluded}'.");
+            }
+            if (flatPathMap.Values.Any(static path => path.Equals("manifest.json", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("A model artifact cannot use the reserved flat-bundle name 'manifest.json'.");
+
+            var flatModelPath = Path.Combine(stagingPath, flatPathMap[sourceModelPath]);
+            File.Move(stagedModelPath, flatModelPath, overwrite: true);
+            foreach (var (sourcePath, flatPath) in flatPathMap)
+            {
+                if (sourcePath.Equals(sourceModelPath, StringComparison.Ordinal))
+                    continue;
+
                 await downloader.DownloadFileAsync(
                     reference,
-                    file!,
-                    Path.Combine(stagingPath, file!),
+                    sourcePath,
+                    Path.Combine(stagingPath, flatPath),
                     cancellationToken).ConfigureAwait(false);
             }
 
+            OnnxExternalDataPathRewriter.RewriteLocations(
+                flatModelPath,
+                sourceModelPath,
+                flatPathMap);
+            var includedManifestFiles = manifest.Files
+                .Where(file => flatPathMap.ContainsKey(ModelArtifactFileSelection.NormalizeRepositoryPath(file.Path)))
+                .ToList();
+            foreach (var requiredPath in requiredPaths)
+            {
+                if (includedManifestFiles.All(file =>
+                        !ModelArtifactFileSelection.NormalizeRepositoryPath(file.Path)
+                            .Equals(requiredPath, StringComparison.Ordinal)))
+                {
+                    includedManifestFiles.Add(new InferenceArtifactFile { Path = requiredPath });
+                }
+            }
+            manifest = RewriteManifestPaths(
+                manifest with { Files = includedManifestFiles },
+                flatPathMap,
+                stagingPath);
+            await File.WriteAllTextAsync(
+                Path.Combine(stagingPath, "manifest.json"),
+                JsonSerializer.Serialize(manifest, ManifestSerializerOptions),
+                cancellationToken).ConfigureAwait(false);
             _bundleLoader.Load(stagingPath).Dispose();
             Directory.Move(stagingPath, bundlePath);
             if (_logger.IsEnabled(LogLevel.Information))
@@ -183,14 +243,45 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         }
     }
 
-    private static void ValidateRelativePath(string relativePath)
+    private string CreateCacheKey(ModelArtifactReference reference)
     {
-        if (string.IsNullOrWhiteSpace(relativePath) ||
-            Path.IsPathRooted(relativePath) ||
-            relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
-                .Any(static segment => segment == ".."))
+        var cacheIdentity = JsonSerializer.Serialize(new
         {
-            throw new InvalidDataException($"Model file path '{relativePath}' is not a safe relative path.");
-        }
+            reference.RepositoryId,
+            reference.Revision,
+            IncludeFileNames = _options.IncludeFileNames.Order(StringComparer.OrdinalIgnoreCase),
+            IncludeExtensions = _options.IncludeExtensions.Order(StringComparer.OrdinalIgnoreCase),
+            ExcludeFileNames = _options.ExcludeFileNames.Order(StringComparer.OrdinalIgnoreCase),
+            ExcludeExtensions = _options.ExcludeExtensions.Order(StringComparer.OrdinalIgnoreCase)
+        });
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(cacheIdentity))).ToLowerInvariant();
+    }
+
+    private static InferenceArtifactManifest RewriteManifestPaths(
+        InferenceArtifactManifest manifest,
+        IReadOnlyDictionary<string, string> flatPathMap,
+        string bundlePath)
+    {
+        var rewrittenFiles = manifest.Files.Select(file =>
+        {
+            var sourcePath = ModelArtifactFileSelection.NormalizeRepositoryPath(file.Path);
+            var flatPath = flatPathMap[sourcePath];
+            var fullPath = Path.Combine(bundlePath, flatPath);
+            using var stream = File.OpenRead(fullPath);
+            return file with
+            {
+                Path = flatPath,
+                Sha256 = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant(),
+                ByteLength = stream.Length
+            };
+        }).ToArray();
+
+        return manifest with
+        {
+            WeightsFile = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.WeightsFile)],
+            TokenizerFile = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.TokenizerFile)],
+            OnnxModelFile = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.OnnxModelFile)],
+            Files = rewrittenFiles
+        };
     }
 }

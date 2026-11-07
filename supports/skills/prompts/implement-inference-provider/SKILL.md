@@ -85,6 +85,26 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
    documentation with prerequisites, provider/driver requirements, setup,
    diagnostics, and the GitHub issue-reporting path.
 
+## Shared configuration
+
+- Reuse Themis' shared configuration root for provider-independent `extras`
+  and provider-keyed settings; do not introduce a second dictionary or a
+  model-specific root when the existing structure fits.
+- Keep provider-specific values under the actual provider registration key.
+  For the unkeyed built-in ONNX provider, the current key is `onnx`; verify the
+  key before documenting or using it. Treat configuration property names as
+  stable consumer-facing keys and validate values at the provider boundary.
+- Keep provider path selection distinct from manifest contracts: a configured
+  artifact path must refer to a declared bundle artifact so integrity and
+  contract validation remain effective.
+- Capture provider settings at the established provider/session creation
+  boundary. Do not claim hot reload for an already-created provider unless its
+  full lifecycle is explicitly designed and tested for reload.
+- Packer defaults belong to packer-specific options, not the inference
+  provider's settings dictionary. Document the options section, request
+  precedence, and snapshot behavior; keep model-contract dimensions explicit
+  when they vary by artifact.
+
 ## Typed answers and provider-specific extras
 
 - Keep the shared `ChoiceAnswer`, `ScoreAnswer`, and `NoulAnswer` fields limited

@@ -4,6 +4,7 @@ using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core;
 using Themis.Core.Interfaces;
+using Themis.Core.Configuration;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Onnx;
 using Themis.Common.Exceptions;
@@ -23,6 +24,7 @@ internal sealed class RemoteModelDecisionInferenceProvider :
     private readonly ILoggerFactory? _loggerFactory;
     private readonly IReadOnlyList<IOnnxExecutionProviderPolicy> _executionProviderPolicies;
     private readonly RlcdInputOptions _rlcdInputOptions;
+    private readonly ThemisProviderConfiguration? _providerConfiguration;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly InferenceArtifactBundleLoader _bundleLoader = new();
     private readonly Task _initializationTask;
@@ -67,13 +69,15 @@ internal sealed class RemoteModelDecisionInferenceProvider :
     /// <param name="loggerFactory">Optional factory for provider-specific loggers.</param>
     /// <param name="executionProviderPolicies">Optional provider-specific selection, session, and run policies.</param>
     /// <param name="rlcdInputOptions">Optional token-budget policy for RLCD input preprocessing.</param>
+    /// <param name="providerConfiguration">Optional provider-specific artifact path overrides.</param>
     public RemoteModelDecisionInferenceProvider(
         IModelArtifactSource artifactSource,
         ModelArtifactReference reference,
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory,
         IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies,
-        RlcdInputOptions? rlcdInputOptions)
+        RlcdInputOptions? rlcdInputOptions,
+        ThemisProviderConfiguration? providerConfiguration = null)
     {
         _artifactSource = artifactSource ?? throw new ArgumentNullException(nameof(artifactSource));
         _reference = reference ?? throw new ArgumentNullException(nameof(reference));
@@ -81,6 +85,7 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         _loggerFactory = loggerFactory;
         _executionProviderPolicies = executionProviderPolicies?.ToArray() ?? [];
         _rlcdInputOptions = rlcdInputOptions ?? new RlcdInputOptions();
+        _providerConfiguration = providerConfiguration;
         _logger = loggerFactory?.CreateLogger<RemoteModelDecisionInferenceProvider>()
             ?? NullLogger<RemoteModelDecisionInferenceProvider>.Instance;
         _initializationTask = EnsureInitializedAsync(CancellationToken.None);
@@ -172,7 +177,8 @@ internal sealed class RemoteModelDecisionInferenceProvider :
                     _runtimeInitializer,
                     _loggerFactory,
                     _executionProviderPolicies,
-                    _rlcdInputOptions);
+                    _rlcdInputOptions,
+                    _providerConfiguration);
                 if (_logger.IsEnabled(LogLevel.Information))
                     _logger.LogInformation("Initialized remote ONNX provider for {ModelId}", _modelId);
             }
