@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Configuration for ONNX and GGUF packing added; GGUF deferred inference added <!-- commit:16859be3b6bf5e4fc0aa5719acb1f590e60fb03e -->
+
 - [RELEASE] #minor: Add configuration for providers operations; Updated downloader for models, implemented configuration for download operation <!-- commit:17e56509be331c0cfd7676820871e3180b735037 -->
 
 - [RELEASE] #minor: RPC support introduced, gRPC default module added <!-- commit:dc7fcf68d4ac3bee42ac98d32d3d9c3a691d59ba -->
