@@ -11,6 +11,7 @@ using Themis.Core.Interfaces;
 using Themis.Inference;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Models;
+using Themis.Inference.Onnx;
 using Themis.Inference.Ollama.Extensions;
 using Themis.Inference.Providers;
 using Themis.Tests.Models;
@@ -64,6 +65,28 @@ public sealed class ThemisServiceCollectionExtensionsTests
 
         Assert.ThrowsExactly<ThemisConfigurationException>(
             () => provider.GetRequiredService<IDecisionInferenceProvider>());
+    }
+
+    [TestMethod]
+    public void AddThemis_WhenModelBundleDirectoryHasNoManifestAndPackingIsDisabled_DoesNotPack()
+    {
+        var bundlePath = Path.Combine(Path.GetTempPath(), "themis-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bundlePath);
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddThemis(options => options.ModelBundleDirectory = bundlePath);
+            using var provider = services.BuildServiceProvider();
+
+            Assert.ThrowsExactly<InvalidDataException>(
+                () => provider.GetRequiredService<IDecisionInferenceProvider>());
+            Assert.IsFalse(File.Exists(Path.Combine(bundlePath, "manifest.json")));
+            Assert.IsFalse(File.Exists(Path.Combine(bundlePath, "model.onnx")));
+        }
+        finally
+        {
+            Directory.Delete(bundlePath, recursive: true);
+        }
     }
 
     [TestMethod]
@@ -222,6 +245,25 @@ public sealed class ThemisServiceCollectionExtensionsTests
         Assert.IsFalse(
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ThemisOptions>>()
                 .Value.AllowModelDownloads);
+    }
+
+    [TestMethod]
+    public void AddThemis_WhenRegistered_ProvidesDefaultPackingButLeavesItOptIn()
+    {
+        var services = new ServiceCollection();
+        services.AddThemis();
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ThemisOptions>>().Value;
+        var packerOptions = provider.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<RlcdOnnxPackerOptions>>()
+            .CurrentValue;
+        var packer = provider.GetRequiredService<Themis.Core.Packing.IModelPackerRegistry>()
+            .Get(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey);
+
+        Assert.IsFalse(options.PackOnMissingManifest);
+        Assert.AreEqual("model.onnx", packerOptions.DefaultModelFile);
+        Assert.AreEqual("tokenizer.json", packerOptions.DefaultTokenizerFile);
+        Assert.AreEqual(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey, packer.FormatKey);
     }
 
     [TestMethod]

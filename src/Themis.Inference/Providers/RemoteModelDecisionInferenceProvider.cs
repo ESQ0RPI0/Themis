@@ -11,14 +11,15 @@ using Themis.Common.Exceptions;
 
 namespace Themis.Inference.Providers;
 
-/// <summary>Acquires a remote ONNX model and delegates inference to it.</summary>
+/// <summary>Resolves an ONNX bundle asynchronously and delegates inference to it.</summary>
 internal sealed class RemoteModelDecisionInferenceProvider :
     IDecisionInferenceProvider,
     IDecisionInferenceBatchInitializer,
     IDisposable
 {
-    private readonly IModelArtifactSource _artifactSource;
-    private readonly ModelArtifactReference _reference;
+    private readonly Func<CancellationToken, Task<string>> _resolveBundle;
+    private readonly string _sourceName;
+    private readonly string _sourceRevision;
     private readonly IInferenceRuntimeInitializer _runtimeInitializer;
     private readonly ILogger<RemoteModelDecisionInferenceProvider> _logger;
     private readonly ILoggerFactory? _loggerFactory;
@@ -42,7 +43,14 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         ModelArtifactReference reference,
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory = null)
-        : this(artifactSource, reference, runtimeInitializer, loggerFactory, null, null)
+        : this(
+            CreateBundleResolver(artifactSource, reference),
+            reference.RepositoryId,
+            reference.Revision,
+            runtimeInitializer,
+            loggerFactory,
+            null,
+            null)
     {
     }
 
@@ -58,7 +66,14 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         IInferenceRuntimeInitializer runtimeInitializer,
         ILoggerFactory? loggerFactory,
         IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies)
-        : this(artifactSource, reference, runtimeInitializer, loggerFactory, executionProviderPolicies, null)
+        : this(
+            CreateBundleResolver(artifactSource, reference),
+            reference.RepositoryId,
+            reference.Revision,
+            runtimeInitializer,
+            loggerFactory,
+            executionProviderPolicies,
+            null)
     {
     }
 
@@ -78,9 +93,42 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies,
         RlcdInputOptions? rlcdInputOptions,
         ThemisProviderConfiguration? providerConfiguration = null)
+        : this(
+            CreateBundleResolver(artifactSource, reference),
+            reference.RepositoryId,
+            reference.Revision,
+            runtimeInitializer,
+            loggerFactory,
+            executionProviderPolicies,
+            rlcdInputOptions,
+            providerConfiguration)
     {
-        _artifactSource = artifactSource ?? throw new ArgumentNullException(nameof(artifactSource));
-        _reference = reference ?? throw new ArgumentNullException(nameof(reference));
+    }
+
+    /// <summary>Creates a deferred ONNX provider using a custom asynchronous bundle resolver.</summary>
+    /// <param name="resolveBundle">Resolves or packs the bundle directory.</param>
+    /// <param name="sourceName">Source label used for diagnostics.</param>
+    /// <param name="sourceRevision">Source revision used for diagnostics.</param>
+    /// <param name="runtimeInitializer">Runtime initialization performed before the inference session is created.</param>
+    /// <param name="loggerFactory">Optional factory for provider-specific loggers.</param>
+    /// <param name="executionProviderPolicies">Optional execution-provider policies.</param>
+    /// <param name="rlcdInputOptions">Optional token-budget policy for RLCD input preprocessing.</param>
+    /// <param name="providerConfiguration">Optional provider-specific artifact path overrides.</param>
+    public RemoteModelDecisionInferenceProvider(
+        Func<CancellationToken, Task<string>> resolveBundle,
+        string sourceName,
+        string sourceRevision,
+        IInferenceRuntimeInitializer runtimeInitializer,
+        ILoggerFactory? loggerFactory,
+        IEnumerable<IOnnxExecutionProviderPolicy>? executionProviderPolicies,
+        RlcdInputOptions? rlcdInputOptions,
+        ThemisProviderConfiguration? providerConfiguration = null)
+    {
+        _resolveBundle = resolveBundle ?? throw new ArgumentNullException(nameof(resolveBundle));
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceRevision);
+        _sourceName = sourceName;
+        _sourceRevision = sourceRevision;
         _runtimeInitializer = runtimeInitializer ?? throw new ArgumentNullException(nameof(runtimeInitializer));
         _loggerFactory = loggerFactory;
         _executionProviderPolicies = executionProviderPolicies?.ToArray() ?? [];
@@ -89,6 +137,15 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         _logger = loggerFactory?.CreateLogger<RemoteModelDecisionInferenceProvider>()
             ?? NullLogger<RemoteModelDecisionInferenceProvider>.Instance;
         _initializationTask = EnsureInitializedAsync(CancellationToken.None);
+    }
+
+    private static Func<CancellationToken, Task<string>> CreateBundleResolver(
+        IModelArtifactSource artifactSource,
+        ModelArtifactReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(artifactSource);
+        ArgumentNullException.ThrowIfNull(reference);
+        return cancellationToken => artifactSource.ResolveAsync(reference, cancellationToken);
     }
 
     /// <summary>Waits for model acquisition and evaluates a decision request.</summary>
@@ -161,12 +218,12 @@ internal sealed class RemoteModelDecisionInferenceProvider :
             if (_provider is not null)
                 return;
 
-            var bundlePath = await _artifactSource.ResolveAsync(_reference, cancellationToken).ConfigureAwait(false);
+            var bundlePath = await _resolveBundle(cancellationToken).ConfigureAwait(false);
             if (_logger.IsEnabled(LogLevel.Information))
                 _logger.LogInformation(
-                    "Resolved remote ONNX bundle for {RepositoryId} at revision {Revision}",
-                    _reference.RepositoryId,
-                    _reference.Revision);
+                    "Resolved ONNX bundle for {Source} at revision {Revision}",
+                    _sourceName,
+                    _sourceRevision);
             var bundle = _bundleLoader.Load(bundlePath);
             try
             {
@@ -196,9 +253,9 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         {
             _logger.LogError(
                 exception,
-                "Failed to initialize remote ONNX model {RepositoryId} at revision {Revision}",
-                _reference.RepositoryId,
-                _reference.Revision);
+                "Failed to initialize ONNX model from {Source} at revision {Revision}",
+                _sourceName,
+                _sourceRevision);
             throw;
         }
         finally

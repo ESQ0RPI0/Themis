@@ -1,13 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Themis.Core;
 using Themis.Core.Interfaces;
+using Themis.Core.Packing;
 using Themis.Common.Exceptions;
 using Themis.Inference.Models;
 using Themis.Inference.Onnx;
+using Themis.Inference.Extensions;
 
 namespace Themis.Inference.Artifacts;
 
@@ -81,6 +84,37 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 
         ModelDownloaderResolution.EnsureDownloadsAllowed(_options.AllowModelDownloads);
         var downloader = ModelDownloaderResolution.Resolve(_services);
+        if (_options.PackOnMissingManifest)
+        {
+            var repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
+            if (!repositoryFiles.Contains("manifest.json", StringComparer.Ordinal))
+            {
+                var packingStagingPath = Path.Combine(cacheRoot, $".{cacheKey}.{Guid.NewGuid():N}.staging");
+                Directory.CreateDirectory(packingStagingPath);
+                try
+                {
+                    var packer = _services.GetRequiredService<IModelPackerRegistry>()
+                        .Get(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey);
+                    await packer.PackAsync(new ModelPackRequest
+                    {
+                        Source = reference.RepositoryId,
+                        Revision = reference.Revision,
+                        OutputDirectory = packingStagingPath,
+                        ModelRootDirectory = cacheRoot,
+                        AllowDownload = _options.AllowModelDownloads
+                    }, cancellationToken).ConfigureAwait(false);
+                    _bundleLoader.Load(packingStagingPath).Dispose();
+                    Directory.Move(packingStagingPath, bundlePath);
+                    return bundlePath;
+                }
+                finally
+                {
+                    if (Directory.Exists(packingStagingPath))
+                        Directory.Delete(packingStagingPath, recursive: true);
+                }
+            }
+        }
+
         var stagingPath = Path.Combine(cacheRoot, $".{cacheKey}.{Guid.NewGuid():N}.staging");
         Directory.CreateDirectory(stagingPath);
         if (_logger.IsEnabled(LogLevel.Information))

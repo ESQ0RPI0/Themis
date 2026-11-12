@@ -4,8 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Themis.Common.Exceptions;
 using Themis.Core;
 using Themis.Core.Interfaces;
+using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
+using Themis.Inference.Extensions;
 using Themis.Inference.Models;
+using OnnxModelPackerExtensions = Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions;
 
 namespace Themis.Tests;
 
@@ -53,6 +56,53 @@ public sealed class HuggingFaceModelArtifactSourceTests
             CollectionAssert.AreEquivalent(
                 new[] { "decision.onnx", "tokenizer.json", "weights.bin" },
                 resultManifest.Files.Select(static file => file.Path).ToArray());
+            using var validatedBundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+            Assert.AreEqual("fixture", validatedBundle.Manifest.ModelId);
+        }
+        finally
+        {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenManifestIsMissingAndPackingIsEnabled_UsesRegisteredPacker()
+    {
+        var cacheRoot = CreateTemporaryDirectory();
+        try
+        {
+            var downloader = new MemoryModelDownloader(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+            {
+                ["model.onnx"] = [0x3A, 0x00],
+                ["tokenizer.json"] = Encoding.UTF8.GetBytes(
+                    """{"model":{"type":"BPE","vocab":{"<unk>":0},"merges":[]}}""")
+            });
+            var packer = new CapturingBundlePacker();
+            using var services = new ServiceCollection()
+                .AddKeyedSingleton<IModelPacker>(
+                    OnnxModelPackerExtensions.RlcdOnnxFormatKey,
+                    packer)
+                .AddThemisOnnxModelPackers()
+                .AddSingleton<IModelDownloader>(downloader)
+                .BuildServiceProvider();
+            var source = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true,
+                    PackOnMissingManifest = true
+                },
+                services);
+
+            var bundlePath = await source.ResolveAsync(
+                new ModelArtifactReference { RepositoryId = "owner/model", Revision = "release-1" },
+                CancellationToken.None);
+
+            Assert.AreEqual("owner/model", packer.Request?.Source);
+            Assert.AreEqual("release-1", packer.Request?.Revision);
+            Assert.AreEqual(cacheRoot, packer.Request?.ModelRootDirectory);
+            Assert.IsTrue(packer.Request?.AllowDownload);
+            Assert.IsTrue(File.Exists(Path.Combine(bundlePath, "manifest.json")));
             using var validatedBundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             Assert.AreEqual("fixture", validatedBundle.Manifest.ModelId);
         }
@@ -212,6 +262,31 @@ public sealed class HuggingFaceModelArtifactSourceTests
                 ?? throw new InvalidDataException("A test download destination has no directory.");
             Directory.CreateDirectory(directory);
             await File.WriteAllBytesAsync(destinationPath, bytes, cancellationToken);
+        }
+    }
+
+    private sealed class CapturingBundlePacker : IModelPacker
+    {
+        public string FormatKey => OnnxModelPackerExtensions.RlcdOnnxFormatKey;
+        public ModelPackRequest? Request { get; private set; }
+
+        public Task PackAsync(ModelPackRequest request, CancellationToken cancellationToken = default)
+        {
+            Request = request;
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(request.OutputDirectory);
+            foreach (var file in new[] { "model", "tokenizer", "weights", "docs" })
+                Directory.CreateDirectory(Path.Combine(request.OutputDirectory, file));
+            File.WriteAllBytes(Path.Combine(request.OutputDirectory, "model", "decision.onnx"), [0x3A, 0x00]);
+            File.WriteAllText(
+                Path.Combine(request.OutputDirectory, "tokenizer", "tokenizer.json"),
+                """{"model":{"type":"BPE","vocab":{"<unk>":0},"merges":[]}}""");
+            File.WriteAllBytes(Path.Combine(request.OutputDirectory, "weights", "weights.bin"), [1, 2, 3]);
+            File.WriteAllText(Path.Combine(request.OutputDirectory, "docs", "readme.txt"), "optional");
+            File.WriteAllText(
+                Path.Combine(request.OutputDirectory, "manifest.json"),
+                JsonSerializer.Serialize(CreateManifest()));
+            return Task.CompletedTask;
         }
     }
 }

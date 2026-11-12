@@ -38,3 +38,28 @@ services.AddThemisRlcdGgufDecisionInference(options =>
 The bundle contains the GGUF backbone and local RLCD decision head. The
 external llama.cpp server must expose embeddings for the same backbone; Themis
 does not start or configure that server.
+
+For an unprepared local folder, packing can be opted into during registration.
+The GGUF package requires the model, decision-head, tokenizer, and config
+filenames, so supply their defaults once through the registration overload
+rather than creating a `ModelPackRequest` for each run:
+
+```csharp
+services.AddThemisRlcdGgufDecisionInference(
+    options =>
+    {
+        options.BundleDirectory = @"C:\models\laya-gguf";
+        options.PackOnMissingManifest = true;
+    },
+    packer =>
+    {
+        packer.DefaultModelFile = "laya-Q8_0.gguf";
+        packer.DefaultHeadFile = "laya-head.safetensors";
+        packer.DefaultTokenizerFile = "tokenizer.json";
+        packer.DefaultConfigFile = "rl_agent_config.json";
+    });
+```
+
+Packing remains disabled unless `PackOnMissingManifest` is set. Remote model
+downloads additionally require `AllowModelDownloads = true`; downloads remain
+disabled by default.

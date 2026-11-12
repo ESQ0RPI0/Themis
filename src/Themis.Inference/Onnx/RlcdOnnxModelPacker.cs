@@ -12,7 +12,7 @@ using Themis.Inference.Artifacts;
 
 namespace Themis.Inference.Onnx;
 
-/// <summary>Packs an ONNX repository using the RLCD tensor contract.</summary>
+/// <summary>Packs local or Hugging Face ONNX artifacts using the RLCD tensor contract.</summary>
 internal sealed class RlcdOnnxModelPacker(
     IServiceProvider services,
     ILogger<RlcdOnnxModelPacker>? logger = null,
@@ -43,36 +43,98 @@ internal sealed class RlcdOnnxModelPacker(
             settings.TokenizerFile,
             settings.SequenceLength,
             settings.MaxOptions);
-        ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
-        var downloader = ModelDownloaderResolution.Resolve(_services);
+        var isLocalSource = Directory.Exists(settings.Source);
+        IModelDownloader? downloader = null;
+        if (!isLocalSource)
+        {
+            ModelDownloaderResolution.EnsureDownloadsAllowed(request.AllowDownload);
+            downloader = ModelDownloaderResolution.Resolve(_services);
+        }
+
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(
-                "Packing ONNX model {ModelFile} from revision {Revision}",
+                "Packing ONNX model {ModelFile} from {Source} at revision {Revision}",
                 settings.ModelFile,
+                settings.Source,
                 settings.Revision);
         var output = ModelArtifactPath.ResolveUnderRoot(
             request.OutputDirectory,
             request.ModelRootDirectory ?? Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH"));
-        var reference = HuggingFaceModelReferenceParser.Parse(settings.Source, settings.Revision);
+        var localRoot = isLocalSource ? Path.GetFullPath(settings.Source) : null;
+        var reference = isLocalSource
+            ? null
+            : HuggingFaceModelReferenceParser.Parse(settings.Source, settings.Revision);
         Directory.CreateDirectory(output);
 
-        var repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
+        IReadOnlyCollection<string> repositoryFiles;
+        if (localRoot is { } sourceRoot)
+        {
+            repositoryFiles = Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(sourceRoot, path).Replace('\\', '/'))
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+        }
+        else
+        {
+            var remoteReference = reference
+                ?? throw new InvalidOperationException("The remote ONNX source reference was not initialized.");
+            var remoteDownloader = downloader
+                ?? throw new InvalidOperationException("The Hugging Face model downloader was not initialized.");
+            repositoryFiles = await remoteDownloader.ListFilesAsync(remoteReference, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (isLocalSource && repositoryFiles.Count == 0)
+            throw new InvalidDataException($"Local ONNX model directory '{localRoot}' contains no files.");
+
+        var modelFile = settings.ModelFile;
+        var tokenizerFile = settings.TokenizerFile;
+        if (localRoot is not null)
+        {
+            modelFile = ResolveLocalArtifact(
+                modelFile,
+                repositoryFiles,
+                "ONNX model",
+                ".onnx",
+                preferredFileName: "model.onnx",
+                allowUniqueExtensionFallback: true);
+            tokenizerFile = ResolveLocalArtifact(
+                tokenizerFile,
+                repositoryFiles,
+                "tokenizer",
+                ".json",
+                preferredFileName: "tokenizer.json",
+                allowUniqueExtensionFallback: false);
+        }
+
         var sourceModelPath = Path.Combine(output, $".{Guid.NewGuid():N}.source-model");
         try
         {
-            await downloader.DownloadFileAsync(
-                reference,
-                settings.ModelFile,
-                sourceModelPath,
-                cancellationToken).ConfigureAwait(false);
+            if (localRoot is { } modelSourceRoot)
+            {
+                File.Copy(ResolveLocalFile(modelSourceRoot, modelFile), sourceModelPath, overwrite: true);
+            }
+            else
+            {
+                var remoteReference = reference
+                    ?? throw new InvalidOperationException("The remote ONNX source reference was not initialized.");
+                var remoteDownloader = downloader
+                    ?? throw new InvalidOperationException("The Hugging Face model downloader was not initialized.");
+                await remoteDownloader.DownloadFileAsync(
+                    remoteReference,
+                    modelFile,
+                    sourceModelPath,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
             var graphExternalFiles = OnnxExternalDataPathRewriter.GetExternalDataSourcePaths(
                 sourceModelPath,
-                settings.ModelFile);
+                modelFile);
             var externalFiles = graphExternalFiles.Count > 0
                 ? graphExternalFiles
-                : SelectExternalDataFiles(settings.ModelFile, settings.ExternalDataFiles, repositoryFiles);
+                : SelectExternalDataFiles(modelFile, settings.ExternalDataFiles, repositoryFiles);
 
-            var requiredFiles = new[] { settings.ModelFile, settings.TokenizerFile }
+            var requiredFiles = new[] { modelFile, tokenizerFile }
                 .Concat(externalFiles)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
@@ -80,7 +142,9 @@ internal sealed class RlcdOnnxModelPacker(
             {
                 if (!repositoryFiles.Contains(file, StringComparer.Ordinal))
                     throw new InvalidDataException(
-                        $"Hugging Face repository '{reference.RepositoryId}' is missing required file '{file}'.");
+                        localRoot is { } localSourceRoot
+                            ? $"Local ONNX model directory '{localSourceRoot}' is missing required file '{file}'."
+                            : $"Hugging Face repository '{reference?.RepositoryId}' is missing required file '{file}'.");
             }
 
             var optionalFiles = ModelLicenseNoticeFiles.Select(repositoryFiles)
@@ -106,9 +170,9 @@ internal sealed class RlcdOnnxModelPacker(
             if (flatPathMap.Values.Any(static path => path.Equals("manifest.json", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("A model artifact cannot use the reserved flat-bundle name 'manifest.json'.");
 
-            var modelSourcePath = ModelArtifactFileSelection.NormalizeRepositoryPath(settings.ModelFile);
+            var modelSourcePath = ModelArtifactFileSelection.NormalizeRepositoryPath(modelFile);
             var modelTarget = flatPathMap[modelSourcePath];
-            var tokenizerTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(settings.TokenizerFile)];
+            var tokenizerTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(tokenizerFile)];
             var stagedModelPath = Path.Combine(output, modelTarget);
             File.Move(sourceModelPath, stagedModelPath, overwrite: true);
 
@@ -118,11 +182,26 @@ internal sealed class RlcdOnnxModelPacker(
                 if (sourcePath.Equals(modelSourcePath, StringComparison.Ordinal))
                     continue;
 
-                await downloader.DownloadFileAsync(
-                    reference,
-                    sourcePath,
-                    Path.Combine(output, targetName),
-                    cancellationToken).ConfigureAwait(false);
+                var targetPath = Path.Combine(output, targetName);
+                if (localRoot is { } artifactSourceRoot)
+                {
+                    var sourcePathOnDisk = ResolveLocalFile(artifactSourceRoot, sourcePath);
+                    if (!PathEquals(sourcePathOnDisk, targetPath))
+                        File.Copy(sourcePathOnDisk, targetPath, overwrite: true);
+                }
+                else
+                {
+                    var remoteReference = reference
+                        ?? throw new InvalidOperationException("The remote ONNX source reference was not initialized.");
+                    var remoteDownloader = downloader
+                        ?? throw new InvalidOperationException("The Hugging Face model downloader was not initialized.");
+                    await remoteDownloader.DownloadFileAsync(
+                        remoteReference,
+                        sourcePath,
+                        targetPath,
+                        cancellationToken).ConfigureAwait(false);
+                }
+
                 copiedFiles.Add(targetName);
             }
 
@@ -170,7 +249,7 @@ internal sealed class RlcdOnnxModelPacker(
             var manifest = new InferenceArtifactManifest
             {
                 SchemaVersion = 1,
-                ModelId = reference.RepositoryId.Split('/').Last(),
+                ModelId = reference?.RepositoryId.Split('/').Last() ?? Path.GetFileName(output),
                 Architecture = "rlcd-onnx-import",
                 Runtime = "onnx",
                 ContractType = "rlcd-v1",
@@ -194,17 +273,14 @@ internal sealed class RlcdOnnxModelPacker(
                 }).ToArray(),
                 Source = new InferenceArtifactSource
                 {
-                    RepositoryId = reference.RepositoryId,
-                    Revision = reference.Revision,
-                    ModelFile = settings.ModelFile,
-                    TokenizerFile = settings.TokenizerFile
+                    RepositoryId = reference?.RepositoryId ?? "local",
+                    Revision = reference?.Revision ?? "local",
+                    ModelFile = modelFile,
+                    TokenizerFile = tokenizerFile
                 }
             };
 
-            await File.WriteAllTextAsync(
-                Path.Combine(output, "manifest.json"),
-                JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine,
-                cancellationToken).ConfigureAwait(false);
+            await WriteManifestAtomicallyAsync(output, manifest, cancellationToken).ConfigureAwait(false);
             if (_logger.IsEnabled(LogLevel.Information))
                 _logger.LogInformation(
                     "Packed ONNX model bundle {ModelId} with {ArtifactCount} artifacts",
@@ -236,6 +312,96 @@ internal sealed class RlcdOnnxModelPacker(
                 "Sequence length must be positive and max options must be at least two.",
                 nameof(sequenceLength));
     }
+
+    private static async Task WriteManifestAtomicallyAsync(
+        string outputDirectory,
+        InferenceArtifactManifest manifest,
+        CancellationToken cancellationToken)
+    {
+        var manifestPath = Path.Combine(outputDirectory, "manifest.json");
+        var stagingPath = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.manifest");
+        try
+        {
+            await File.WriteAllTextAsync(
+                stagingPath,
+                JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine,
+                cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(stagingPath, manifestPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(stagingPath))
+                File.Delete(stagingPath);
+        }
+    }
+
+    private static string ResolveLocalFile(string root, string relativePath)
+    {
+        var normalizedPath = ModelArtifactFileSelection.NormalizeRepositoryPath(relativePath);
+        var fullRoot = Path.GetFullPath(root);
+        var fullPath = Path.GetFullPath(Path.Combine(fullRoot, normalizedPath));
+        var relativeToRoot = Path.GetRelativePath(fullRoot, fullPath);
+        if (relativeToRoot == ".." ||
+            relativeToRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
+            Path.IsPathRooted(relativeToRoot))
+        {
+            throw new InvalidDataException($"Local ONNX artifact path '{relativePath}' escapes its source directory.");
+        }
+
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException($"Local ONNX model directory is missing '{relativePath}'.", fullPath);
+
+        return fullPath;
+    }
+
+    internal static string ResolveLocalArtifact(
+        string configuredPath,
+        IReadOnlyCollection<string> repositoryFiles,
+        string role,
+        string extension,
+        string preferredFileName,
+        bool allowUniqueExtensionFallback)
+    {
+        var normalizedConfiguredPath = ModelArtifactFileSelection.NormalizeRepositoryPath(configuredPath);
+        var normalizedFiles = repositoryFiles
+            .Select(ModelArtifactFileSelection.NormalizeRepositoryPath)
+            .ToArray();
+        if (normalizedFiles.Contains(normalizedConfiguredPath, StringComparer.Ordinal))
+            return normalizedConfiguredPath;
+
+        var candidates = normalizedFiles
+            .Where(path => Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        var preferredCandidates = candidates
+            .Where(path => Path.GetFileName(path).Equals(preferredFileName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (preferredCandidates.Length == 1)
+            return preferredCandidates[0];
+
+        var selectedCandidates = preferredCandidates.Length > 0
+            ? preferredCandidates
+            : allowUniqueExtensionFallback ? candidates : [];
+        if (selectedCandidates.Length == 1)
+            return selectedCandidates[0];
+        if (selectedCandidates.Length == 0)
+        {
+            throw new InvalidDataException(
+                $"Local ONNX model directory does not contain the configured {role} '{configuredPath}' " +
+                $"or a discoverable '{preferredFileName}'.");
+        }
+
+        throw new ThemisConfigurationException(
+            $"Local ONNX model directory contains multiple possible {role} files: " +
+            $"{string.Join(", ", selectedCandidates)}. Configure the {role} filename in RlcdOnnxPackerOptions.");
+    }
+
+    private static bool PathEquals(string left, string right) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     /// <summary>Uses explicit request values before packer defaults.</summary>
     /// <param name="request">Values supplied for this packing operation.</param>

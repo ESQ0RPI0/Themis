@@ -330,6 +330,46 @@ public sealed class ModelPackingTests
     }
 
     [TestMethod]
+    public void ResolveLocalArtifact_WhenConfiguredNameIsMissingAndOneOnnxExists_UsesTheLocalModel()
+    {
+        var result = RlcdOnnxModelPacker.ResolveLocalArtifact(
+            "model.onnx",
+            ["onnx/decision-export.onnx", "tokenizer.json"],
+            "ONNX model",
+            ".onnx",
+            "model.onnx",
+            allowUniqueExtensionFallback: true);
+
+        Assert.AreEqual("onnx/decision-export.onnx", result);
+    }
+
+    [TestMethod]
+    public void ResolveLocalArtifact_WhenSeveralOnnxFilesExist_RequiresExplicitSelection()
+    {
+        Assert.ThrowsExactly<ThemisConfigurationException>(() =>
+            RlcdOnnxModelPacker.ResolveLocalArtifact(
+                "model.onnx",
+                ["model-a.onnx", "model-b.onnx", "tokenizer.json"],
+                "ONNX model",
+                ".onnx",
+                "model.onnx",
+                allowUniqueExtensionFallback: true));
+    }
+
+    [TestMethod]
+    public void ResolveLocalArtifact_WhenTokenizerIsMissing_DoesNotSelectAnUnrelatedJsonFile()
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            RlcdOnnxModelPacker.ResolveLocalArtifact(
+                "tokenizer.json",
+                ["config.json"],
+                "tokenizer",
+                ".json",
+                "tokenizer.json",
+                allowUniqueExtensionFallback: false));
+    }
+
+    [TestMethod]
     public void ModelArtifactFileSelection_WhenExtensionIsAllowedButNameIsExcluded_ExcludesFile()
     {
         var result = ModelArtifactFileSelection.IsIncluded(

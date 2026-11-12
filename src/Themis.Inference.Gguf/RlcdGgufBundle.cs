@@ -5,6 +5,8 @@ namespace Themis.Inference.Gguf.Runtime;
 
 internal sealed class RlcdGgufBundle : IDisposable
 {
+    internal const string ManifestFileName = "rlcd-gguf-manifest.json";
+
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -36,7 +38,7 @@ internal sealed class RlcdGgufBundle : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bundlePath);
         var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(bundlePath));
-        var manifestPath = Path.Combine(rootPath, "rlcd-gguf-manifest.json");
+        var manifestPath = Path.Combine(rootPath, ManifestFileName);
         if (!File.Exists(manifestPath))
             throw new InvalidDataException($"RLCD GGUF bundle '{rootPath}' has no RLCD manifest.");
 

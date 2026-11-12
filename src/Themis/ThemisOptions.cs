@@ -14,9 +14,15 @@ public sealed class ThemisOptions : ThemisConfiguration
     /// <summary>Gets or sets the local model name or Hugging Face model URL.</summary>
     public string? Model { get; set; }
 
-    /// <summary>Gets or sets the absolute path to a prepared local ONNX bundle directory.</summary>
-    /// <remarks>This is mutually exclusive with <see cref="Model"/> and does not require <c>THEMIS_MODEL_PATH</c>.</remarks>
+    /// <summary>Gets or sets the absolute path to a local ONNX bundle directory.</summary>
+    /// <remarks>
+    /// The directory may contain source artifacts when <see cref="PackOnMissingManifest"/> is enabled.
+    /// This is mutually exclusive with <see cref="Model"/> and does not require <c>THEMIS_MODEL_PATH</c>.
+    /// </remarks>
     public string? ModelBundleDirectory { get; set; }
+
+    /// <summary>Gets or sets whether to pack source artifacts when a bundle manifest is missing or invalid.</summary>
+    public bool PackOnMissingManifest { get; set; }
 
     /// <summary>Gets or sets an optional path that must match the required <c>THEMIS_MODEL_PATH</c> environment variable.</summary>
     public string? ModelStorageDirectory { get; set; }

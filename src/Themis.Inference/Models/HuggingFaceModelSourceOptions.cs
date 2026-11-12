@@ -9,6 +9,9 @@ internal sealed class HuggingFaceModelSourceOptions
     /// <summary>Gets or sets whether cache misses may download remote artifacts.</summary>
     public bool AllowModelDownloads { get; init; }
 
+    /// <summary>Gets or sets whether raw ONNX repositories are packed when no manifest is present.</summary>
+    public bool PackOnMissingManifest { get; init; }
+
     /// <summary>Gets file names or repository paths allowed in acquired bundles.</summary>
     public IReadOnlyList<string> IncludeFileNames { get; init; } = [];
 

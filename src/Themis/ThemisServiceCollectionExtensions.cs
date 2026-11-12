@@ -5,12 +5,15 @@ using Microsoft.Extensions.Options;
 using Themis.Common;
 using Themis.Common.Interfaces;
 using Themis.Core;
+using Themis.Core.Configuration;
 using Themis.Core.Extensions;
 using Themis.Core.Interfaces;
+using Themis.Core.Packing;
 using Themis.Inference;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Models;
+using Themis.Inference.Onnx;
 using Themis.Inference.Providers;
 using Themis.Common.Exceptions;
 
@@ -38,6 +41,12 @@ public static class ThemisServiceCollectionExtensions
         configureServices?.Invoke(services);
         services.AddThemisOnnxInferenceRuntime();
         services.AddHttpClient();
+        services.AddThemisOnnxModelPackers(options =>
+        {
+            options.DefaultModelFile ??= "model.onnx";
+            options.DefaultTokenizerFile ??= "tokenizer.json";
+        });
+        services.AddThemisHuggingFaceModelDownloader();
         services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
         services.TryAddSingleton<IModelArtifactSource>(x =>
         {
@@ -49,6 +58,7 @@ public static class ThemisServiceCollectionExtensions
                     modelStorageDirectory,
                     options.HuggingFaceCacheDirectory),
                 AllowModelDownloads = options.AllowModelDownloads,
+                PackOnMissingManifest = options.PackOnMissingManifest,
                 IncludeFileNames = options.HuggingFaceIncludeFileNames,
                 ExcludeFileNames = options.HuggingFaceExcludeFileNames,
                 IncludeExtensions = options.HuggingFaceIncludeExtensions,
@@ -65,27 +75,40 @@ public static class ThemisServiceCollectionExtensions
             var options = x.GetRequiredService<IOptionsMonitor<ThemisOptions>>().CurrentValue;
             var rlcdInputOptions = options.Rlcd
                 ?? throw new ThemisConfigurationException("ThemisOptions.Rlcd must not be null.");
-            if (!string.IsNullOrWhiteSpace(options.ModelBundleDirectory))
+            var configuredBundleDirectory = options.ModelBundleDirectory;
+
+            if (!string.IsNullOrWhiteSpace(configuredBundleDirectory))
             {
                 if (!string.IsNullOrWhiteSpace(options.Model))
                 {
                     throw new ThemisConfigurationException(
-                        "Configure either ThemisOptions.ModelBundleDirectory or ThemisOptions.Model, not both.");
+                        "Configure a local ModelBundleDirectory or Model, not both.");
                 }
 
-                if (!Path.IsPathRooted(options.ModelBundleDirectory))
+                if (!Path.IsPathRooted(configuredBundleDirectory))
                 {
                     throw new ThemisConfigurationException(
-                        "ThemisOptions.ModelBundleDirectory must be an absolute path to a prepared ONNX bundle.");
+                        "ThemisOptions.ModelBundleDirectory must be an absolute path.");
                 }
 
-                var bundle = new InferenceArtifactBundleLoader().Load(options.ModelBundleDirectory);
-                return new OnnxDecisionInferenceProvider(
-                    bundle,
-                    new Microsoft.ML.OnnxRuntime.RunOptions(),
-                    x.GetRequiredService<IInferenceRuntimeInitializer>(),
-                    x.GetService<ILoggerFactory>(),
-                    x.GetServices<IOnnxExecutionProviderPolicy>(),
+                if (options.PackOnMissingManifest)
+                {
+                    var fullPath = Path.GetFullPath(configuredBundleDirectory);
+                    return CreateDeferredOnnxProvider(
+                        x,
+                        fullPath,
+                        Path.GetDirectoryName(fullPath)
+                            ?? throw new ThemisConfigurationException(
+                                "ModelBundleDirectory must not be a filesystem root."),
+                        fullPath,
+                        "local",
+                        rlcdInputOptions,
+                        options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
+                }
+
+                return CreateOnnxProvider(
+                    x,
+                    new InferenceArtifactBundleLoader().Load(configuredBundleDirectory),
                     rlcdInputOptions,
                     options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
             }
@@ -107,19 +130,28 @@ public static class ThemisServiceCollectionExtensions
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
                 var localPath = ResolveLocalModelPath(options.Model, modelStorageDirectory);
-                return new OnnxDecisionInferenceProvider(
+                if (options.PackOnMissingManifest)
+                {
+                    return CreateDeferredOnnxProvider(
+                        x,
+                        localPath,
+                        modelStorageDirectory,
+                        options.Model,
+                        "local",
+                        rlcdInputOptions,
+                        options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
+                }
+
+                return CreateOnnxProvider(
+                    x,
                     new InferenceArtifactBundleLoader().Load(localPath),
-                    new Microsoft.ML.OnnxRuntime.RunOptions(),
-                    x.GetRequiredService<IInferenceRuntimeInitializer>(),
-                    x.GetService<ILoggerFactory>(),
-                    x.GetServices<IOnnxExecutionProviderPolicy>(),
                     rlcdInputOptions,
                     options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
             }
 
             throw new ThemisConfigurationException(
-                "Themis requires ThemisOptions.ModelBundleDirectory to contain a prepared local ONNX bundle, or " +
-                "ThemisOptions.Model to contain a local model name or Hugging Face URL. " +
+                "Themis requires ThemisOptions.ModelBundleDirectory to contain a local ONNX model " +
+                "directory, or ThemisOptions.Model to contain a local model name or Hugging Face URL. " +
                 "Register a custom IDecisionInferenceProvider when using a non-ONNX inference path.");
         });
         services.AddThemisDecisionRouter(x =>
@@ -156,6 +188,81 @@ public static class ThemisServiceCollectionExtensions
         ThemisModelStorage.ResolveRequiredRoot(
             Environment.GetEnvironmentVariable(ThemisModelStorage.EnvironmentVariable),
             options.ModelStorageDirectory);
+
+    private static IDecisionInferenceProvider CreateOnnxProvider(
+        IServiceProvider services,
+        InferenceArtifactBundle bundle,
+        RlcdInputOptions rlcdInputOptions,
+        ThemisProviderConfiguration? providerConfiguration) =>
+        new OnnxDecisionInferenceProvider(
+            bundle,
+            new Microsoft.ML.OnnxRuntime.RunOptions(),
+            services.GetRequiredService<IInferenceRuntimeInitializer>(),
+            services.GetService<ILoggerFactory>(),
+            services.GetServices<IOnnxExecutionProviderPolicy>(),
+            rlcdInputOptions,
+            providerConfiguration);
+
+    private static IDecisionInferenceProvider CreateDeferredOnnxProvider(
+        IServiceProvider services,
+        string sourcePath,
+        string modelRoot,
+        string sourceName,
+        string sourceRevision,
+        RlcdInputOptions rlcdInputOptions,
+        ThemisProviderConfiguration? providerConfiguration) =>
+        new RemoteModelDecisionInferenceProvider(
+            cancellationToken => ResolveLocalOnnxBundleAsync(
+                services,
+                sourcePath,
+                modelRoot,
+                cancellationToken),
+            sourceName,
+            sourceRevision,
+            services.GetRequiredService<IInferenceRuntimeInitializer>(),
+            services.GetService<ILoggerFactory>(),
+            services.GetServices<IOnnxExecutionProviderPolicy>(),
+            rlcdInputOptions,
+            providerConfiguration);
+
+    private static async Task<string> ResolveLocalOnnxBundleAsync(
+        IServiceProvider services,
+        string sourcePath,
+        string modelRoot,
+        CancellationToken cancellationToken)
+    {
+        var fullPath = Path.GetFullPath(sourcePath);
+        if (!Directory.Exists(fullPath))
+            throw new DirectoryNotFoundException($"Local ONNX model directory '{fullPath}' was not found.");
+
+        if (File.Exists(Path.Combine(fullPath, "manifest.json")))
+        {
+            try
+            {
+                new InferenceArtifactBundleLoader().Load(fullPath).Dispose();
+                return fullPath;
+            }
+            catch (InvalidDataException exception)
+            {
+                services.GetService<ILoggerFactory>()?
+                    .CreateLogger("Themis.ModelBundleResolver")
+                    .LogWarning(
+                        exception,
+                        "Repacking local ONNX artifacts at {BundlePath} because the existing manifest is invalid",
+                        fullPath);
+            }
+        }
+
+        var packer = services.GetRequiredService<IModelPackerRegistry>()
+            .Get(Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions.RlcdOnnxFormatKey);
+        await packer.PackAsync(new ModelPackRequest
+        {
+            Source = fullPath,
+            OutputDirectory = fullPath,
+            ModelRootDirectory = modelRoot
+        }, cancellationToken).ConfigureAwait(false);
+        return fullPath;
+    }
 
     private static string ResolveLocalModelPath(string modelName, string storageDirectory)
     {

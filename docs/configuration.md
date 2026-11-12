@@ -28,7 +28,7 @@ directory name. For example, the RLCD ONNX packer derives
 `modelId: "laya-onnx"` from `Mattepiu/laya-onnx`. This direct-bundle setup does
 not require `THEMIS_MODEL_PATH`.
 
-To resolve a local bundle by name or a prepared Hugging Face bundle by URL,
+To resolve a local bundle by name or a Hugging Face model source by URL,
 continue to use `ThemisOptions.Model`. Local names require `THEMIS_MODEL_PATH` to
 be set to an absolute model-data directory; it is also the root for downloaded
 bundle caches. Provider resolution fails explicitly when it is missing or
@@ -37,13 +37,40 @@ relative; there is no machine-local or application-base fallback. If
 value. Runtime downloads remain opt-in. Direct `ModelBundleDirectory`
 configuration does not need `THEMIS_MODEL_PATH`.
 
+For a local ONNX directory that may or may not already be a valid bundle, set
+`ModelBundleDirectory` and explicitly opt in to packing:
+
+```csharp
+services.AddThemis(options =>
+{
+    options.ModelBundleDirectory = @"C:\models\my-decision-model";
+    options.PackOnMissingManifest = true;
+});
+```
+
+The directory may contain a valid bundle, source artifacts, or extra files.
+With packing enabled, Themis uses a valid existing manifest; if it is missing or
+invalid, it attempts to create a fresh `manifest.json` from compatible ONNX and
+tokenizer artifacts. Packing is disabled by default, so existing
+`ModelBundleDirectory` and `Model` setups continue to require a valid prepared
+bundle unless `PackOnMissingManifest` is set. These two source settings are
+mutually exclusive.
+
+`AddThemis` registers the built-in RLCD ONNX packer with conventional defaults
+(`model.onnx`, `tokenizer.json`, sequence length 512, and 32 maximum options).
+This removes the need to construct a `ModelPackRequest` for the common local
+layout. Nonstandard artifact names or model limits can be set once through
+`RlcdOnnxPackerOptions`; the packer still validates that the graph follows the
+Themis RLCD ONNX tensor contract. This is not a generic packer for arbitrary
+ONNX graphs.
+
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
 ```
 
-The name resolves to `C:\models\laya-production`, which must contain an
-Themis-compatible `manifest.json` and ONNX bundle. Missing or incompatible
-bundles fail explicitly.
+The name resolves to `C:\models\laya-production`. It must contain a prepared
+Themis-compatible bundle unless `PackOnMissingManifest` is enabled, in which
+case the built-in packer prepares compatible local ONNX artifacts in place.
 
 To download a prepared bundle from Hugging Face:
 
@@ -61,16 +88,18 @@ services.AddThemis(options =>
 ```
 
 Model downloads are disabled by default. Both downloader registration and
-`AllowModelDownloads = true` are required to fetch remote artifacts; otherwise
-provide a valid local bundle. The optional cache path must stay beneath
+`AllowModelDownloads = true` are required to fetch remote artifacts. When
+`PackOnMissingManifest` is also enabled, a remote repository without
+`manifest.json` is packed into the local cache; otherwise it must already
+contain a prepared bundle. The optional cache path must stay beneath
 `THEMIS_MODEL_PATH`. Private Hugging
 Face credentials are read only from `HF_TOKEN`; supply the secret through the
 host environment or a secret manager, not source code.
 
 `AllowModelDownloads` permits fetching missing remote artifacts; it does not
 force a download or refresh. A valid cached bundle remains usable without
-network access, and a direct `ModelBundleDirectory` is local-only. Model
-packing uses its independent `ModelPackRequest.AllowDownload` opt-in.
+network access, and a direct local path is local-only. Model packing uses the
+same explicit download opt-in.
 
 ## Shared provider and artifact settings
 
@@ -157,11 +186,11 @@ resolved values are validated against the graph and written into the manifest.
 The packer snapshots these settings when first resolved, so later monitor
 changes do not alter it.
 
-The repository must contain `manifest.json`, the declared ONNX file, tokenizer,
-and any external ONNX data files. The SDK downloads and validates those files
-on a cache miss only when downloads are enabled and an `IModelDownloader` is
-registered; it does not run a preparation script. If the downloader is
-missing, acquisition fails with actionable registration/local-bundle guidance.
+The repository must contain `manifest.json`, or, when packing is enabled, the
+source ONNX file, tokenizer, and any external ONNX data files. The SDK downloads
+and validates those files on a cache miss only when downloads are enabled and an
+`IModelDownloader` is registered. If the downloader is missing, acquisition
+fails with actionable registration/local-bundle guidance.
 
 For a non-ONNX provider, register an implementation of
 `IDecisionInferenceProvider` explicitly. Themis does not register a

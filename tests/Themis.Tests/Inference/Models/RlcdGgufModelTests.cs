@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Themis.Common;
 using Themis.Common.Requests;
+using Themis.Core.Interfaces;
 using Themis.Core.Packing;
 using Themis.Inference.Gguf;
 using Themis.Inference.Artifacts;
@@ -128,6 +129,84 @@ public sealed class RlcdGgufModelTests
         Assert.AreEqual(64, bundle.Manifest.HiddenSize);
         Assert.IsTrue(File.Exists(Path.Combine(outputRoot, "bundle", "rlcd-gguf-manifest.json")));
         Assert.IsFalse(File.Exists(Path.Combine(outputRoot, "bundle", "laya-gguf-manifest.json")));
+    }
+
+    [TestMethod]
+    public async Task AddThemisRlcdGgufDecisionInference_WhenPackingIsEnabled_PacksLocalBundleDirectory()
+    {
+        var source = Path.Combine(_root, "source");
+        Directory.CreateDirectory(source);
+        CreateLocalSourceArtifacts(source);
+        var services = new ServiceCollection();
+        services.AddThemisRlcdGgufDecisionInference(
+            options =>
+            {
+                options.BundleDirectory = source;
+                options.PackOnMissingManifest = true;
+            },
+            packer =>
+            {
+                packer.DefaultModelFile = ModelFile;
+                packer.DefaultHeadFile = HeadFile;
+                packer.DefaultTokenizerFile = TokenizerFile;
+                packer.DefaultConfigFile = ConfigFile;
+            });
+        using var provider = services.BuildServiceProvider();
+        var decisionProvider = provider.GetRequiredService<IDecisionInferenceProvider>();
+        var initializer = (IDecisionInferenceBatchInitializer)decisionProvider;
+
+        await initializer.PrepareBatchAsync(["fixture-laya"]);
+
+        Assert.IsTrue(File.Exists(Path.Combine(source, "rlcd-gguf-manifest.json")));
+        using var bundle = RlcdGgufBundle.Load(source);
+        Assert.AreEqual("fixture-laya", bundle.Manifest.ModelId);
+    }
+
+    [TestMethod]
+    public void AddThemisRlcdGgufDecisionInference_WhenPackingIsDisabled_LeavesSourceUnchanged()
+    {
+        var source = Path.Combine(_root, "source");
+        Directory.CreateDirectory(source);
+        CreateLocalSourceArtifacts(source);
+        var services = new ServiceCollection();
+        services.AddThemisRlcdGgufDecisionInference(options => options.BundleDirectory = source);
+        using var provider = services.BuildServiceProvider();
+
+        Assert.ThrowsExactly<InvalidDataException>(
+            () => provider.GetRequiredService<IDecisionInferenceProvider>());
+
+        Assert.IsFalse(File.Exists(Path.Combine(source, "rlcd-gguf-manifest.json")));
+    }
+
+    [TestMethod]
+    public async Task AddThemisRlcdGgufDecisionInference_WhenManifestIsInvalidAndPackingIsEnabled_RepackagesSource()
+    {
+        var source = Path.Combine(_root, "source");
+        Directory.CreateDirectory(source);
+        CreateLocalSourceArtifacts(source);
+        File.WriteAllText(Path.Combine(source, "rlcd-gguf-manifest.json"), "{");
+        var services = new ServiceCollection();
+        services.AddThemisRlcdGgufDecisionInference(
+            options =>
+            {
+                options.BundleDirectory = source;
+                options.PackOnMissingManifest = true;
+            },
+            packer =>
+            {
+                packer.DefaultModelFile = ModelFile;
+                packer.DefaultHeadFile = HeadFile;
+                packer.DefaultTokenizerFile = TokenizerFile;
+                packer.DefaultConfigFile = ConfigFile;
+            });
+        using var provider = services.BuildServiceProvider();
+        var initializer = (IDecisionInferenceBatchInitializer)
+            provider.GetRequiredService<IDecisionInferenceProvider>();
+
+        await initializer.PrepareBatchAsync(["fixture-laya"]);
+
+        using var bundle = RlcdGgufBundle.Load(source);
+        Assert.AreEqual("fixture-laya", bundle.Manifest.ModelId);
     }
 
     [TestMethod]

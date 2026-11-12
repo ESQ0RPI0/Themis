@@ -10,22 +10,31 @@ and routing components. Conversational inference is separate; choose a chat
 provider from the library that fits your application, and add `Themis.Maf` only
 when you need its Microsoft Agent Framework adapter.
 
-For the simplest local client, point Themis at a prepared ONNX bundle:
+For the simplest local client, point Themis at a compatible ONNX directory.
+The directory may already be prepared, or Themis can prepare its artifacts
+when explicitly opted in:
 
 ```csharp
 services.AddThemis(options =>
 {
     options.ModelBundleDirectory = @"E:\models\mattepiu-laya-onnx";
+    options.PackOnMissingManifest = true;
 });
 ```
 
-`ModelBundleDirectory` must be an absolute path to a prepared directory with a
-valid `manifest.json`, ONNX graph, tokenizer, and declared artifacts. Themis
-validates the bundle when the decision provider is resolved and uses its
-manifest `modelId` as the default route. Requests without an explicit model
+`ModelBundleDirectory` must be an absolute path. With packing enabled, Themis
+uses a valid existing manifest or creates one from compatible source artifacts
+when the manifest is missing or invalid. Without the opt-in, the folder must
+already contain a valid prepared bundle. The default packer expects the common
+`model.onnx` and `tokenizer.json` names (it can discover unambiguous local
+alternatives) and validates the Themis RLCD ONNX contract. It does not prepare
+arbitrary ONNX graphs.
+
+Themis validates the bundle when the decision provider is resolved and uses
+its manifest `modelId` as the default route. Requests without an explicit model
 are sent to that single bundle instead of language aliases such as `english`.
 An explicit `DefaultModel` or request model must match the manifest ID.
-`THEMIS_MODEL_PATH` is not needed for this direct-bundle setup.
+`THEMIS_MODEL_PATH` is not needed for a direct `ModelBundleDirectory` setup.
 
 Themis does not train or include models. Prepare or obtain the model bundle
 separately; see the root README's
@@ -59,11 +68,13 @@ The optional cache path must stay beneath `THEMIS_MODEL_PATH`. Private Hugging
 Face credentials are read only from `HF_TOKEN`; supply the secret through the
 host environment or a secret manager, not source code.
 
-Configure either `ModelBundleDirectory` or `Model` for built-in ONNX
-inference. A local name must resolve to a directory containing `manifest.json`,
-an ONNX graph, tokenizer data, and any declared external data files. A
-Hugging Face repository must already contain the same prepared bundle. Raw
-ONNX repositories without `manifest.json` are rejected explicitly.
+Configure either `ModelBundleDirectory` or `Model` for built-in ONNX inference,
+not both. `PackOnMissingManifest` defaults to `false` and can
+be enabled to pack local source directories or raw Hugging Face repositories
+without requiring a manual `ModelPackRequest`. Remote downloads still require
+`AllowModelDownloads = true` and a registered downloader. A prepared bundle
+continues to load as before; the opt-in only changes behavior when its manifest
+is missing.
 
 For tests, development without a model, or a model contract Themis does not
 support, register a custom `IDecisionInferenceProvider`. Use

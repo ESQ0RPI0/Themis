@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Themis.Core.Extensions;
 using Themis.Core.Interfaces;
+using Themis.Inference.Artifacts;
+using Themis.Inference.Gguf;
 
 namespace Themis.Inference.Gguf.Runtime;
 
@@ -19,19 +21,44 @@ public static class RlcdGgufServiceCollectionExtensions
     public static IServiceCollection AddThemisRlcdGgufDecisionInference(
         this IServiceCollection services,
         Action<RlcdGgufOptions>? configure = null)
+        => AddThemisRlcdGgufDecisionInference(services, configure, null);
+
+    /// <summary>Registers RLCD GGUF inference and optional defaults for on-demand packing.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Optional bundle and endpoint configuration.</param>
+    /// <param name="configurePacker">Optional defaults for source files used during on-demand packing.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisRlcdGgufDecisionInference(
+        this IServiceCollection services,
+        Action<RlcdGgufOptions>? configure,
+        Action<RlcdGgufPackerOptions>? configurePacker)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddOptions<RlcdGgufOptions>();
         if (configure is not null)
             services.Configure(configure);
 
+        services.AddThemisRlcdGgufModelPacker(configurePacker);
+        services.AddThemisHuggingFaceModelDownloader();
         services.AddHttpClient(HttpClientName);
         services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
-            new RlcdGgufDecisionInferenceProvider(
+        {
+            var options = provider.GetRequiredService<IOptions<RlcdGgufOptions>>().Value;
+            if (options.PackOnMissingManifest ||
+                !string.IsNullOrWhiteSpace(options.Model))
+            {
+                return new DeferredRlcdGgufDecisionInferenceProvider(
+                    provider,
+                    options,
+                    HttpClientName,
+                    provider.GetService<ILoggerFactory>());
+            }
+
+            return new RlcdGgufDecisionInferenceProvider(
                 provider.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName),
-                provider.GetRequiredService<IOptions<RlcdGgufOptions>>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()
-                    ?.CreateLogger<RlcdGgufDecisionInferenceProvider>()));
+                Options.Create(options),
+                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>());
+        });
         return services;
     }
 
@@ -44,17 +71,45 @@ public static class RlcdGgufServiceCollectionExtensions
         this IServiceCollection services,
         string serviceKey,
         Action<RlcdGgufOptions>? configure = null)
+        => AddThemisRlcdGgufDecisionInference(services, serviceKey, configure, null);
+
+    /// <summary>Registers a separately configured keyed RLCD GGUF provider with optional packing defaults.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Unique key used to resolve this provider.</param>
+    /// <param name="configure">Optional bundle and endpoint configuration.</param>
+    /// <param name="configurePacker">Optional defaults for source files used during on-demand packing.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisRlcdGgufDecisionInference(
+        this IServiceCollection services,
+        string serviceKey,
+        Action<RlcdGgufOptions>? configure,
+        Action<RlcdGgufPackerOptions>? configurePacker)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
 
+        services.AddThemisRlcdGgufModelPacker(configurePacker);
+        services.AddThemisHuggingFaceModelDownloader();
         var optionsName = $"{HttpClientName}:{serviceKey}";
         var httpClientName = optionsName;
         services.AddThemisKeyedDecisionInferenceProvider(serviceKey, provider =>
-            new RlcdGgufDecisionInferenceProvider(
+        {
+            var options = provider.GetRequiredService<IOptionsMonitor<RlcdGgufOptions>>().Get(optionsName);
+            if (options.PackOnMissingManifest ||
+                !string.IsNullOrWhiteSpace(options.Model))
+            {
+                return new DeferredRlcdGgufDecisionInferenceProvider(
+                    provider,
+                    options,
+                    httpClientName,
+                    provider.GetService<ILoggerFactory>());
+            }
+
+            return new RlcdGgufDecisionInferenceProvider(
                 provider.GetRequiredService<IHttpClientFactory>().CreateClient(httpClientName),
-                Options.Create(provider.GetRequiredService<IOptionsMonitor<RlcdGgufOptions>>().Get(optionsName)),
-                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>()));
+                Options.Create(options),
+                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>());
+        });
         services.AddOptions<RlcdGgufOptions>(optionsName);
         if (configure is not null)
             services.Configure(optionsName, configure);
