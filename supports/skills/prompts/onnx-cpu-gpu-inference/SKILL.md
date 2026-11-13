@@ -1,17 +1,32 @@
 ---
 name: onnx-cpu-gpu-inference
 description: "Diagnose, implement, and validate .NET ONNX inference across CPU and GPU execution providers, including provider-specific configuration and vendor integrations."
+user-invocable: true
 ---
 
 # ONNX CPU/GPU inference
 
 ## Purpose
 
-Trace an ONNX inference request end to end, make the smallest evidence-backed change, and validate CPU and accelerator execution independently. Preserve the model's tensor, output, cancellation, ownership, and disposal contracts.
+Trace an ONNX inference request end to end, make the smallest evidence-backed
+change, and validate CPU and accelerator execution independently. Preserve the
+model's input/output, cancellation, ownership, and disposal contracts. Explain
+technical terms in plain language; users can describe the symptom or desired
+behavior without knowing ONNX, tensor, or execution-provider terminology.
 
 ## Input contract
 
-Use the actual model bundle and manifest, request builder, provider/session implementation, runtime package versions, provider registration, tests, and logs. Record the target OS, GPU/device, driver, ONNX Runtime package, model revision, and request shape when they are available. Keep model files, credentials, and proprietary data local.
+Start from the user's goal, observed behavior, or error message. Inspect the
+workspace and available model bundle, manifest, provider registration, tests,
+and logs before asking for details. Determine runtime versions, device and
+driver, model revision, and request shape from the project or machine where
+possible. If no unambiguous model bundle can be found, ask for its local path;
+ask for the target device only when it affects the diagnosis or requested
+support claim. Do not expect users to provide tensor names, shapes, or provider
+options. Keep model files, credentials, and proprietary data local.
+
+Example request: “This model works on CPU but fails when I enable my GPU.
+Please diagnose it and tell me what actually ran on the GPU.”
 
 ## Output contract
 
@@ -160,16 +175,23 @@ test bundles. They describe these specific contracts, not arbitrary models:
   first inference plus 20 warm samples (mean and P95). A missing provider is
   inconclusive, not a pass. Historical machine results are not proof for a
   new device or runtime.
-- Focused Themis revalidation on 2026-10-05 passed 14 CPU packing/inference
-  tests and 6 WinML/DirectML tests. Reproduce with
-  `dotnet test .\tests\Themis.Tests\Themis.Tests.csproj --artifacts-path .\.artifacts\cpu --filter "FullyQualifiedName~ModelPackingTests|FullyQualifiedName~RLCDOnnxIntegrationTests"`
-  and
-  `dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj --artifacts-path .\.artifacts\gpu --filter "TestCategory=WinMLIntegration|TestCategory=DirectMLIntegration"`.
-  Use isolated artifacts paths; rerun on the target hardware and driver.
+- These commands are starting points, not proof of a current pass. Results
+  recorded on 2026-10-05 are historical. Re-run on the current checkout and
+  target hardware; the CPU test class currently lives in
+  `tests\Themis.Tests\Inference\LayaOnnxIntegrationTests.cs`.
+  ```powershell
+  dotnet test .\tests\Themis.Tests\Themis.Tests.csproj --artifacts-path .\.artifacts\cpu --filter "FullyQualifiedName~ModelPackingTests|FullyQualifiedName~RlcdOnnxIntegrationTests"
+  dotnet test .\tests\Themis.Tests.WinML\Themis.Tests.WinML.csproj --artifacts-path .\.artifacts\gpu --filter "TestCategory=WinMLIntegration|TestCategory=DirectMLIntegration"
+  ```
+  Use isolated artifacts paths; GPU validation requires the target hardware and
+  driver.
 
 ## CPU and GPU test design
 
-- `Themis.Tests\Inference\RLCDOnnxIntegrationTests.cs` is the single CPU ONNX smoke path. It checks all three typed-answer kinds and verifies that provider disposal waits for an active run; ordinary unit tests remain CPU-capable.
+- `tests\Themis.Tests\Inference\LayaOnnxIntegrationTests.cs` contains
+  `RlcdOnnxIntegrationTests`, the CPU ONNX smoke path. It checks typed answers
+  and verifies that provider disposal waits for an active run; ordinary unit
+  tests remain CPU-capable.
 - `Themis.Tests.WinML\Integration\WinMlGpuIntegrationTests.cs` registers certified Windows ML providers and has separate Windows ML and DirectML profile/integration cases. `Themis.BenchmarkTests.WinML\EmailStateOnnxGpuPerformanceTests.cs` runs the randomized choice-order benchmark through a `RequireGpu` runtime.
 - Mark a missing required provider inconclusive. Never let a CPU fallback satisfy a GPU-required test.
 - The current RLCD GPU tests require at least one model node on the selected GPU provider and check that every profiled `LayerNormalization` node ran on a GPU provider. `LayerNormalization` is a model-specific assertion; target the actual operation under investigation in other models.

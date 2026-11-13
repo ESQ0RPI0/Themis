@@ -10,7 +10,13 @@ Use this skill for Themis changes involving target frameworks, NuGet dependency 
 
 ## Input Contract
 
-Inspect the actual project files, `.ci/support-policy.json`, `.github/workflows`, tests, `Directory.Build.targets`, `changelog.md`, and README before making a claim. Confirm the requested framework/package change and any enterprise consumer constraints.
+Users may ask in plain language, for example, “Can we upgrade this package
+without dropping older consumers?” They do not need to know the target
+framework, SDK, or package compatibility terms. Inspect the actual project
+files, `.ci/support-policy.json`, `.github/workflows`, tests,
+`Directory.Build.targets`, `changelog.md`, and README before making a claim.
+Ask only for a missing compatibility decision that cannot be established from
+the repository and would change the recommendation.
 
 ## Output Contract
 

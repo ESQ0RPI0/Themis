@@ -1,6 +1,7 @@
 ---
 name: solution-quality
 description: Apply SOLID, KISS, DRY, and YAGNI with discoverable C# file layout and readable, business-focused tests when reviewing or changing the Themis solution.
+user-invocable: true
 ---
 
 # Solution Quality
@@ -11,14 +12,23 @@ Keep Themis code straightforward to navigate and maintain, and make tests commun
 
 ## Input Contract
 
-- A requested feature, refactor, test improvement, or solution-level review.
+- A requested feature, refactor, test improvement, or solution-level review,
+  described in the user's own terms.
 - The affected projects and any applicable repository or user-level coding and test instructions.
+
+Do not require the user to identify project boundaries, classes, or test
+framework details. Inspect the solution and translate the requested behavior
+into the smallest relevant change. Ask for clarification only when competing
+interpretations would produce materially different behavior.
 
 ## Output Contract
 
 - Changes that follow existing project structure and preserve behavior unless a behavior change is explicitly requested.
 - Tests whose names and setup make the scenario and expected outcome apparent.
 - A concise account of validation and any remaining out-of-scope findings.
+
+Describe the change and validation in terms of user-visible behavior first;
+include implementation details only when they help the user decide what to do.
 
 ## Rules
 

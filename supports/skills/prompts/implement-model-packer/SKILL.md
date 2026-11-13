@@ -15,7 +15,10 @@ packers unless the user requests it.
 
 ## Input contract
 
-Identify or confirm the following before choosing implementation details:
+Start from the user's desired outcome and inspect the workspace for source
+files, an existing bundle, model metadata, and related packers. The user does
+not need to know the `IModelPacker` API or manifest format. Identify or confirm
+the following before choosing implementation details:
 
 - The model/source format and how source files are obtained.
 - The model files and metadata required by the target runtime.
@@ -23,9 +26,14 @@ Identify or confirm the following before choosing implementation details:
 - A stable format key and whether the packer must be exposed through a CLI.
 - Any authentication, cancellation, offline, or reproducibility requirements.
 
-Use repository evidence for defaults. Ask the user only when a missing decision
-would materially change behavior; do not invent a model format or manifest
-contract.
+Use repository evidence and the artifacts themselves for defaults. Ask only
+when a missing path or decision cannot be discovered and would materially
+change behavior. Explain the question in ordinary terms; do not ask the user to
+invent a model format, file list, or manifest contract.
+
+Example request: “Prepare the model files in `C:\models\support-agent` so this
+project can use them; put the result in `C:\models\prepared`.” If either path
+is missing or ambiguous in the workspace, ask for just that path.
 
 ## Required investigation
 
@@ -36,9 +44,12 @@ Before editing:
    `IModelPackerRegistry` are under `src\Themis.Core\Packing\`; the request is
    `ModelPackRequest.cs`.
 2. Read the closest existing packer and its service registration. In this
-   repository, use `src\Themis.Inference\Onnx\RlcdOnnxModelPacker.cs` and
-   `src\Themis.Inference\Extensions\ModelPackerServiceCollectionExtensions.cs`
-   as examples, not as format templates.
+   repository, compare `src\Themis.Inference\Onnx\RlcdOnnxModelPacker.cs` and
+   `src\Themis.Inference.Gguf\RlcdGgufModelPacker.cs`; use the implementation
+   whose source, runtime, and artifact lifecycle most closely match the
+   request. Also read
+   `src\Themis.Inference\Extensions\ModelPackerServiceCollectionExtensions.cs`.
+   Treat these as examples, not format templates.
 3. Inspect the model-tools CLI dispatch, existing packer tests, bundle loader,
    and relevant documentation.
 4. Verify which project owns the implementation, registration, and any CLI
@@ -112,6 +123,7 @@ special-case the new packer.
 ## Output contract
 
 Deliver the implementation, registration, targeted tests, and related
-documentation. Report the format key, integration/CLI surface, files
-generated, and validation performed. State explicitly if an external source
-or integration check was not run.
+documentation. Explain the result without requiring packer terminology:
+report where the bundle was written, what it contains, how the application
+uses it, and the exact validation performed. State explicitly if an external
+source or integration check was not run.

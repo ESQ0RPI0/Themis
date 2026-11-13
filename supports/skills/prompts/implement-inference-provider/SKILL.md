@@ -1,6 +1,7 @@
 ---
 name: implement-inference-provider
 description: "Implement a custom Themis decision-inference provider or ONNX execution-provider integration, including contracts, DI, packaging, tests, and hardware validation."
+user-invocable: true
 ---
 
 # Implement a custom decision inference provider
@@ -10,20 +11,27 @@ description: "Implement a custom Themis decision-inference provider or ONNX exec
 Guide complete custom inference implementations for Themis, from selecting the
 right extension boundary through packaging and consumer validation. Keep
 model-contract code, runtime/device code, and vendor-specific native
-dependencies independently testable and optional.
+dependencies independently testable and optional. Users can describe the
+desired outcome in ordinary terms; do not require them to know Themis API,
+model, or hardware vocabulary before starting.
 
 ## Input contract
 
-Inspect the requested model/runtime, typed-answer semantics, model and
-tokenizer artifacts, target OS/architecture, CPU/GPU/NPU requirements, native
-dependencies, supported target frameworks, and existing Themis composition
-and test patterns. Record the requested vendor/provider and hardware evidence
-when available. Do not upload private models, credentials, or user data.
+Start from the user's goal and any error or model directory they provide.
+Inspect the repository, bundle, model metadata, and existing provider examples
+before asking for technical details. Determine the runtime, typed-answer
+semantics, target OS/architecture, CPU/GPU/NPU requirements, native
+dependencies, and supported target frameworks from available evidence where
+possible. Ask only for a missing decision or path that cannot be discovered and
+would materially change the result. Explain choices in plain language; do not
+ask the user to identify interfaces, tensor shapes, packages, or device APIs.
+Do not upload private models, credentials, or user data.
 
-Ask only when an unresolved decision would materially change the implementation,
-such as whether CPU fallback is allowed or which platforms a package must
-support. Never infer a support commitment from a successful build on one
-machine.
+Example request: “Add support for the model files in `C:\models\support-agent`.
+Use the GPU when available, but keep CPU fallback.” If the folder or model
+contract cannot be determined from the workspace, ask only for the specific
+missing detail and briefly explain why. Never infer a support commitment from
+a successful build on one machine.
 
 ## Output contract
 
@@ -145,11 +153,18 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
 
 ## Vendor and provider guidance
 
-ONNX Runtime providers such as Windows ML/DirectML, NVIDIA CUDA or TensorRT,
-and Qualcomm QNN have different discovery, dependency, session-option,
+The repository contains provider examples across ONNX Runtime accelerators,
+GGUF, and remote HTTP integrations. Current optional ONNX provider packages
+include Windows ML, OpenVINO, CUDA, TensorRT, QNN, CoreML, WebGPU, and MIGraphX.
+Inspect each package's README, registration, tests, and declared platform
+requirements before choosing a template. These implementations do not imply
+that every provider/model/platform combination is supported.
+
+ONNX Runtime providers have different discovery, dependency, session-option,
 partitioning, and hardware requirements. Treat each as an independent
-implementation and validation target. These examples are extension
-possibilities, not a claim that Themis already ships or supports each one.
+implementation and validation target. For other model runtimes or remote
+transports, follow the corresponding Themis provider boundary rather than
+forcing the integration into an ONNX execution-provider policy.
 
 For GPU evidence, record the exact execution-provider name, ONNX Runtime and
 vendor package versions, operating system, architecture, device and driver,
@@ -181,6 +196,9 @@ the graph requires it, but do not let a profile with no required GPU work pass.
 - `src\Themis.Inference\Providers\OnnxInferenceSessionExecutor.cs`
 - `src\Themis.Inference\Extensions\OnnxExecutionProviderServiceCollectionExtensions.cs`
 - `src\Themis.Inference\README.md`
+- `src\Themis.Inference.Gguf\RlcdGgufDecisionInferenceProvider.cs`
+- `src\Themis.Inference.Remote.Http\README.md`
+- `src\Themis.Inference.OpenVINO\OpenVinoServiceCollectionExtensions.cs`
 - `.ci\support-policy.json`
 
 Verify paths and behavior against the current branch before using these as

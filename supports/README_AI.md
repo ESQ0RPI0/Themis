@@ -11,6 +11,25 @@ to a Copilot user-level `.copilot\skills` directory or a repository-level
 folder name and `SKILL.md`; the bundled `README.md` explains the skill's
 purpose and transfer steps.
 
+## Quick start
+
+After installing a skill, describe the result you want in ordinary language;
+you do not need to know Themis APIs, model formats, tensor shapes, or test
+project names. The agent should inspect the current workspace and use its code,
+configuration, and model files to discover those details. For provider or
+packer work, a local model/bundle path and desired output location are useful
+when they are not already clear from the workspace. The agent should ask only
+for information it cannot discover and explain why it is needed.
+
+Examples:
+
+- “Add a provider for the model in `C:\models\support-agent`; keep CPU fallback
+  available.”
+- “Prepare the model files in `C:\models\support-agent` for this application
+  and save the bundle under `C:\models\prepared`.”
+- “This model runs on CPU but not GPU. Find out why and verify whether the
+  model actually uses the GPU.”
+
 Available skills:
 
 - `implement-model-packer` guides format-specific `IModelPacker` implementation.
