@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Update for support SKILLs <!-- commit:b5fa4e054ffe28535569624723447c44a08bbfd1 -->
+
 - [RELEASE] #patch: Configuration for ONNX and GGUF packing added; GGUF deferred inference added <!-- commit:16859be3b6bf5e4fc0aa5719acb1f590e60fb03e -->
 
 - [RELEASE] #minor: Add configuration for providers operations; Updated downloader for models, implemented configuration for download operation <!-- commit:17e56509be331c0cfd7676820871e3180b735037 -->
