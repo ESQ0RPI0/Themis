@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [RELEASE] #minor : Evaluation package added <!-- commit:bc9f3401e8b7adc1d0b2922c4970b6a80d968abf -->
+- #minor : Provider lifecycle added; Provider escalation mechanism added; Provider diagnostic added <!-- commit:bb6510e81efc415877182027916070de32dcbabe -->
+- #minor : Typed decision schema added <!-- commit:d480476230958ac1a481a8d1e8dc26e5f1fc5cad -->
+
 - [RELEASE] #patch: Update for support SKILLs <!-- commit:b5fa4e054ffe28535569624723447c44a08bbfd1 -->
 
 - [RELEASE] #patch: Configuration for ONNX and GGUF packing added; GGUF deferred inference added <!-- commit:16859be3b6bf5e4fc0aa5719acb1f590e60fb03e -->
