@@ -20,6 +20,16 @@ from release import (
 
 
 class ReleasePlanTests(unittest.TestCase):
+    def test_evaluation_packages_are_published(self) -> None:
+        self.assertIn(
+            ("src/Themis.Evaluation/Themis.Evaluation.csproj", "Themis.Evaluation"),
+            PACKAGES,
+        )
+        self.assertIn(
+            ("tools/Themis.Verdict.Tool/Themis.Verdict.Tool.csproj", "Themis.Verdict.Tool"),
+            PACKAGES,
+        )
+
     def test_ollama_provider_package_is_published(self) -> None:
         self.assertIn(
             (

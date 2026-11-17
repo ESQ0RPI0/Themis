@@ -38,6 +38,8 @@ PACKAGES = (
     ("src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj", "Themis.Inference.Remote.Jev"),
     ("src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj", "Themis.Inference.Remote.Rpc"),
     ("src/Themis.Inference.Gguf/Themis.Inference.Gguf.csproj", "Themis.Inference.Gguf"),
+    ("src/Themis.Evaluation/Themis.Evaluation.csproj", "Themis.Evaluation"),
+    ("tools/Themis.Verdict.Tool/Themis.Verdict.Tool.csproj", "Themis.Verdict.Tool"),
     ("src/Themis/Themis.csproj", "Themis"),
     ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),
     ("src/Themis.Inference.WinML/Themis.Inference.WinML.csproj", "Themis.Inference.WinML"),

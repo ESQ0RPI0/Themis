@@ -27,6 +27,8 @@ transitively. Add another package only when you need that integration:
 | [`Themis.Inference`](../src/Themis.Inference/README.md) | Direct access to typed decision providers, artifact handling, and model packers. |
 | [`Themis.Inference.Shared`](../src/Themis.Inference.Shared/README.md) | Shared implementation utilities, published as a transitive dependency of inference packages. |
 | [`Themis.Core`](../src/Themis.Core/README.md) | Lower-level typed-decision routing, provider abstractions, and model-packing contracts. |
+| [`Themis.Evaluation`](../src/Themis.Evaluation/README.md) | Offline replay of versioned JSONL cases with accuracy, confidence, coverage, latency, usage, and failure reports. |
+| [`Themis.Verdict.Tool`](../tools/Themis.Verdict.Tool/README.md) | Installable .NET CLI for decision evaluation and diagnostics of local ONNX bundles. |
 | [`Themis.Common`](../src/Themis.Common/README.md) | Shared typed-decision request, response, and answer contracts. |
 | [`Themis.Ai.Skills`](../supports/skills/Themis.Ai.Skills/README.md) | Optional, content-only agent skills for Copilot CLI, Claude Code, and compatible tools; not a runtime dependency. |
 
@@ -118,7 +120,10 @@ application API.
 
 `Themis.Ai.Skills` contains portable instructions only, with no runtime
 assemblies or dependencies. The repository also contains
-[`Themis.ModelTools`](../examples/Themis.ModelTools/README.md) for model packing
-and local diagnostics; it is not published as a NuGet
-package. Application-input mapping and parameterless tool experiments are
-maintained separately and are not part of Themis.
+[`Themis.ModelTools`](../examples/Themis.ModelTools/README.md), a CLI example
+for model packing and local diagnostics; it is not published as a NuGet
+package. Use the `Themis.Verdict.Tool` package for consumer-facing ONNX
+evaluation and bundle diagnostics, or use Themis APIs directly with another
+provider.
+Application-input mapping and parameterless tool experiments are maintained
+separately and are not part of Themis.

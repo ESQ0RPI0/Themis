@@ -14,6 +14,7 @@
   <Folder Name="/src/">
     <Project Path="src/Themis.Common/Themis.Common.csproj" />
     <Project Path="src/Themis.Core/Themis.Core.csproj" />
+    <Project Path="src/Themis.Evaluation/Themis.Evaluation.csproj" />
     <Project Path="src/Themis.Inference.Cuda/Themis.Inference.Cuda.csproj" />
     <Project Path="src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj" />
     <Project Path="src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj" />
@@ -46,5 +47,8 @@
     <Project Path="tests/Themis.Tests.WebGpu/Themis.Tests.WebGpu.csproj" />
     <Project Path="tests/Themis.Tests/Themis.Tests.csproj" />
     <Project Path="tests/Themis.TestSupport/Themis.TestSupport.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Themis.Verdict.Tool/Themis.Verdict.Tool.csproj" />
   </Folder>
 </Solution>
