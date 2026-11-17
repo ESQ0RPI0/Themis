@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
@@ -30,6 +31,34 @@ public sealed class ThemisDecisionAgent
     public Task<DecisionResponse> PredictAsync(DecisionRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return _provider.InferAsync(request, Model, cancellationToken);
+        return InferWithDiagnosticsAsync(request, cancellationToken);
+    }
+
+    private async Task<DecisionResponse> InferWithDiagnosticsAsync(
+        DecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        using var activity = DecisionInferenceDiagnostics.ActivitySource.StartActivity("decision.inference");
+        try
+        {
+            var response = await _provider.InferAsync(request, Model, cancellationToken).ConfigureAwait(false);
+            DecisionInferenceDiagnostics.RecordProviderCall("success");
+            activity?.SetTag("outcome", "success");
+            return response;
+        }
+        catch (OperationCanceledException)
+        {
+            DecisionInferenceDiagnostics.RecordProviderCall("canceled");
+            activity?.SetTag("outcome", "canceled");
+            activity?.SetStatus(ActivityStatusCode.Error, "canceled");
+            throw;
+        }
+        catch (Exception)
+        {
+            DecisionInferenceDiagnostics.RecordProviderCall("failure");
+            activity?.SetTag("outcome", "failure");
+            activity?.SetStatus(ActivityStatusCode.Error);
+            throw;
+        }
     }
 }

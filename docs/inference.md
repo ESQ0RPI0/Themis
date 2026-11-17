@@ -101,3 +101,48 @@ instead.
 This API does not promise that separate states are fused into one model
 execution: providers without a native multi-state batch path receive separate
 inference calls, bounded by `maxConcurrency`.
+
+## Hand-written typed schemas
+
+For a fixed application-owned question set, implement
+`IDecisionSchema<TSelf, TInput>` and call
+`PredictSchemaAsync<TSchema, TInput>`. The input type is serialized inside
+Themis, while the schema declares question definitions and maps the existing
+`DecisionResponse`. This is a typed facade over the current router contract;
+it adds no source generator or wire format. Pass
+`DecisionSchemaContext<TInput>` to set model, provider key, task, language, and
+optional extras. Runtime-defined question sets can continue to use
+`DecisionRequest` directly. See the [Themis.Core guide](../src/Themis.Core/README.md).
+
+Routing currently supports automatic model selection plus explicit model and
+keyed-provider selection through `DecisionRequest` and `RouteRequest`.
+`ThemisDecisionRouter.Route` and `RouteRouted` expose the selected routing
+metadata for inspection. Custom route-selector implementations are not yet a
+public extension point; the internal resolver remains free to evolve until a
+concrete custom-policy contract is needed.
+
+## Confidence-based escalation
+
+Register the underlying providers with keys and compose them using
+`AddThemisConfidenceEscalationProvider`; route selected requests to the new key.
+Its implementation is internal, while the options and registration API are
+the supported configuration surface. Hosts supply measured thresholds per
+question, the escalation model, maximum provider hops, and concurrency bounds.
+Only successful answers below a configured threshold are escalated; provider
+failures, missing answers, and cancellation propagate without being treated as
+uncertainty. An optional timeout and rolling per-minute rate bound are
+available. The response and request wire contracts are unchanged, and a
+human-review decision remains the host's responsibility.
+
+## Provider lifecycle
+
+Register lifecycle-controlled providers with
+`AddThemisDecisionProviderLifecycle` or
+`AddThemisKeyedDecisionProviderLifecycle`, then use the public
+`IDecisionProviderLifecycle` host-control interface. First-use, startup, and
+explicit initialization are supported. Retirement blocks new calls, waits for
+current calls to finish, then disposes the owned provider and releases its
+reference. Hosts must stop accepting work before retirement and dispose the
+lifecycle during shutdown. This does not guarantee immediate release of native
+model memory; that depends on the runtime and should be measured on the target
+provider.

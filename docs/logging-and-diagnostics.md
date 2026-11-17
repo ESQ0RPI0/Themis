@@ -23,4 +23,11 @@ builder.Services.AddThemis(options =>
 
 Install and configure the provider package appropriate for the host when
 using a sink other than the host's defaults. Filter `Debug` events to control
-the volume of per-request diagnostics.
+
+Themis automatically traces routing, provider calls, batch operations, and
+provider lifecycle operations through the `Themis.DecisionInference`
+`ActivitySource`. Its `Meter` records provider-call outcomes using only the
+low-cardinality `outcome` dimension. Instrumentation excludes request state,
+question keys, answer contents, credentials, provider keys, and model IDs.
+Hosts remain responsible for registering exporters and sinks. Filter `Debug`
+events to control the volume of per-request diagnostics.

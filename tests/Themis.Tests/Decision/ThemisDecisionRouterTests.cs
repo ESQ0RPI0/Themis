@@ -179,6 +179,67 @@ public sealed class ThemisDecisionRouterTests
     }
 
     [TestMethod]
+    public void Route_WhenAutoDetectionQuestionsExactlyMatchKnownWorkflow_SelectsThatWorkflow()
+    {
+        // Arrange
+        var router = new ThemisDecisionRouter(
+            new TestDecisionInferenceProvider(),
+            new DecisionRouterOptions(AutoTaskDetection: true));
+        var questionIds = new[]
+        {
+            "discrepancy_severity",
+            "disposition",
+            "duplicate",
+            "matches_order",
+            "urgency"
+        };
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { invoice = "INV-001" }),
+            "How should this invoice be handled?",
+            questionIds.ToDictionary(
+                static id => id,
+                static _ => new QuestionDefinition(QuestionType.Choice, "Select an answer.")));
+
+        // Act
+        var result = router.Route(request);
+
+        // Assert
+        Assert.AreEqual("themis", result.Model);
+        Assert.AreEqual("invoice_processing", result.Workflow);
+        Assert.AreEqual("exact typed-workflow detection: invoice_processing", result.Reason);
+    }
+
+    [TestMethod]
+    public void Route_WhenAutoDetectionQuestionsDoNotExactlyMatchKnownWorkflow_UsesLanguageRoute()
+    {
+        // Arrange
+        var router = new ThemisDecisionRouter(
+            new TestDecisionInferenceProvider(),
+            new DecisionRouterOptions(AutoTaskDetection: true));
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement(new { invoice = "INV-001" }),
+            "How should this invoice be handled?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["discrepancy_severity"] = new(QuestionType.Choice, "Select severity."),
+                ["disposition"] = new(QuestionType.Choice, "Select disposition."),
+                ["duplicate"] = new(QuestionType.Choice, "Is it a duplicate?"),
+                ["matches_order"] = new(QuestionType.Choice, "Does it match?"),
+                ["urgency"] = new(QuestionType.Choice, "Select urgency."),
+                ["additional_question"] = new(QuestionType.Choice, "Additional question.")
+            },
+            lang: "en");
+
+        // Act
+        var result = router.Route(request);
+
+        // Assert
+        Assert.AreEqual("english", result.Model);
+        Assert.AreEqual("explicit language", result.Reason);
+        Assert.IsNull(result.Workflow);
+    }
+
+    [TestMethod]
     public async Task Load_WhenRequestedConcurrently_ReturnsOneCachedAgent()
     {
         // Arrange

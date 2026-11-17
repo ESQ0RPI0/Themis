@@ -9,6 +9,13 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
 ```
 
+`Themis.TestSupport.DecisionProviderConformance` provides offline reusable
+assertions for provider answer correspondence and kinds, probability ranges
+and sums, usage/routing metadata, cancellation, and exception preservation.
+Provider authors can invoke `InferAndValidateAsync` with synthetic requests;
+the helper does not require network access, model files, or accelerator
+hardware.
+
 Run model integrations separately when network access and the model storage
 space are available. They download pinned full-precision and INT8 bundles on
 first use:
