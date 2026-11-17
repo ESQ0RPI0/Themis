@@ -5,6 +5,31 @@ prepared-model validation, and packing the RLCD ONNX/GGUF distributions for
 Themis. It does not export arbitrary SafeTensors or Transformers checkpoints.
 The CLI remains a repository tool and is not a NuGet package.
 
+## Offline evaluation
+
+For the installable end-user CLI for ONNX evaluation and diagnostics, use
+[`Themis Verdict`](../../tools/Themis.Verdict.Tool/README.md). ModelTools'
+`evaluate` command remains a repository example and is not distributed.
+
+The example command evaluates an ONNX decision bundle against confirmed JSONL outcomes without
+calling a remote provider. The included synthetic fixture demonstrates choice
+routing, score, and noul cases with request context; replace it with cases whose
+confirmed answers are ground truth for your workload:
+
+```powershell
+$env:THEMIS_MODEL_PATH = 'C:\models'
+dotnet run --project .\examples\Themis.ModelTools -- evaluate `
+  --bundle laya-production `
+  --dataset .\examples\Themis.ModelTools\evaluation.synthetic.jsonl `
+  --threshold 0.75 `
+  --report .\evaluation-report.json
+```
+
+The report includes accuracy/confusion counts, probability-based Brier scores
+and expected calibration error, confidence-based coverage/review counts,
+latency, throughput, usage, and failures. Evaluation results characterize only
+the supplied dataset and do not establish general model accuracy or calibration.
+
 Run it without arguments to start the quick-test wizard. For repeatable runs,
 the `quick-test` command accepts a bundle and selected checks:
 

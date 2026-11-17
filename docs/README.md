@@ -11,8 +11,9 @@ material.
 | Package selection and source project links | [Package catalog and runtime support](packages.md) |
 | GPU/NPU integrations and validation status | [GPU and accelerator support](gpu-accelerator-support.md) |
 | Model setup, providers, and bundle preparation | [Model configuration and providers](configuration.md) |
-| Microsoft Agent Framework and batching | [Decision inference integrations](inference.md) |
-| Test commands and hardware/model integration tests | [Testing](testing.md) |
+| Microsoft Agent Framework, batching, typed schemas, escalation, and provider lifecycle | [Decision inference integrations](inference.md) |
+| Offline evaluation and JSONL datasets | [Themis.Evaluation](../src/Themis.Evaluation/README.md) |
+| Test commands, provider conformance, and hardware/model integrations | [Testing](testing.md) |
 | Framework support, compatibility, and migration | [Versioning and compatibility](versioning-and-compatibility.md) |
 | NuGet release directives and publishing setup | [Release process](release-process.md) |
 | Structured events and logging setup | [Logging and diagnostics](logging-and-diagnostics.md) |

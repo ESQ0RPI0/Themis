@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Themis.Common\Themis.Common.csproj" />
     <ProjectReference Include="..\..\src\Themis.Core\Themis.Core.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Evaluation\Themis.Evaluation.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference\Themis.Inference.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Shared\Themis.Inference.Shared.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Gguf\Themis.Inference.Gguf.csproj" />

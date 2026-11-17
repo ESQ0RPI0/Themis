@@ -5,6 +5,7 @@ using Microsoft.ML.OnnxRuntime;
 using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Core.Packing;
+using Themis.Evaluation;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Gguf;
@@ -58,6 +59,7 @@ internal static class ModelTools
                 {
                     "pack" => await PackAsync(args[1..], cancellationToken).ConfigureAwait(false),
                     "validate" => await ValidateAsync(args[1..], cancellationToken).ConfigureAwait(false),
+                    "evaluate" => await EvaluateAsync(args[1..], cancellationToken).ConfigureAwait(false),
                     "quick-test" or "smoke" => args.Length == 1
                         ? await QuickTestRunner.RunInteractiveAsync(quickTestLogger, cancellationToken)
                             .ConfigureAwait(false)
@@ -220,6 +222,66 @@ internal static class ModelTools
         return 0;
     }
 
+    private static async Task<int> EvaluateAsync(string[] args, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var options = CommandLine.Parse(args);
+        options.ValidateAllowedOptions("bundle", "dataset", "model", "threshold", "report");
+        var bundlePath = ModelArtifactPath.ResolveUnderRoot(
+            options.Required("bundle"),
+            ResolveModelRoot(isGguf: false),
+            "THEMIS_MODEL_PATH");
+        var bundle = new InferenceArtifactBundleLoader().Load(bundlePath);
+        var model = options.Get("model", bundle.Manifest.ModelId);
+        var thresholdText = options.Get("threshold", "0.5");
+        if (!double.TryParse(
+            thresholdText,
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var threshold))
+            throw new ArgumentException("Option '--threshold' must be a number between 0 and 1.");
+
+        var evaluationCases = new List<DecisionEvaluationCase>();
+        using (var reader = File.OpenText(options.Required("dataset")))
+        {
+            await foreach (var evaluationCase in DecisionEvaluationJsonl.ReadAsync(reader, cancellationToken)
+                .ConfigureAwait(false))
+                evaluationCases.Add(evaluationCase);
+        }
+
+        using var provider = new OnnxDecisionInferenceProvider(bundle, new RunOptions());
+        var report = await new DecisionEvaluationRunner()
+            .EvaluateAsync(evaluationCases, provider, model, threshold, cancellationToken)
+            .ConfigureAwait(false);
+        var reportJson = new JsonWrapper().Serialize(report);
+        var reportPath = options.Get("report");
+        if (reportPath is null)
+        {
+            Console.Error.WriteLine(FormatEvaluationSummary(report));
+            Console.WriteLine(reportJson);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(reportPath, reportJson, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine(FormatEvaluationSummary(report));
+            Console.WriteLine($"Machine-readable report written to '{reportPath}'.");
+        }
+
+        return 0;
+    }
+
+    private static string FormatEvaluationSummary(DecisionEvaluationReport report)
+    {
+        var lines = new List<string>
+        {
+            $"Evaluated {report.CaseCount} cases with {report.Provider}/{report.Model}; {report.FailureCount} failures, coverage {report.Coverage:P1}.",
+            $"Latency p50/p95: {report.P50LatencyMilliseconds:F1}/{report.P95LatencyMilliseconds:F1} ms; throughput {report.ThroughputPerSecond:F2} cases/s."
+        };
+        lines.AddRange(report.Questions.Select(static question =>
+            $"{question.QuestionId} ({question.AnswerKind}): accuracy {question.Accuracy:P1}, Brier {question.BrierScore?.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) ?? "n/a"}, ECE {question.ExpectedCalibrationError?.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) ?? "n/a"}."));
+        return string.Join(Environment.NewLine, lines);
+    }
+
     internal static (string Format, bool IsGguf) ResolveFormat(string format)
     {
         var isGguf =
@@ -274,9 +336,11 @@ internal static class ModelTools
                [--revision <revision>]
                [--external-data-file <file>] [--sequence-length 512] [--max-options 32]
           validate --bundle <directory> [--format rlcd-onnx|rlcd-gguf]
+          evaluate --bundle <directory> --dataset <jsonl> [--model <id>]
+                   [--threshold <0..1>] [--report <json-path>]
 
         Set THEMIS_MODEL_PATH to an absolute model-data directory before packing,
-        validating, or running ONNX quick tests. GPU quick tests require the
+        validating, evaluating, or running ONNX quick tests. GPU quick tests require the
         Windows-targeted ModelTools framework and a registered Windows ML GPU.
         """);
 }
