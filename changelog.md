@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor : Verdict package added <!-- commit:ef92049ed0aecf2fe5c96950b85d6ba9d66a42d4 -->
+
 - [RELEASE] #minor : Evaluation package added <!-- commit:bc9f3401e8b7adc1d0b2922c4970b6a80d968abf -->
 - #minor : Provider lifecycle added; Provider escalation mechanism added; Provider diagnostic added <!-- commit:bb6510e81efc415877182027916070de32dcbabe -->
 - #minor : Typed decision schema added <!-- commit:d480476230958ac1a481a8d1e8dc26e5f1fc5cad -->
