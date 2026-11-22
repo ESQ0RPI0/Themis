@@ -157,9 +157,10 @@ registration.
 `OnnxDecisionInferenceProvider` dispatches by the contract declared in the
 bundle manifest. Transformers sequence classification is an ONNX contract, not
 a separate runtime: it shares the provider's session, BPE input preparation,
-and answer mapping, while using the contract's single logits output. Keeping
-that route in a private method separates contract-specific work without
-duplicating service registration or native-session ownership.
+and answer mapping, while using the contract's single logits output. The
+provider owns bundle/session lifecycle and delegates preprocessing, tensor
+construction, output interpretation, and answer mapping to a per-bundle
+contract handler.
 
 Set `THEMIS_MODEL_PATH` to an absolute model-data directory when resolving a
 bundle by local name or caching downloads. Direct local `ModelBundleDirectory`
@@ -193,11 +194,26 @@ RLCD bundles declare `rlcdContractType: "rlcd-v1"` and
 `layaModelContract` manifest property; repack or migrate those manifests before
 upgrading.
 
-All ONNX manifests identify the model and architecture, artifact paths, input
-and output shapes, tokenizer format, and files to validate. Each declared file
-may include a byte length and SHA-256 checksum. The loader currently requires
-the Hugging Face tokenizer JSON format with a BPE model and rejects unknown
-schema versions, runtimes, or contract types.
+All ONNX manifests identify the model, architecture, ONNX model path, and files
+to validate. Each declared file may include a byte length and SHA-256 checksum.
+Built-in contracts additionally require their input/output shapes, weights and
+tokenizer paths, and the Hugging Face BPE tokenizer format. Schema version 1 and
+the ONNX runtime remain shared compatibility boundaries.
+
+Custom ONNX contracts can be registered with
+`AddThemisOnnxDecisionContractFactory<TFactory>()`. A factory receives the
+validated manifest, an artifact-path map, the resolved ONNX model path, and an
+optional tokenizer path. Custom manifests may omit the otherwise built-in-only
+weights/tokenizer roles and tensor-shape fields. Unknown manifest properties
+are available as `manifest.CustomMetadata`; factories can validate them with
+`ValidateManifest`, which runs after shared schema, declared-file, and
+checksum checks. Handlers receive the shared ONNX session runner so custom
+contracts preserve the selected execution-provider's run and scheduling
+policies. The built-in factories and handlers remain internal.
+`CanHandle` should be deterministic and side-effect-free because acquisition
+and provider initialization both consult it. A new manifest schema or runtime
+still requires a custom loader/provider boundary; a custom tokenizer format
+must be implemented and validated by the custom factory/handler.
 
 The built-in answer mapping is part of these contracts: choice logits become
 softmax probabilities; score logits become a probability distribution and an
@@ -228,14 +244,23 @@ and shapes, three question-type embeddings, attention heads of width 64, and a
 four-times-expanded feed-forward layer. These values and tensors are not a
 generic GGUF extension contract.
 
-For a model that fits one of the supported contracts, an author can implement
-an `IModelPacker` and register it by format key with the Core packer registry.
-For a different tokenizer, graph contract, preprocessing rule, or answer
-mathematics, implement an `IDecisionInferenceProvider` and its own bundle
-reader/validator as needed. Register custom services through the `AddThemis`
-`configureServices` callback; set `ThemisOptions.DefaultModel` to the model ID
-your provider expects. Existing abstractions are extension points, not a
-promise that the built-in manifest loader will accept arbitrary fields.
+The GGUF package exposes `IRlcdGgufDecisionContractFactory`,
+`IRlcdGgufDecisionContract`, and `IGgufEmbeddingClient` for custom RLCD GGUF
+contracts and embedding runtimes. Register factories with
+`AddThemisRlcdGgufDecisionContractFactory<TFactory>()` and a custom embedding
+client with `AddThemisGgufEmbeddingClient<TClient>()`. The default RLCD
+contract and llama.cpp HTTP client remain internal; custom providers can also
+consume the public interfaces directly.
+
+For a custom ONNX contract that uses a manifest accepted by the built-in
+loader, register an `IOnnxDecisionContractFactory` rather than replacing
+session or accelerator management. For a new manifest format, runtime,
+request/response semantics, or bundle validation scheme, implement an
+`IDecisionInferenceProvider` and its own loader/validator as needed. Register
+custom services through the `AddThemis` `configureServices` callback; set
+`ThemisOptions.DefaultModel` to the model ID your provider expects. The
+contract interfaces are reusable extension points, not a promise that the
+built-in manifest loader accepts arbitrary fields.
 
 For an ONNX model using an additional ONNX Runtime execution provider, register
 an `IInferenceRuntimeInitializer` that makes that provider available and an

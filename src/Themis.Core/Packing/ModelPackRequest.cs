@@ -21,6 +21,9 @@ public sealed record ModelPackRequest
     /// <summary>Gets the optional calibration/configuration file.</summary>
     public string ConfigFile { get; init; } = string.Empty;
 
+    /// <summary>Gets the repository-relative path to an optional JSON file containing supported manifest overrides.</summary>
+    public string? ManifestTemplateFile { get; init; }
+
     /// <summary>Gets the optional decision-head file used by formats that require one.</summary>
     public string? HeadFile { get; init; }
 

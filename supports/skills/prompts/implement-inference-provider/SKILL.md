@@ -27,6 +27,12 @@ would materially change the result. Explain choices in plain language; do not
 ask the user to identify interfaces, tensor shapes, packages, or device APIs.
 Do not upload private models, credentials, or user data.
 
+Accept an optional `modelCostPreference` input: `low` (default), `balanced`,
+or `quality-first`. When recommending inference models, prefer the least
+expensive option that meets the validated quality, latency, license, and
+support requirements. This is a prompt preference, not a way to change the
+active Copilot model.
+
 Example request: “Add support for the model files in `C:\models\support-agent`.
 Use the GPU when available, but keep CPU fallback.” If the folder or model
 contract cannot be determined from the workspace, ask only for the specific
@@ -58,35 +64,81 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
      `AddThemisOnnxExecutionProviderPolicy<TPolicy>()`; choose an explicit
      accelerator preference when the policy must select a discovered device.
    - For a different model contract or non-ONNX runtime, implement
-     `IDecisionInferenceProvider` and its own validation/input/output path.
+     `IDecisionInferenceProvider` only when its request and output semantics
+     fit `DecisionRequest` and `DecisionResponse`. If the model returns
+     independent per-entity scores, rankings, spans, or another result shape
+     not represented by the shared typed answers, do not disguise it as a
+     `ChoiceAnswer` or hide the primary result in `Extras`. Define a
+     task-specific typed contract and provider boundary; do not broaden shared
+     decision types until the new semantics and consumer need are explicit.
      Do not force vendor-specific runtime objects into Themis.Common or Core.
-3. **Preserve the decision contract.** Define validation, tokenizer and tensor
+   - When modularizing a shared ONNX provider, isolate contract-specific
+     artifact validation, tokenization/preprocessing, input construction, and
+     output mapping behind handlers selected by the declared model contract.
+     Reuse the session executor, keep execution-provider policy separate, and
+     avoid a public plug-in registry for a single proof of concept.
+3. **Prove model-contract compatibility before expanding a provider.**
+   - Treat a valid bundle, successful packing, and successful inference as
+     separate claims. A graph accepted by a packer is not automatically
+     compatible with the provider's tokenizer, preprocessing, tensor, or
+     answer semantics.
+   - For the built-in RLCD ONNX path, verify all five semantic inputs
+     (token IDs, attention mask, marker positions, marker mask, question type),
+     output meanings, tokenizer behavior, dimensions, and calibration against
+     the graph and model documentation. Names alone do not prove compatibility.
+   - Use `ModelPackRequest.ManifestTemplateFile` or
+     `RlcdOnnxPackerOptions.DefaultManifestTemplateFile` only for supported
+     partial overrides: model ID, architecture label, existing RLCD tensor
+     names, and calibration. The packer retains ownership of contract type,
+     artifact paths/hashes, and graph-derived shapes. A template cannot add
+     preprocessing or make a different tensor layout compatible.
+   - RLCD tensor-name defaults are also available through typed
+     `RlcdOnnxContractOptions`. A per-model template takes precedence;
+     the selected names are graph-validated and written into the generated
+     manifest. Keep these pack-time contract settings separate from runtime
+     `ThemisConfiguration.providers` values.
+   - Do not interpret probability outputs as logits. If an optional auxiliary
+     head has different semantics and is not needed, the current RLCD contract
+     can map its action output to the decision output to omit that head's
+     extras; otherwise implement and validate the needed output mapping.
+   - For a model-family extension, pin the Hugging Face revision and compare a
+     baseline and adapted bundle on the same typed request. Validate answer
+     kinds and probability distributions, and log both predictions for
+     review; distinct model weights are not expected to produce identical
+     answers.
+   - For a nonstandard model-contract proof of concept, keep the adapter and
+     supplemental preprocessing in a test project. Pin the model revision,
+     use representative inputs, and test preprocessing and output semantics,
+     not just session creation. A passing test-only adapter is evidence for
+     that case, not a production support claim or permission to register or
+     ship the adapter.
+4. **Preserve the decision contract.** Define validation, tokenizer and tensor
    shapes, batching, option limits, output interpretation, confidence and
    calibration semantics, cancellation, error behavior, and resource
    ownership. Derive these from the model artifact and manifest. Keep
    preprocessing and answer mapping testable without requiring accelerator
    hardware.
-4. **Keep optional native runtimes isolated.** Put vendor dependencies and
+5. **Keep optional native runtimes isolated.** Put vendor dependencies and
    runtime registration in an optional provider package/project. Inspect
    transitive NuGet assets, native DLL/SO assets, runtime identifiers,
    architecture, licensing, and target-framework requirements. Do not make
    CPU-only or unrelated provider consumers restore or load GPU vendor
    binaries. Keep model weights outside runtime packages unless explicitly
    requested and licensed.
-5. **Implement provider behavior deliberately.** Select only discovered,
+6. **Implement provider behavior deliberately.** Select only discovered,
    eligible devices. Preserve `RuntimeDefault`, preferred-accelerator fallback,
    and required-accelerator failure semantics. Apply options, memory settings,
    thread constraints, stream handling, and serialization only to the chosen
    provider. Do not assume every accelerator is DirectML or that every provider
    can run every node.
-6. **Validate CPU and accelerator paths independently.** Cover typed outputs,
+7. **Validate CPU and accelerator paths independently.** Cover typed outputs,
    supported batch/sequence/option boundaries, provider initialization,
    concurrent calls, cancellation, exceptions, and disposal. Hardware tests
    must require the target GPU/NPU provider, profile the graph, and assert
    placement of required operations. Mark tests inconclusive only when the
    requested hardware/provider is genuinely unavailable; never turn CPU
    fallback into a GPU pass.
-7. **Validate the consumer package.** Pack the optional provider, inspect its
+8. **Validate the consumer package.** Pack the optional provider, inspect its
    nuspec and native assets, then restore/build/test a small consumer on each
    claimed target. Run the repository support-policy and release checks when
    framework, dependency, or release metadata changes. Update package
@@ -95,82 +147,49 @@ inconclusive or excluded, and which remain unsupported or unvalidated.
 
 ## Shared configuration
 
-- Reuse Themis' shared configuration root for provider-independent `extras`
-  and provider-keyed settings; do not introduce a second dictionary or a
-  model-specific root when the existing structure fits.
-- Keep provider-specific values under the actual provider registration key.
-  For the unkeyed built-in ONNX provider, the current key is `onnx`; verify the
-  key before documenting or using it. Treat configuration property names as
-  stable consumer-facing keys and validate values at the provider boundary.
-- Keep provider path selection distinct from manifest contracts: a configured
-  artifact path must refer to a declared bundle artifact so integrity and
-  contract validation remain effective.
-- Capture provider settings at the established provider/session creation
-  boundary. Do not claim hot reload for an already-created provider unless its
-  full lifecycle is explicitly designed and tested for reload.
-- Packer defaults belong to packer-specific options, not the inference
-  provider's settings dictionary. Document the options section, request
-  precedence, and snapshot behavior; keep model-contract dimensions explicit
-  when they vary by artifact.
+- Reuse Themis' shared configuration root and actual provider key. Keep
+  packer defaults, model contracts, artifact selection, and runtime settings
+  separate; configured artifacts must still be declared by the bundle.
+- Treat configuration keys and precedence as consumer contracts. Capture
+  values at the established provider/session boundary; do not claim hot reload
+  unless it is implemented and tested.
 
 ## Typed answers and provider-specific extras
 
 - Keep the shared `ChoiceAnswer`, `ScoreAnswer`, and `NoulAnswer` fields limited
   to semantics that are stable across models. Do not add a fixed typed-answer
   property merely because one model emits an auxiliary head.
+- Decide whether the model's primary output actually fits one of those answer
+  types. Independent probabilities for multiple entities, for example, are
+  not a categorical distribution and must not be normalized or relabeled as
+  `ChoiceAnswer`. `Extras` supplements a valid primary answer; it does not
+  replace a missing task-specific response contract.
 - Put model/provider-specific answer metadata in the optional per-answer
   `DecisionAnswer.Extras` JSON value. It can carry arbitrary JSON; namespace
-  values whose meaning is model-specific, for example
-  `extras.laya.actionProbability`.
-- Keep output tensor names and shapes in the artifact/model contract. An
-  `ActionLogitsOutput` mapping tells the provider which tensor to read; it is
-  distinct from the consumer-facing answer metadata produced from that tensor.
-- Omit `extras` when the provider supplies no additional metadata. Test that
-  arbitrary JSON values serialize correctly, model-specific keys are
-  namespaced, and ordinary typed answers retain their existing fields.
-- Treat moving a field into `extras` as a JSON shape change. Check whether the
-  old shape has shipped and document or stage a compatibility transition when
-  consumers may already depend on it.
+  values whose meaning is model-specific. Keep tensor mapping separate from
+  consumer-facing answer metadata.
+- Omit `extras` when there is no auxiliary metadata. Treat changes to its JSON
+  shape as consumer-contract changes and test serialization.
 
 ## Batching contracts
 
 - Distinguish multiple questions for one state from batches of independent
-  states. They use different APIs and can have different output, usage, and
-  failure boundaries. A router's bounded concurrency is not proof of one
-  vectorized provider call.
-- Batch within a request only when the model contract and runtime/transport
-  support the exact shape. A dynamic batch dimension or a server endpoint that
-  accepts arrays is not sufficient evidence by itself; default to per-item
-  execution when support is unknown.
-- When batching is supported, preserve input order and identity, variable
-  sequence lengths, per-item output shapes, token/usage accounting,
-  cancellation, and the existing error contract. Validate missing, duplicate,
-  or out-of-range response indices rather than silently shifting results.
-- Keep the capability model-neutral and artifact-scoped. Do not use one
-  example model's configuration field or naming convention as a shared
-  provider rule. Validate every claimed execution-provider or transport path
-  independently.
+  states; router concurrency does not prove vectorized inference.
+- Batch only when the artifact and runtime support the exact shape. Preserve
+  ordering, per-item results, usage, cancellation, and error semantics.
+- Keep batching capability artifact-scoped and validate each claimed runtime
+  or transport independently.
 
 ## Vendor and provider guidance
 
-The repository contains provider examples across ONNX Runtime accelerators,
-GGUF, and remote HTTP integrations. Current optional ONNX provider packages
-include Windows ML, OpenVINO, CUDA, TensorRT, QNN, CoreML, WebGPU, and MIGraphX.
-Inspect each package's README, registration, tests, and declared platform
-requirements before choosing a template. These implementations do not imply
-that every provider/model/platform combination is supported.
-
-ONNX Runtime providers have different discovery, dependency, session-option,
-partitioning, and hardware requirements. Treat each as an independent
-implementation and validation target. For other model runtimes or remote
-transports, follow the corresponding Themis provider boundary rather than
-forcing the integration into an ONNX execution-provider policy.
-
-For GPU evidence, record the exact execution-provider name, ONNX Runtime and
-vendor package versions, operating system, architecture, device and driver,
-model revision, request shape, and profile. Verify the specific operations
-under investigation ran on the intended provider. Permit CPU partitioning when
-the graph requires it, but do not let a profile with no required GPU work pass.
+- Treat ONNX execution providers as separate integrations: verify runtime and
+  native package compatibility, device selection, session options, graph
+  partitioning, and concurrency for each provider.
+- Keep optional vendor dependencies out of CPU/base packages. For GPU claims,
+  record the environment and model revision, profile the run, and verify that
+  required operations executed on the intended provider.
+- Use the corresponding Themis provider boundary for GGUF and remote
+  transports; do not force them through ONNX-specific policies.
 
 ## Rules
 
@@ -190,15 +209,12 @@ the graph requires it, but do not let a profile with no required GPU work pass.
 
 - `src\Themis.Core\Interfaces\IDecisionInferenceProvider.cs`
 - `src\Themis.Core\Interfaces\IInferenceRuntimeInitializer.cs`
-- `src\Themis.Core\Interfaces\InferenceRuntimeConfiguration.cs`
 - `src\Themis.Inference\Providers\OnnxDecisionInferenceProvider.cs`
 - `src\Themis.Inference\Providers\IOnnxExecutionProviderPolicy.cs`
 - `src\Themis.Inference\Providers\OnnxInferenceSessionExecutor.cs`
-- `src\Themis.Inference\Extensions\OnnxExecutionProviderServiceCollectionExtensions.cs`
+- `src\Themis.Inference\Onnx\RlcdOnnxModelPacker.cs`
+- `src\Themis.Inference\Onnx\RlcdOnnxManifestTemplate.cs`
 - `src\Themis.Inference\README.md`
-- `src\Themis.Inference.Gguf\RlcdGgufDecisionInferenceProvider.cs`
-- `src\Themis.Inference.Remote.Http\README.md`
-- `src\Themis.Inference.OpenVINO\OpenVinoServiceCollectionExtensions.cs`
 - `.ci\support-policy.json`
 
 Verify paths and behavior against the current branch before using these as

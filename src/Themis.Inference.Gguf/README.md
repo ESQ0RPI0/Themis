@@ -39,6 +39,29 @@ The bundle contains the GGUF backbone and local RLCD decision head. The
 external llama.cpp server must expose embeddings for the same backbone; Themis
 does not start or configure that server.
 
+The built-in RLCD preprocessing and decision-head implementation stays
+internal. To replace it while retaining the default GGUF provider, implement
+`IRlcdGgufDecisionContractFactory` and `IRlcdGgufDecisionContract`, then
+register the factory:
+
+```csharp
+services.AddThemisRlcdGgufDecisionContractFactory<MyDecisionContractFactory>();
+```
+
+For a custom `contractType`, the manifest can omit the built-in decision-head,
+tokenizer, configuration files, and head dimensions. Put contract-specific
+fields in the manifest's `CustomMetadata` (unknown JSON properties) and
+validate them in the factory's `ValidateManifest` method. The shared loader
+still validates schema version 1, the `llama.cpp-embeddings` runtime, the
+backbone file, declared artifact paths, and checksums; changing those bundle
+or runtime boundaries requires a custom provider/loader.
+
+The provider passes the selected contract a public `IGgufEmbeddingClient`.
+Register `IGgufEmbeddingClient` with
+`AddThemisGgufEmbeddingClient<TClient>()` to replace the default llama.cpp
+HTTP transport. This allows custom request and answer semantics without
+replacing the default provider lifecycle or embedding boundary.
+
 For an unprepared local folder, packing can be opted into during registration.
 The GGUF package requires the model, decision-head, tokenizer, and config
 filenames, so supply their defaults once through the registration overload

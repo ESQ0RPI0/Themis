@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Themis.Inference.Artifacts;
 
@@ -18,21 +19,25 @@ public record RlcdGgufModelManifest
     [JsonPropertyName("runtime")]
     public string Runtime { get; init; } = "llama.cpp-embeddings";
 
+    /// <summary>Gets the decision-contract kind declared by the bundle.</summary>
+    [JsonPropertyName("contractType")]
+    public string ContractType { get; init; } = "rlcd-gguf-v1";
+
     /// <summary>Gets the GGUF backbone path relative to the bundle root.</summary>
     [JsonPropertyName("modelFile")]
     public required string ModelFile { get; init; }
 
     /// <summary>Gets the safetensors decision head path relative to the bundle root.</summary>
     [JsonPropertyName("headFile")]
-    public required string HeadFile { get; init; }
+    public string? HeadFile { get; init; }
 
     /// <summary>Gets the Hugging Face tokenizer path relative to the bundle root.</summary>
     [JsonPropertyName("tokenizerFile")]
-    public required string TokenizerFile { get; init; }
+    public string? TokenizerFile { get; init; }
 
     /// <summary>Gets the model configuration path relative to the bundle root.</summary>
     [JsonPropertyName("configFile")]
-    public required string ConfigFile { get; init; }
+    public string? ConfigFile { get; init; }
 
     /// <summary>Gets the maximum number of input tokens.</summary>
     [JsonPropertyName("sequenceLength")]
@@ -65,4 +70,8 @@ public record RlcdGgufModelManifest
     /// <summary>Gets the source metadata used to create the bundle.</summary>
     [JsonPropertyName("source")]
     public InferenceArtifactSource? Source { get; init; }
+
+    /// <summary>Gets contract-specific manifest properties not defined by the shared GGUF bundle schema.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? CustomMetadata { get; init; }
 }

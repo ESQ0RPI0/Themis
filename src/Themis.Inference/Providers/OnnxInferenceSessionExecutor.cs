@@ -7,7 +7,7 @@ using Themis.Common.Exceptions;
 namespace Themis.Inference.Providers;
 
 /// <summary>Creates and executes an ONNX session using the configured runtime provider.</summary>
-internal sealed class OnnxInferenceSessionExecutor : IDisposable
+internal sealed class OnnxInferenceSessionExecutor : IOnnxInferenceSessionRunner, IDisposable
 {
     private static readonly ActivitySource DiagnosticActivities = new("Themis.Inference.Onnx");
     private readonly string _modelPath;

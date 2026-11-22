@@ -25,6 +25,10 @@ public sealed class RlcdOnnxPackerOptions
     [JsonPropertyName("defaultConfigFile")]
     public string? DefaultConfigFile { get; set; }
 
+    /// <summary>Gets or sets the optional repository-relative default manifest template path.</summary>
+    [JsonPropertyName("defaultManifestTemplateFile")]
+    public string? DefaultManifestTemplateFile { get; set; }
+
     /// <summary>Gets or sets the default sequence length when the request does not specify one.</summary>
     [JsonPropertyName("defaultSequenceLength")]
     public int DefaultSequenceLength { get; set; } = 512;

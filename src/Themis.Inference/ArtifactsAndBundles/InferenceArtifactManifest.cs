@@ -1,4 +1,5 @@
 using Themis.Inference.Models;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Themis.Inference.Onnx;
 
@@ -34,11 +35,11 @@ public sealed record InferenceArtifactManifest
 
     /// <summary>Gets the weights file path relative to the bundle root.</summary>
     [JsonPropertyName("weightsFile")]
-    public required string WeightsFile { get; init; }
+    public string? WeightsFile { get; init; }
 
     /// <summary>Gets the tokenizer file path relative to the bundle root.</summary>
     [JsonPropertyName("tokenizerFile")]
-    public required string TokenizerFile { get; init; }
+    public string? TokenizerFile { get; init; }
 
     /// <summary>Gets the tokenizer serialization format expected by the bundle.</summary>
     [JsonPropertyName("tokenizerFormat")]
@@ -62,11 +63,11 @@ public sealed record InferenceArtifactManifest
 
     /// <summary>Gets the expected input tensor shape.</summary>
     [JsonPropertyName("inputShape")]
-    public required IReadOnlyList<long> InputShape { get; init; }
+    public IReadOnlyList<long>? InputShape { get; init; }
 
     /// <summary>Gets expected output tensor shapes keyed by typed decision head.</summary>
     [JsonPropertyName("outputShapes")]
-    public required IReadOnlyDictionary<string, IReadOnlyList<long>> OutputShapes { get; init; }
+    public IReadOnlyDictionary<string, IReadOnlyList<long>>? OutputShapes { get; init; }
 
     /// <summary>Gets the files whose presence and optional checksums are validated.</summary>
     [JsonPropertyName("files")]
@@ -75,4 +76,8 @@ public sealed record InferenceArtifactManifest
     /// <summary>Gets the source metadata used to create the bundle.</summary>
     [JsonPropertyName("source")]
     public InferenceArtifactSource? Source { get; init; }
+
+    /// <summary>Gets contract-specific manifest properties not defined by the shared ONNX bundle schema.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? CustomMetadata { get; init; }
 }

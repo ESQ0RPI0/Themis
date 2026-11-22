@@ -79,12 +79,13 @@ internal sealed class DeferredRlcdGgufDecisionInferenceProvider : IDecisionInfer
     {
         var (source, outputDirectory, modelRoot) = ResolvePaths(_options);
         var manifestName = RlcdGgufBundle.ManifestFileName;
+        var contractFactories = _services.GetServices<IRlcdGgufDecisionContractFactory>().ToArray();
         var shouldPack = !File.Exists(Path.Combine(outputDirectory, manifestName));
         if (!shouldPack && _options.PackOnMissingManifest)
         {
             try
             {
-                using var bundle = RlcdGgufBundle.Load(outputDirectory);
+                using var bundle = RlcdGgufBundle.Load(outputDirectory, contractFactories);
             }
             catch (InvalidDataException exception)
             {
@@ -134,7 +135,9 @@ internal sealed class DeferredRlcdGgufDecisionInferenceProvider : IDecisionInfer
         var provider = new RlcdGgufDecisionInferenceProvider(
             _services.GetRequiredService<IHttpClientFactory>().CreateClient(_httpClientName),
             Options.Create(resolvedOptions),
-            _loggerFactory?.CreateLogger<RlcdGgufDecisionInferenceProvider>());
+            _loggerFactory?.CreateLogger<RlcdGgufDecisionInferenceProvider>(),
+            contractFactories,
+            _services.GetService<IGgufEmbeddingClient>());
         lock (_disposeLock)
         {
             if (_disposed)

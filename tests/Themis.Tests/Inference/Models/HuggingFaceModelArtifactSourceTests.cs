@@ -8,6 +8,7 @@ using Themis.Core.Packing;
 using Themis.Inference.Artifacts;
 using Themis.Inference.Extensions;
 using Themis.Inference.Models;
+using Themis.Inference.Providers;
 using OnnxModelPackerExtensions = Themis.Inference.Extensions.ModelPackerServiceCollectionExtensions;
 
 namespace Themis.Tests;
@@ -58,6 +59,61 @@ public sealed class HuggingFaceModelArtifactSourceTests
                 resultManifest.Files.Select(static file => file.Path).ToArray());
             using var validatedBundle = new InferenceArtifactBundleLoader().Load(bundlePath);
             Assert.AreEqual("fixture", validatedBundle.Manifest.ModelId);
+        }
+        finally
+        {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenCustomContractIsRegistered_AcceptsRemoteBundleAndCache()
+    {
+        var cacheRoot = CreateTemporaryDirectory();
+        try
+        {
+            var manifest = CreateManifest() with
+            {
+                ContractType = "custom-fixture-v1",
+                TypedHeadsModelContract = null,
+                WeightsFile = null,
+                TokenizerFile = null,
+                InputShape = null,
+                OutputShapes = null,
+                Files = [new InferenceArtifactFile { Path = "model/decision.onnx" }],
+                CustomMetadata = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                {
+                    ["fixtureContract"] = JsonSerializer.SerializeToElement("validated")
+                }
+            };
+            var downloader = new MemoryModelDownloader(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+            {
+                ["manifest.json"] = JsonSerializer.SerializeToUtf8Bytes(manifest),
+                ["model/decision.onnx"] = [0x3A, 0x00]
+            });
+            using var services = new ServiceCollection()
+                .AddSingleton<IModelDownloader>(downloader)
+                .BuildServiceProvider();
+            var factory = new TestCustomOnnxDecisionContractFactory();
+            var source = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true
+                },
+                services,
+                contractFactories: [factory]);
+            var reference = new ModelArtifactReference { RepositoryId = "owner/custom", Revision = "v1" };
+
+            var downloadedPath = await source.ResolveAsync(reference, CancellationToken.None);
+            var cachedPath = await source.ResolveAsync(reference, CancellationToken.None);
+
+            Assert.AreEqual(downloadedPath, cachedPath);
+            Assert.AreEqual(2, factory.ValidationCount);
+            using var bundle = new InferenceArtifactBundleLoader(
+                candidate => candidate.ContractType == "custom-fixture-v1").Load(cachedPath);
+            Assert.IsNull(bundle.Manifest.TokenizerFile);
+            Assert.IsNull(bundle.Manifest.InputShape);
         }
         finally
         {

@@ -68,7 +68,8 @@ public static class ThemisServiceCollectionExtensions
             return new HuggingFaceModelArtifactSource(
                 sourceOptions,
                 x,
-                x.GetService<ILogger<HuggingFaceModelArtifactSource>>());
+                x.GetService<ILogger<HuggingFaceModelArtifactSource>>(),
+                x.GetServices<IOnnxDecisionContractFactory>());
         });
         services.TryAddSingleton<IDecisionInferenceProvider>(x =>
         {
@@ -108,7 +109,7 @@ public static class ThemisServiceCollectionExtensions
 
                 return CreateOnnxProvider(
                     x,
-                    new InferenceArtifactBundleLoader().Load(configuredBundleDirectory),
+                    CreateBundleLoader(x).Load(configuredBundleDirectory),
                     rlcdInputOptions,
                     options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
             }
@@ -125,7 +126,8 @@ public static class ThemisServiceCollectionExtensions
                         x.GetService<ILoggerFactory>(),
                         x.GetServices<IOnnxExecutionProviderPolicy>(),
                         rlcdInputOptions,
-                        options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
+                        options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey),
+                        x.GetServices<IOnnxDecisionContractFactory>());
                 }
 
                 var modelStorageDirectory = ResolveModelStorageDirectory(options);
@@ -144,7 +146,7 @@ public static class ThemisServiceCollectionExtensions
 
                 return CreateOnnxProvider(
                     x,
-                    new InferenceArtifactBundleLoader().Load(localPath),
+                    CreateBundleLoader(x).Load(localPath),
                     rlcdInputOptions,
                     options.GetProviderConfiguration(ThemisOptions.DefaultOnnxProviderConfigurationKey));
             }
@@ -189,6 +191,18 @@ public static class ThemisServiceCollectionExtensions
             Environment.GetEnvironmentVariable(ThemisModelStorage.EnvironmentVariable),
             options.ModelStorageDirectory);
 
+    private static InferenceArtifactBundleLoader CreateBundleLoader(IServiceProvider services)
+    {
+        var contractFactories = services.GetServices<IOnnxDecisionContractFactory>().ToArray();
+        return new InferenceArtifactBundleLoader(
+            manifest => OnnxDecisionContractHandlerFactory.HasMatchingFactory(
+                manifest,
+                contractFactories),
+            manifest => OnnxDecisionContractHandlerFactory.ValidateCustomManifest(
+                manifest,
+                contractFactories));
+    }
+
     private static IDecisionInferenceProvider CreateOnnxProvider(
         IServiceProvider services,
         InferenceArtifactBundle bundle,
@@ -201,7 +215,8 @@ public static class ThemisServiceCollectionExtensions
             services.GetService<ILoggerFactory>(),
             services.GetServices<IOnnxExecutionProviderPolicy>(),
             rlcdInputOptions,
-            providerConfiguration);
+            providerConfiguration,
+            services.GetServices<IOnnxDecisionContractFactory>());
 
     private static IDecisionInferenceProvider CreateDeferredOnnxProvider(
         IServiceProvider services,
@@ -223,7 +238,8 @@ public static class ThemisServiceCollectionExtensions
             services.GetService<ILoggerFactory>(),
             services.GetServices<IOnnxExecutionProviderPolicy>(),
             rlcdInputOptions,
-            providerConfiguration);
+            providerConfiguration,
+            services.GetServices<IOnnxDecisionContractFactory>());
 
     private static async Task<string> ResolveLocalOnnxBundleAsync(
         IServiceProvider services,
@@ -239,7 +255,7 @@ public static class ThemisServiceCollectionExtensions
         {
             try
             {
-                new InferenceArtifactBundleLoader().Load(fullPath).Dispose();
+                CreateBundleLoader(services).Load(fullPath).Dispose();
                 return fullPath;
             }
             catch (InvalidDataException exception)

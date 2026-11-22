@@ -34,7 +34,9 @@ internal sealed class RlcdGgufBundle : IDisposable
     {
     }
 
-    public static RlcdGgufBundle Load(string bundlePath)
+    public static RlcdGgufBundle Load(
+        string bundlePath,
+        IEnumerable<IRlcdGgufDecisionContractFactory>? contractFactories = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bundlePath);
         var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(bundlePath));
@@ -55,7 +57,7 @@ internal sealed class RlcdGgufBundle : IDisposable
             throw new InvalidDataException("RLCD GGUF bundle manifest is invalid.", exception);
         }
 
-        ValidateManifest(manifest);
+        var contractFactory = ValidateManifest(manifest, contractFactories);
         var bundle = new RlcdGgufBundle(rootPath, manifest);
         var declaredFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in manifest.Files)
@@ -64,13 +66,19 @@ internal sealed class RlcdGgufBundle : IDisposable
             if (!declaredFiles.Add(file.Path))
                 throw new InvalidDataException($"RLCD GGUF manifest contains duplicate file '{file.Path}'.");
         }
-        foreach (var requiredPath in new[]
-                 {
-                     manifest.ModelFile,
-                     manifest.HeadFile,
-                     manifest.TokenizerFile,
-                     manifest.ConfigFile
-                 })
+        var requiredPaths = IsBuiltInContract(manifest)
+            ? new[]
+            {
+                manifest.ModelFile,
+                manifest.HeadFile
+                    ?? throw new InvalidDataException("Built-in RLCD GGUF manifests require headFile."),
+                manifest.TokenizerFile
+                    ?? throw new InvalidDataException("Built-in RLCD GGUF manifests require tokenizerFile."),
+                manifest.ConfigFile
+                    ?? throw new InvalidDataException("Built-in RLCD GGUF manifests require configFile.")
+            }
+            : [manifest.ModelFile];
+        foreach (var requiredPath in requiredPaths)
         {
             if (!declaredFiles.Contains(requiredPath))
                 throw new InvalidDataException($"RLCD GGUF manifest does not declare required file '{requiredPath}'.");
@@ -93,31 +101,56 @@ internal sealed class RlcdGgufBundle : IDisposable
                     throw new InvalidDataException($"RLCD GGUF artifact '{file.Path}' failed SHA-256 validation.");
             }
         }
+        contractFactory?.ValidateManifest(manifest);
 
         return bundle;
     }
 
-    private static void ValidateManifest(RlcdGgufModelManifest manifest)
+    private static IRlcdGgufDecisionContractFactory? ValidateManifest(
+        RlcdGgufModelManifest manifest,
+        IEnumerable<IRlcdGgufDecisionContractFactory>? contractFactories)
     {
         if (manifest.SchemaVersion != 1 ||
             !string.Equals(manifest.Runtime, "llama.cpp-embeddings", StringComparison.Ordinal))
             throw new InvalidDataException("RLCD GGUF manifest schema or runtime is unsupported.");
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ModelId);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ModelFile);
-        ArgumentException.ThrowIfNullOrWhiteSpace(manifest.HeadFile);
-        ArgumentException.ThrowIfNullOrWhiteSpace(manifest.TokenizerFile);
-        ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ConfigFile);
-        if (manifest.SequenceLength <= 0 ||
-            manifest.HeadSequenceLength <= 0 ||
-            manifest.HeadSequenceLength > manifest.SequenceLength ||
-            manifest.HiddenSize <= 0 ||
-            manifest.HeadLayers <= 0 ||
-            manifest.Files is null ||
-            manifest.Files.Count == 0)
+        ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ContractType);
+        if (manifest.Files is null || manifest.Files.Count == 0)
+            throw new InvalidDataException("RLCD GGUF manifest must declare its artifact files.");
+        if (IsBuiltInContract(manifest))
         {
-            throw new InvalidDataException("RLCD GGUF manifest has invalid dimensions or no declared files.");
+            ArgumentException.ThrowIfNullOrWhiteSpace(manifest.HeadFile);
+            ArgumentException.ThrowIfNullOrWhiteSpace(manifest.TokenizerFile);
+            ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ConfigFile);
+            if (manifest.SequenceLength <= 0 ||
+                manifest.HeadSequenceLength <= 0 ||
+                manifest.HeadSequenceLength > manifest.SequenceLength ||
+                manifest.HiddenSize <= 0 ||
+                manifest.HeadLayers <= 0)
+            {
+                throw new InvalidDataException("RLCD GGUF manifest has invalid decision-head dimensions.");
+            }
         }
+
+        var matchingFactories = (contractFactories ?? [])
+            .Where(factory =>
+            {
+                ArgumentNullException.ThrowIfNull(factory);
+                return factory.CanHandle(manifest);
+            })
+            .ToArray();
+        if (matchingFactories.Length > 1)
+            throw new InvalidDataException(
+                $"More than one registered GGUF decision contract factory supports model '{manifest.ModelId}'.");
+        if (!IsBuiltInContract(manifest) && matchingFactories.Length == 0)
+            throw new InvalidDataException(
+                $"Unsupported GGUF decision contract '{manifest.ContractType}'.");
+        return matchingFactories.SingleOrDefault();
     }
+
+    private static bool IsBuiltInContract(RlcdGgufModelManifest manifest) =>
+        manifest.ContractType.Equals("rlcd-gguf-v1", StringComparison.OrdinalIgnoreCase);
 
     private static void ValidateRelativePath(string relativePath)
     {

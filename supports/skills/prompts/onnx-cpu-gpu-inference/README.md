@@ -4,7 +4,11 @@ This transferable Copilot skill guides diagnosis, implementation, and validation
 of .NET ONNX inference on CPU and GPU execution providers, including
 provider-specific policies and vendor-package checks. It describes the current
 Themis runtime/session boundaries and test strategy as a repository reference,
-while requiring every model-specific detail to be verified before reuse.
+including the RLCD ONNX packer's constrained manifest-template path, while
+requiring every model-specific detail to be verified before reuse. It also
+covers matching output semantics to typed response contracts and keeping
+one-model proof-of-concept adapters test-only until production support is
+explicitly designed and validated.
 
 ## Transfer
 

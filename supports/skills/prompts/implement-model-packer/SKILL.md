@@ -86,33 +86,29 @@ special-case the new packer.
 
 ## Configuration and defaults
 
-- Separate per-operation values in `ModelPackRequest` from packer defaults.
-  Add an options type in the packer's owning project when repository, revision,
-  artifact paths, or filters should be app-configurable.
-- Register options in the packer's service-registration extension and support
-  both standard options binding (for example
-  `services.Configure<PackerOptions>(configuration.GetSection("Packer"))`)
-  and a configure callback where that matches adjacent packers.
-- Resolve each value with an explicit precedence: request value, configured
-  default, then a documented format-neutral fallback or a clear configuration
-  error. Keep model-derived contract values in the request or artifact metadata
-  rather than silently imposing defaults from an example model. When the
-  contract allows configurable defaults, persist the resolved values in the
-  output manifest and validate them against source artifacts.
-- Respect source references that already pin immutable revisions; do not
-  silently replace an explicit repository URL revision with a configured
-  branch/revision default.
-- Make allowlists optional and configurable. Do not hard-code a model family's
-  repository, revision, quantization names, or artifact filenames into a
-  generic packer foundation.
-- State whether the packer snapshots options at construction or observes later
-  updates, and test that behavior. Document the appsettings section and request
-  override rules.
+- Separate request values from packer defaults and document explicit
+  precedence. Persist resolved contract values in the manifest and validate
+  them against source artifacts.
+- Respect immutable source revisions. Do not replace a pinned revision with a
+  configured branch default or hard-code one model family's files and
+  quantization into a generic packer.
+- Snapshot or reload options deliberately; test and document that lifecycle.
+- Before adding a packer, check whether a built-in one supports the model.
+  The RLCD ONNX manifest template only overrides an allowlist of existing
+  metadata, tensor names, and calibration. It does not replace the manifest or
+  adapt preprocessing, tensor layout, or output semantics.
+- Keep artifact paths, hashes, graph-derived shapes, and contract validation
+  owned by the packer. Name overrides must resolve to graph tensors with the
+  expected semantics; use model-specific input/output code when semantics
+  differ.
 
 ## Tests and documentation
 
 - Add focused tests for request validation, successful bundle creation, path
   safety, cancellation, and relevant failure propagation.
+- For model-family support, pin a real artifact and add an integration test
+  for its actual contract. Validate output semantics independently; do not
+  assume different checkpoints must produce identical predictions.
 - Follow the repository's current test framework and fixtures. Stub network
   or file dependencies where the project provides those seams; do not make
   ordinary unit tests depend on live remote services.

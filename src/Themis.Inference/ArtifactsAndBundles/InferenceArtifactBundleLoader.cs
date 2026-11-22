@@ -7,10 +7,37 @@ namespace Themis.Inference.Artifacts;
 public sealed class InferenceArtifactBundleLoader
 {
     private const int SupportedSchemaVersion = 1;
+    private readonly Func<InferenceArtifactManifest, bool>? _customContractValidator;
+    private readonly Action<InferenceArtifactManifest>? _customManifestValidator;
     private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
     {
         PropertyNameCaseInsensitive = true
     };
+
+    /// <summary>Creates a loader that accepts only built-in manifest contract types.</summary>
+    public InferenceArtifactBundleLoader()
+    {
+    }
+
+    /// <summary>Creates a loader that also accepts manifest contracts claimed by a registered provider factory.</summary>
+    /// <param name="customContractValidator">Returns whether a custom factory supports the supplied manifest.</param>
+    public InferenceArtifactBundleLoader(Func<InferenceArtifactManifest, bool> customContractValidator)
+    {
+        _customContractValidator = customContractValidator
+            ?? throw new ArgumentNullException(nameof(customContractValidator));
+    }
+
+    /// <summary>Creates a loader that validates custom contracts after shared artifact checks.</summary>
+    /// <param name="customContractValidator">Returns whether a registered factory claims the supplied manifest.</param>
+    /// <param name="customManifestValidator">Validates factory-specific metadata after artifact integrity checks.</param>
+    public InferenceArtifactBundleLoader(
+        Func<InferenceArtifactManifest, bool> customContractValidator,
+        Action<InferenceArtifactManifest> customManifestValidator)
+        : this(customContractValidator)
+    {
+        _customManifestValidator = customManifestValidator
+            ?? throw new ArgumentNullException(nameof(customManifestValidator));
+    }
 
     /// <summary>Loads a bundle from a directory containing <c>manifest.json</c>.</summary>
     /// <param name="rootPath">Path to the model bundle directory.</param>
@@ -41,18 +68,42 @@ public sealed class InferenceArtifactBundleLoader
         if (manifest is null)
             throw new InvalidDataException($"ONNX model manifest '{manifestPath}' is empty.");
 
-        ValidateManifest(manifest);
-        ValidateFile(fullRoot, manifest.WeightsFile, "weights");
-        ValidateFile(fullRoot, manifest.TokenizerFile, "tokenizer");
+        var hasCustomContract = ValidateManifest(manifest, _customContractValidator);
+        if (!string.IsNullOrWhiteSpace(manifest.WeightsFile))
+            ValidateFile(fullRoot, manifest.WeightsFile, "weights");
+        if (!string.IsNullOrWhiteSpace(manifest.TokenizerFile))
+            ValidateFile(fullRoot, manifest.TokenizerFile, "tokenizer");
         ValidateFile(fullRoot, manifest.OnnxModelFile, "ONNX model");
-        ValidateTokenizer(fullRoot, manifest);
+        if (IsBuiltInContract(manifest))
+            ValidateTokenizer(fullRoot, manifest);
+        var declaredPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var artifact in manifest.Files)
+        {
+            if (!declaredPaths.Add(artifact.Path))
+                throw new InvalidDataException(
+                    $"ONNX manifest contains duplicate artifact path '{artifact.Path}'.");
             ValidateFile(fullRoot, artifact.Path, "declared artifact", artifact);
+        }
+        foreach (var rolePath in new[]
+                 {
+                     manifest.OnnxModelFile,
+                     manifest.WeightsFile,
+                     manifest.TokenizerFile
+                 }.Where(static path => !string.IsNullOrWhiteSpace(path)).OfType<string>())
+        {
+            if (!declaredPaths.Contains(rolePath))
+                throw new InvalidDataException(
+                    $"ONNX manifest does not declare required role file '{rolePath}' in files.");
+        }
+        if (hasCustomContract)
+            _customManifestValidator?.Invoke(manifest);
 
         return new InferenceArtifactBundle(fullRoot, manifest);
     }
 
-    private static void ValidateManifest(InferenceArtifactManifest manifest)
+    private static bool ValidateManifest(
+        InferenceArtifactManifest manifest,
+        Func<InferenceArtifactManifest, bool>? customContractValidator)
     {
         if (manifest.SchemaVersion != SupportedSchemaVersion)
             throw new InvalidDataException($"Unsupported ONNX manifest schema version {manifest.SchemaVersion}; expected {SupportedSchemaVersion}.");
@@ -60,18 +111,30 @@ public sealed class InferenceArtifactBundleLoader
             throw new InvalidDataException("ONNX manifest modelId is required.");
         if (string.IsNullOrWhiteSpace(manifest.Architecture))
             throw new InvalidDataException("ONNX manifest architecture is required.");
-        if (!string.Equals(manifest.TokenizerFormat, "huggingface-tokenizer-json", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Unsupported tokenizer format '{manifest.TokenizerFormat}'.");
-        if (string.IsNullOrWhiteSpace(manifest.WeightsFile))
-            throw new InvalidDataException("ONNX manifest weightsFile is required.");
-        if (string.IsNullOrWhiteSpace(manifest.TokenizerFile))
-            throw new InvalidDataException("ONNX manifest tokenizerFile is required.");
-        var runtime = manifest.Runtime.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(manifest.ContractType))
+            throw new InvalidDataException("ONNX manifest contractType is required.");
+        var runtime = manifest.Runtime?.Trim().ToLowerInvariant();
         if (runtime != "onnx")
             throw new InvalidDataException($"Unsupported model runtime '{manifest.Runtime}'. Only ONNX models are supported.");
         if (string.IsNullOrWhiteSpace(manifest.OnnxModelFile))
             throw new InvalidDataException("ONNX manifests require onnxModelFile.");
         var contractType = manifest.RlcdContractType ?? manifest.ContractType;
+        var builtInContract = IsBuiltInContract(manifest);
+        if (builtInContract)
+        {
+            if (string.IsNullOrWhiteSpace(manifest.WeightsFile))
+                throw new InvalidDataException("Built-in ONNX manifests require weightsFile.");
+            if (string.IsNullOrWhiteSpace(manifest.TokenizerFile))
+                throw new InvalidDataException("Built-in ONNX manifests require tokenizerFile.");
+            if (!string.Equals(
+                    manifest.TokenizerFormat,
+                    "huggingface-tokenizer-json",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(
+                    $"Unsupported tokenizer format '{manifest.TokenizerFormat}'.");
+            }
+        }
         if (contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase))
         {
             var rlcdContract = manifest.RlcdModelContract
@@ -103,18 +166,28 @@ public sealed class InferenceArtifactBundleLoader
                 string.IsNullOrWhiteSpace(contract.NoulLogitsOutput))
                 throw new InvalidDataException("Typed-head ONNX model input and output names are required.");
         }
-        else
+        var hasCustomContract = customContractValidator?.Invoke(manifest) ?? false;
+        if (!builtInContract && !hasCustomContract)
         {
             throw new InvalidDataException(
                 $"Unsupported model contract '{contractType}'. " +
-                "Supported contracts are typed-heads, rlcd-v1, and transformers-sequence-classification-v1.");
+                "The manifest must declare a built-in contract or be supported by a registered custom contract factory.");
         }
         if (manifest.InputShape is null)
-            throw new InvalidDataException("ONNX manifest inputShape is required.");
-        ValidateShape(manifest.InputShape, "inputShape");
+        {
+            if (builtInContract)
+                throw new InvalidDataException("Built-in ONNX manifests require inputShape.");
+        }
+        else
+        {
+            ValidateShape(manifest.InputShape, "inputShape");
+        }
         if (manifest.OutputShapes is null || manifest.OutputShapes.Count == 0)
-            throw new InvalidDataException("ONNX manifest must declare at least one output shape.");
-        foreach (var (name, shape) in manifest.OutputShapes)
+        {
+            if (builtInContract)
+                throw new InvalidDataException("Built-in ONNX manifests must declare output shapes.");
+        }
+        else foreach (var (name, shape) in manifest.OutputShapes)
         {
             if (string.IsNullOrWhiteSpace(name) || shape is null)
                 throw new InvalidDataException("ONNX manifest outputShapes contains an invalid entry.");
@@ -122,11 +195,22 @@ public sealed class InferenceArtifactBundleLoader
         }
         if (manifest.Files is null || manifest.Files.Count == 0)
             throw new InvalidDataException("ONNX manifest must declare its artifact files.");
+        return hasCustomContract;
+    }
+
+    private static bool IsBuiltInContract(InferenceArtifactManifest manifest)
+    {
+        var contractType = manifest.RlcdContractType ?? manifest.ContractType;
+        return contractType.Equals("rlcd-v1", StringComparison.OrdinalIgnoreCase) ||
+               contractType.Equals("transformers-sequence-classification-v1", StringComparison.OrdinalIgnoreCase) ||
+               contractType.Equals("typed-heads", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ValidateTokenizer(string rootPath, InferenceArtifactManifest manifest)
     {
-        var tokenizerPath = Path.GetFullPath(Path.Combine(rootPath, manifest.TokenizerFile));
+        var tokenizerFile = manifest.TokenizerFile
+            ?? throw new InvalidDataException("Built-in ONNX manifests require tokenizerFile.");
+        var tokenizerPath = Path.GetFullPath(Path.Combine(rootPath, tokenizerFile));
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(tokenizerPath));
@@ -156,7 +240,7 @@ public sealed class InferenceArtifactBundleLoader
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException($"Tokenizer file '{manifest.TokenizerFile}' is invalid JSON.", exception);
+            throw new InvalidDataException($"Tokenizer file '{tokenizerFile}' is invalid JSON.", exception);
         }
     }
 

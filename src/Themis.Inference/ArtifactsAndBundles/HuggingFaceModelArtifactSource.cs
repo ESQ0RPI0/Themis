@@ -11,6 +11,7 @@ using Themis.Common.Exceptions;
 using Themis.Inference.Models;
 using Themis.Inference.Onnx;
 using Themis.Inference.Extensions;
+using Themis.Inference.Providers;
 
 namespace Themis.Inference.Artifacts;
 
@@ -24,20 +25,31 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
     private readonly HuggingFaceModelSourceOptions _options;
     private readonly IServiceProvider _services;
     private readonly ILogger<HuggingFaceModelArtifactSource> _logger;
-    private readonly InferenceArtifactBundleLoader _bundleLoader = new();
+    private readonly IReadOnlyList<IOnnxDecisionContractFactory> _contractFactories;
+    private readonly InferenceArtifactBundleLoader _bundleLoader;
 
     /// <summary>Creates a Hugging Face artifact source.</summary>
     /// <param name="options">Hub acquisition options.</param>
     /// <param name="services">Services used to resolve the optional model downloader on a cache miss.</param>
     /// <param name="logger">Optional logger for cache and download events.</param>
+    /// <param name="contractFactories">Factories used to validate registered custom ONNX bundle contracts.</param>
     public HuggingFaceModelArtifactSource(
         HuggingFaceModelSourceOptions options,
         IServiceProvider services,
-        ILogger<HuggingFaceModelArtifactSource>? logger = null)
+        ILogger<HuggingFaceModelArtifactSource>? logger = null,
+        IEnumerable<IOnnxDecisionContractFactory>? contractFactories = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _logger = logger ?? NullLogger<HuggingFaceModelArtifactSource>.Instance;
+        _contractFactories = contractFactories?.ToArray() ?? [];
+        _bundleLoader = new InferenceArtifactBundleLoader(
+            manifest => OnnxDecisionContractHandlerFactory.HasMatchingFactory(
+                manifest,
+                _contractFactories),
+            manifest => OnnxDecisionContractHandlerFactory.ValidateCustomManifest(
+                manifest,
+                _contractFactories));
         ArgumentException.ThrowIfNullOrWhiteSpace(_options.CacheDirectory);
     }
 
@@ -137,11 +149,16 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             var rolePaths = new[]
-            {
-                manifest.WeightsFile,
-                manifest.TokenizerFile,
-                manifest.OnnxModelFile
-            }.Select(ModelArtifactFileSelection.NormalizeRepositoryPath).Distinct(StringComparer.Ordinal).ToArray();
+                {
+                    manifest.WeightsFile,
+                    manifest.TokenizerFile,
+                    manifest.OnnxModelFile
+                }
+                .Where(static path => !string.IsNullOrWhiteSpace(path))
+                .OfType<string>()
+                .Select(static path => ModelArtifactFileSelection.NormalizeRepositoryPath(path))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
 
             var sourceModelPath = ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.OnnxModelFile);
             var stagedModelPath = Path.Combine(stagingPath, $".{Guid.NewGuid():N}.source-model");
@@ -312,8 +329,12 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
 
         return manifest with
         {
-            WeightsFile = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.WeightsFile)],
-            TokenizerFile = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.TokenizerFile)],
+            WeightsFile = string.IsNullOrWhiteSpace(manifest.WeightsFile)
+                ? null
+                : flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.WeightsFile)],
+            TokenizerFile = string.IsNullOrWhiteSpace(manifest.TokenizerFile)
+                ? null
+                : flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.TokenizerFile)],
             OnnxModelFile = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(manifest.OnnxModelFile)],
             Files = rewrittenFiles
         };

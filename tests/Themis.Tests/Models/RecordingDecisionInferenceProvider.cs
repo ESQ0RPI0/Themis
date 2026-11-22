@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using Themis.Common;
-using Themis.Common.Answers;
-using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Core.Interfaces;
 

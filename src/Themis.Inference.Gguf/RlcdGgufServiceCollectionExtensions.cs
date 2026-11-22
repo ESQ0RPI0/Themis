@@ -14,6 +14,33 @@ public static class RlcdGgufServiceCollectionExtensions
 {
     private const string HttpClientName = "Themis.RlcdGguf";
 
+    /// <summary>Registers a factory that extends or replaces a GGUF decision-model contract.</summary>
+    /// <typeparam name="TFactory">Contract factory implementation to register.</typeparam>
+    /// <param name="services">Service collection to update.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisRlcdGgufDecisionContractFactory<TFactory>(
+        this IServiceCollection services)
+        where TFactory : class, IRlcdGgufDecisionContractFactory
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IRlcdGgufDecisionContractFactory, TFactory>());
+        return services;
+    }
+
+    /// <summary>Registers a custom runtime that returns token embeddings for GGUF decision contracts.</summary>
+    /// <typeparam name="TClient">Embedding runtime implementation to register.</typeparam>
+    /// <param name="services">Service collection to update.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisGgufEmbeddingClient<TClient>(
+        this IServiceCollection services)
+        where TClient : class, IGgufEmbeddingClient
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<IGgufEmbeddingClient, TClient>();
+        return services;
+    }
+
     /// <summary>Registers the RLCD GGUF decision provider.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <param name="configure">Optional bundle and endpoint configuration.</param>
@@ -57,7 +84,9 @@ public static class RlcdGgufServiceCollectionExtensions
             return new RlcdGgufDecisionInferenceProvider(
                 provider.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName),
                 Options.Create(options),
-                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>());
+                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>(),
+                provider.GetServices<IRlcdGgufDecisionContractFactory>(),
+                provider.GetService<IGgufEmbeddingClient>());
         });
         return services;
     }
@@ -108,7 +137,9 @@ public static class RlcdGgufServiceCollectionExtensions
             return new RlcdGgufDecisionInferenceProvider(
                 provider.GetRequiredService<IHttpClientFactory>().CreateClient(httpClientName),
                 Options.Create(options),
-                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>());
+                provider.GetService<ILoggerFactory>()?.CreateLogger<RlcdGgufDecisionInferenceProvider>(),
+                provider.GetServices<IRlcdGgufDecisionContractFactory>(),
+                provider.GetService<IGgufEmbeddingClient>());
         });
         services.AddOptions<RlcdGgufOptions>(optionsName);
         if (configure is not null)

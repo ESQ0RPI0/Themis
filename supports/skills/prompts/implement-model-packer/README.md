@@ -10,6 +10,9 @@ agent to inspect the actual packing interfaces, the existing ONNX packer,
 registry, CLI, tests, and bundle contract before choosing an implementation.
 It avoids assuming that a new packer should use the RLCD format or Hugging
 Face as its source.
+For the built-in RLCD ONNX packer, it also documents constrained manifest
+template overrides, typed tensor-name defaults, and when different model
+semantics require a custom adapter.
 
 ## Transfer
 

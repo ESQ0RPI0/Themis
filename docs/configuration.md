@@ -61,8 +61,15 @@ mutually exclusive.
 This removes the need to construct a `ModelPackRequest` for the common local
 layout. Nonstandard artifact names or model limits can be set once through
 `RlcdOnnxPackerOptions`; the packer still validates that the graph follows the
-Themis RLCD ONNX tensor contract. This is not a generic packer for arbitrary
+Themis RLCD ONNX tensor semantics. This is not a generic packer for arbitrary
 ONNX graphs.
+
+An upstream repository may provide a complete `manifest.json`; Themis validates
+and uses it as-is. When Themis generates a manifest, an optional manifest
+template can override only supported metadata and tensor names. It cannot
+replace packer-derived file hashes, shapes, or the contract type, nor add input
+preprocessing the provider does not implement. The template is included in the
+generated bundle for traceability.
 
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
@@ -159,22 +166,116 @@ settings:
     "defaultModelFile": "model.onnx",
     "defaultTokenizerFile": "tokenizer.json",
     "defaultConfigFile": "model-config.json",
+    "defaultManifestTemplateFile": "manifest-template.json",
     "defaultSequenceLength": 512,
     "defaultMaxOptions": 32,
     "externalDataFiles": ["weights/model.bin"],
     "includeExtensions": [".onnx", ".json", ".bin"],
     "excludeFileNames": ["README.md"]
+  },
+  "RlcdOnnxContract": {
+    "defaultTokenIdsInput": "input_ids",
+    "defaultAttentionMaskInput": "attention_mask",
+    "defaultMarkerPositionsInput": "marker_pos",
+    "defaultMarkerMaskInput": "marker_mask",
+    "defaultQuestionTypeInput": "qtype",
+    "defaultDecisionLogitsOutput": "logits",
+    "defaultActionLogitsOutput": "act_logits"
   }
 }
 ```
 
+The optional template contains only overrides. For example:
+
+```json
+{
+  "modelId": "my-decision-model",
+  "architecture": "custom-rlcd-export",
+  "rlcdModelContract": {
+    "tokenIdsInput": "input_ids",
+    "attentionMaskInput": "attention_mask",
+    "markerPositionsInput": "marker_pos",
+    "markerMaskInput": "marker_mask",
+    "questionTypeInput": "qtype",
+    "decisionLogitsOutput": "logits",
+    "actionLogitsOutput": "act_logits",
+    "temperature": [1.0, 1.1, 1.2],
+    "temperatureByOptions": {"choice:2": 1.05}
+  }
+}
+```
+
+Only `modelId`, `architecture`, RLCD input/output names, and positive
+temperature values are overridable. Unknown fields are rejected. The selected
+input/output names must exist in the ONNX graph; the graph must still implement
+the RLCD input and output semantics. `ManifestTemplateFile` on
+`ModelPackRequest` overrides `defaultManifestTemplateFile`.
+
 ```csharp
+using Themis.Inference.Extensions;
 using Themis.Inference.Onnx;
 
 services.Configure<RlcdOnnxPackerOptions>(
     configuration.GetSection("RlcdOnnxPacker"));
+services.Configure<RlcdOnnxContractOptions>(
+    configuration.GetSection("RlcdOnnxContract"));
 services.AddThemisOnnxModelPackers();
 ```
+
+The seven `default...Input` and `default...Output` values let an application
+set tensor-name defaults for RLCD ONNX exports that use nonstandard names. The
+properties belong to the separate `RlcdOnnxContractOptions` type, preserving
+the existing packer-options contract. Bind the `RlcdOnnxContract` section with
+`services.Configure<RlcdOnnxContractOptions>(...)`, or configure them
+programmatically:
+
+```csharp
+using Themis.Inference.Extensions;
+using Themis.Inference.Onnx;
+
+services.ConfigureThemisRlcdOnnxContractDefaults(options =>
+{
+    options.DefaultTokenIdsInput = "tokens";
+    options.DefaultAttentionMaskInput = "mask";
+    options.DefaultMarkerPositionsInput = "positions";
+    options.DefaultMarkerMaskInput = "positions_mask";
+    options.DefaultQuestionTypeInput = "question_type";
+    options.DefaultDecisionLogitsOutput = "scores";
+    options.DefaultActionLogitsOutput = "actions";
+});
+```
+
+For each tensor name, a per-model manifest template value takes precedence over
+the configured default; otherwise the packer uses its current convention or
+graph-based output-name selection. The chosen input/output names must exist in
+the ONNX graph and are written into the generated manifest, which remains the
+provider's authoritative contract. Configuration changes tensor-name mapping
+only; the graph must still implement Themis' RLCD tokenization, preprocessing,
+tensor shapes, and output semantics. Invalid names fail packing rather than
+producing a bundle that fails later during inference.
+The decision output must have the RLCD decision-logit semantics, and a
+separate action output must contain action logits. If an export exposes action
+probabilities instead, do not map that output as logits; omit the auxiliary
+head by mapping it to the decision output only when that matches the model's
+intended behavior, or implement an adapter for its actual semantics.
+
+This makes the default packer configurable for models whose RLCD contract is
+the same but whose exported tensor names differ; it does not make arbitrary
+decision models RLCD-compatible. Different tokenization/preprocessing,
+tensor layouts, or output meanings still need model-specific behavior. The
+pinned Receptron comparison described in `docs/testing.md` is evidence for that
+one export only, not a general compatibility claim for a model family.
+
+These are pack-time artifact/contract settings, so they belong to
+`RlcdOnnxContractOptions`, not `ThemisConfiguration.providers.onnx`; provider
+configuration is used at inference time and cannot make an incompatible graph
+follow the RLCD contract. `ThemisConfiguration` and provider extension methods
+remain appropriate for shared or provider-runtime behavior, not as a second
+source of model-manifest truth.
+
+`AddThemisOnnxModelPackers` registers the logging services needed by its
+structured packer logs. Themis does not choose a logging sink; configure
+providers such as console, file, or telemetry logging in the host.
 
 Explicit non-empty `ModelPackRequest` values take precedence over these
 defaults; request filters replace the configured filter in the same category.

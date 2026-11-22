@@ -21,10 +21,27 @@ public static class ModelPackerServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddThemisModelPackers();
+        services.AddLogging();
         services.AddOptions<RlcdOnnxPackerOptions>();
+        services.AddOptions<RlcdOnnxContractOptions>();
         if (configure is not null)
             services.Configure(configure);
         services.TryAddKeyedSingleton<IModelPacker, RlcdOnnxModelPacker>(RlcdOnnxFormatKey);
+        return services;
+    }
+
+    /// <summary>Configures default RLCD ONNX tensor names without changing packer artifact defaults.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Configuration callback for RLCD ONNX tensor-name defaults.</param>
+    /// <returns>The same service collection.</returns>
+    public static IServiceCollection ConfigureThemisRlcdOnnxContractDefaults(
+        this IServiceCollection services,
+        Action<RlcdOnnxContractOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+        services.AddOptions<RlcdOnnxContractOptions>();
+        services.Configure(configure);
         return services;
     }
 }

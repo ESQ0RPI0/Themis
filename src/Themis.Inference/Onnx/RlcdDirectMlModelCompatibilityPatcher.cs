@@ -180,6 +180,7 @@ internal static class RlcdDirectMlModelCompatibilityPatcher
     {
         var targetNames = ReplacedShapeTensorNames.ToHashSet(StringComparer.Ordinal);
         var producers = new Dictionary<string, ProtoField>(StringComparer.Ordinal);
+        var nonConcatTargets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in graphFields)
         {
             if (field.Number != GraphNodeField || field.WireType != 2)
@@ -199,14 +200,24 @@ internal static class RlcdDirectMlModelCompatibilityPatcher
 
             var operation = ReadRequiredString(nodeFields, NodeOperationField, "RLCD shape producer");
             if (!operation.Equals("Concat", StringComparison.Ordinal))
-                throw new InvalidDataException(
-                    $"Shape tensor '{matchingOutputs[0]}' must be produced by Concat, not '{operation}'.");
+            {
+                nonConcatTargets.Add(matchingOutputs[0]);
+                continue;
+            }
 
             foreach (var output in matchingOutputs)
             {
                 if (!producers.TryAdd(output, field))
                     throw new InvalidDataException($"The RLCD ONNX graph has multiple producers for '{output}'.");
             }
+        }
+
+        if (nonConcatTargets.Count > 0)
+        {
+            if (producers.Count > 0)
+                throw new InvalidDataException("The RLCD ONNX graph contains only part of the known DirectML shape subgraph.");
+
+            return [];
         }
 
         return producers;

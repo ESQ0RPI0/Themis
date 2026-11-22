@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
-using System.Net;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Themis.Common;
+using Themis.Common.Answers;
 using Themis.Common.Requests;
+using Themis.Common.Responses;
 using Themis.Core.Interfaces;
 using Themis.Core.Packing;
 using Themis.Inference.Gguf;
@@ -453,6 +453,181 @@ public sealed class RlcdGgufModelTests
         Assert.HasCount(2, response.Answers);
     }
 
+    [TestMethod]
+    public async Task RlcdGgufDecisionInferenceProvider_WhenCustomContractFactoryIsRegistered_UsesCustomContract()
+    {
+        CreateBundle();
+        var services = new ServiceCollection()
+            .AddThemisRlcdGgufDecisionInference(options =>
+            {
+                options.BundleDirectory = _root;
+                options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
+            })
+            .AddThemisRlcdGgufDecisionContractFactory<TestRlcdGgufDecisionContractFactory>()
+            .AddThemisGgufEmbeddingClient<TestGgufEmbeddingClient>();
+        using var serviceProvider = services.BuildServiceProvider();
+        var provider = serviceProvider.GetRequiredService<IDecisionInferenceProvider>();
+        var request = new DecisionRequest(
+            JsonSerializer.SerializeToElement("state"),
+            "Choose a result",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["result"] = new(
+                    QuestionType.Choice,
+                    "Which result?",
+                    JsonSerializer.SerializeToElement(new Dictionary<string, string>
+                    {
+                        ["custom"] = "Custom implementation"
+                    }))
+            });
+
+        var response = await provider.InferAsync(request, "rl-agent", CancellationToken.None);
+
+        Assert.AreEqual("custom", ((ChoiceAnswer)response.Answers["result"]).Choice);
+        Assert.AreEqual(
+            1,
+            ((TestGgufEmbeddingClient)serviceProvider.GetRequiredService<IGgufEmbeddingClient>()).RequestCount);
+    }
+
+    [TestMethod]
+    public async Task RlcdGgufDecisionInferenceProvider_WhenCustomBundleOmitsRlcdArtifacts_UsesCustomContract()
+    {
+        CreateCustomContractBundle();
+        using var provider = CreateCustomProvider(new TestGgufEmbeddingClient());
+        var request = CreateSingleChoiceRequest();
+
+        var response = await provider.InferAsync(request, "custom-agent", CancellationToken.None);
+
+        Assert.AreEqual("custom", ((ChoiceAnswer)response.Answers["result"]).Choice);
+    }
+
+    [TestMethod]
+    public async Task AddThemisRlcdGgufDecisionInference_WhenCustomBundleAndPackingAreEnabled_PreservesCustomContract()
+    {
+        CreateCustomContractBundle();
+        var services = new ServiceCollection()
+            .AddThemisRlcdGgufDecisionInference(options =>
+            {
+                options.BundleDirectory = _root;
+                options.PackOnMissingManifest = true;
+                options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
+            })
+            .AddThemisRlcdGgufDecisionContractFactory<CustomRlcdGgufDecisionContractFactory>()
+            .AddThemisGgufEmbeddingClient<TestGgufEmbeddingClient>();
+        using var serviceProvider = services.BuildServiceProvider();
+        var provider = serviceProvider.GetRequiredService<IDecisionInferenceProvider>();
+        var initializer = (IDecisionInferenceBatchInitializer)provider;
+
+        await initializer.PrepareBatchAsync(["custom-agent"]);
+        var response = await provider.InferAsync(
+            CreateSingleChoiceRequest(),
+            "custom-agent",
+            CancellationToken.None);
+
+        Assert.AreEqual("custom", ((ChoiceAnswer)response.Answers["result"]).Choice);
+        using var bundle = RlcdGgufBundle.Load(
+            _root,
+            [new CustomRlcdGgufDecisionContractFactory()]);
+        Assert.AreEqual("custom-gguf-v1", bundle.Manifest.ContractType);
+    }
+
+    [TestMethod]
+    public async Task RlcdGgufDecisionInferenceProvider_WhenRequestedModelDiffers_ThrowsInvalidDataException()
+    {
+        CreateBundle();
+        using var provider = new RlcdGgufDecisionInferenceProvider(
+            new HttpClient(),
+            Options.Create(new RlcdGgufOptions { BundleDirectory = _root }),
+            null,
+            [new TestRlcdGgufDecisionContractFactory()],
+            new TestGgufEmbeddingClient());
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            provider.InferAsync(CreateSingleChoiceRequest(), "other-model", CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task RlcdGgufDecisionInferenceProvider_WhenDisposedDuringInference_WaitsForRequestToFinish()
+    {
+        CreateBundle();
+        var embeddingClient = new BlockingGgufEmbeddingClient();
+        var provider = new RlcdGgufDecisionInferenceProvider(
+            new HttpClient(),
+            Options.Create(new RlcdGgufOptions { BundleDirectory = _root }),
+            null,
+            [new TestRlcdGgufDecisionContractFactory()],
+            embeddingClient);
+        var inference = provider.InferAsync(CreateSingleChoiceRequest(), "rl-agent", CancellationToken.None);
+
+        try
+        {
+            await embeddingClient.RequestStarted.WaitAsync(TimeSpan.FromSeconds(5));
+            var disposal = Task.Run(provider.Dispose);
+            var completed = await Task.WhenAny(disposal, Task.Delay(TimeSpan.FromMilliseconds(100)));
+
+            Assert.AreNotSame(disposal, completed);
+            embeddingClient.ReleaseRequest();
+            await inference;
+            await disposal;
+        }
+        finally
+        {
+            embeddingClient.ReleaseRequest();
+            provider.Dispose();
+        }
+    }
+
+    private RlcdGgufDecisionInferenceProvider CreateCustomProvider(IGgufEmbeddingClient embeddingClient) =>
+        new(
+            new HttpClient(),
+            Options.Create(new RlcdGgufOptions { BundleDirectory = _root }),
+            null,
+            [new CustomRlcdGgufDecisionContractFactory()],
+            embeddingClient);
+
+    private void CreateCustomContractBundle()
+    {
+        File.WriteAllBytes(Path.Combine(_root, ModelFile), "GGUF"u8.ToArray());
+        using var stream = File.OpenRead(Path.Combine(_root, ModelFile));
+        var manifest = new RlcdGgufModelManifest
+        {
+            ModelId = "custom-agent",
+            ContractType = "custom-gguf-v1",
+            ModelFile = ModelFile,
+            Files =
+            [
+                new InferenceArtifactFile
+                {
+                    Path = ModelFile,
+                    Sha256 = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant(),
+                    ByteLength = stream.Length
+                }
+            ],
+            CustomMetadata = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+            {
+                ["fixtureContract"] = JsonSerializer.SerializeToElement("validated")
+            }
+        };
+        File.WriteAllText(
+            Path.Combine(_root, RlcdGgufBundle.ManifestFileName),
+            JsonSerializer.Serialize(manifest));
+    }
+
+    private static DecisionRequest CreateSingleChoiceRequest() =>
+        new(
+            JsonSerializer.SerializeToElement("state"),
+            "Choose a result",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["result"] = new(
+                    QuestionType.Choice,
+                    "Which result?",
+                    JsonSerializer.SerializeToElement(new Dictionary<string, string>
+                    {
+                        ["custom"] = "Custom implementation"
+                    }))
+            });
+
     private void CreateBundle()
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
@@ -610,40 +785,4 @@ public sealed class RlcdGgufModelTests
         File.Move(Path.Combine(root, sourcePath), target);
     }
 
-    private sealed class BatchedEmbeddingsHandler : HttpMessageHandler
-    {
-        public int RequestCount { get; private set; }
-
-        public int InputCount { get; private set; }
-
-        public int InputTokenCount { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            RequestCount++;
-            var requestContent = request.Content
-                ?? throw new InvalidDataException("The test request did not contain JSON content.");
-            using var document = await JsonDocument.ParseAsync(
-                await requestContent.ReadAsStreamAsync(cancellationToken),
-                cancellationToken: cancellationToken);
-            var content = document.RootElement.GetProperty("content");
-            InputCount = content.GetArrayLength();
-            InputTokenCount = 0;
-            var results = content.EnumerateArray().Select((tokens, index) =>
-            {
-                InputTokenCount = checked(InputTokenCount + tokens.GetArrayLength());
-                var embeddings = Enumerable.Range(0, tokens.GetArrayLength())
-                    .Select(_ => new float[64])
-                    .ToArray();
-                return new { index, embedding = embeddings };
-            }).ToArray();
-
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(results)
-            };
-        }
-    }
 }

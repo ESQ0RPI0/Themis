@@ -38,6 +38,41 @@ public sealed class InferenceArtifactBundleLoaderTests
         }
     }
 
+    [TestMethod]
+    public void Load_WhenCustomFactoryClaimsContract_AcceptsManifest()
+    {
+        var bundleDirectory = CreateBundle("rlcdModelContract", "vela-render31-v1", includeRlcdContractType: false);
+        try
+        {
+            var loader = new InferenceArtifactBundleLoader(
+                manifest => manifest.ContractType.Equals("vela-render31-v1", StringComparison.Ordinal));
+
+            using var bundle = loader.Load(bundleDirectory);
+
+            Assert.AreEqual("vela-render31-v1", bundle.Manifest.ContractType);
+        }
+        finally
+        {
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Load_WhenNoCustomFactoryClaimsContract_RejectsManifest()
+    {
+        var bundleDirectory = CreateBundle("rlcdModelContract", "vela-render31-v1", includeRlcdContractType: false);
+        try
+        {
+            var loader = new InferenceArtifactBundleLoader(_ => false);
+
+            Assert.ThrowsExactly<InvalidDataException>(() => loader.Load(bundleDirectory));
+        }
+        finally
+        {
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
     private static string CreateBundle(
         string contractPropertyName,
         string contractType,

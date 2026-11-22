@@ -32,10 +32,95 @@ is large. The INT8 test uses a separate smaller bundle and is not described as
 FP8 because no compatible public FP8 RLCD export was available when these
 tests were added.
 
-The real-model ONNX integration tests share one artifact bundle and ONNX
+The RLCD model-comparison integration also downloads the pinned
+`receptron/laya-onnx` export (about 1.7 GB) and packs it with a manifest
+template. This model exposes `act_probs` as probabilities, so the template
+deliberately omits that auxiliary head instead of treating it as logits. The
+test runs the same choice/score/noul request against this bundle and the
+existing `Mattepiu/laya-onnx` baseline, validates both typed responses, and
+prints both answer sets for comparison. Different checkpoints are not expected
+to produce identical predictions. Run just this test when network access and
+the additional cache space are available:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "FullyQualifiedName~InferAsync_WhenHuggingFaceModelUsesManifestTemplate_ComparesTypedOutputsWithBaseline"
+```
+
+The typed-contract-defaults integration compares the default
+[`Mattepiu/laya-onnx`](https://huggingface.co/Mattepiu/laya-onnx) bundle with
+the fp16
+[`onnx-community/laya-ONNX`](https://huggingface.co/onnx-community/laya-ONNX)
+export. The latter uses a non-default model path and gets tensor names from
+`ConfigureThemisRlcdOnnxContractDefaults`; its contract declares `act_logits`,
+while the baseline graph exposes `linear_123`. A small manifest template
+provides only the community model label and calibration values. Both inference
+results must pass typed-answer checks; matching probabilities are not
+expected. Its external weights are about 0.85 GB; the helper retains both
+source files and flattened bundle artifacts, so allow about 1.7 GB of
+additional cache space. Run this comparison when network access, CPU resources,
+and cache space are available. This covers Themis packing and inference, not
+RLCD training; see the [RLCD paper](https://arxiv.org/abs/2609.29429) for the
+training method:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "FullyQualifiedName~InferAsync_WhenTwoHuggingFaceLayaExportsUseTypedContractDefaults_ReturnsTypedAnswers"
+```
+
+The candidate CPU integrations also exercise the pinned English export from
+[`gueyenono/laya-onnx`](https://huggingface.co/gueyenono/laya-onnx) and one
+three-option routing case from
+[`vrajnotviraj/laya-intent-router-400m-onnx`](https://huggingface.co/vrajnotviraj/laya-intent-router-400m-onnx).
+They verify packing and inference for those specific revisions; the router
+case does not validate its larger-menu shortlist or abstention threshold.
+The two bundles need about 2.3 GB of additional model storage. Run these
+checks when network access and model storage are available:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "FullyQualifiedName~RlcdCandidateScreeningTests"
+```
+
+The candidate test class also packs the pinned `ti3x-m/laya-onnx` export. Its
+graph uses a different producer for a tensor name that appears in Themis'
+known DirectML shape rewrite, so the packer now leaves that unrelated graph
+unchanged. The test maps the auxiliary output to `logits` to avoid treating
+`act_probs` as logits, then verifies a typed CPU inference.
+
+The Von and Vela integrations deliberately use test-only keyed providers in
+`tests\Themis.Tests\Inference\Providers`. They demonstrate that model-specific
+input builders can run real ONNX exports without expanding Themis' production
+provider or answer contracts. Von exercises its option-marker tensors and
+calibration; Vela exercises the `render31` option-marker inputs and typed
+choice/noul answers. The Von test cache is about 1.6 GB and the Vela quantized
+model is about 0.2 GB. Both download pinned files on first use. These checks are
+CPU-only; they do not establish GPU compatibility.
+
+Run the ti3x, Von, and Vela checks together with the other candidate tests:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --filter "FullyQualifiedName~RlcdCandidateScreeningTests|FullyQualifiedName~VelaOnnxDecisionInferenceProviderTests|FullyQualifiedName~VonOnnxDecisionInferenceProviderTests"
+```
+
+SpellSpeak Audience is not adapted to `DecisionAnswer`: its per-person scores
+and independent `unclear`/`to_group` signals are not a mutually exclusive
+choice distribution. A usable provider needs a model-specific request schema
+and a serializable answer type; mapping it to `ChoiceAnswer` would lose
+semantics. `DecisionRequest` can carry the input data in state, criteria, or
+extras, but the current answer contract is the blocker.
+
+The existing CPU/GPU fixture integrations share one artifact bundle and ONNX
 provider for the test process. The fixture initializes them on first setup,
 serializes inference calls, and disposes the provider at assembly cleanup.
-This limits peak test memory without changing individual inference results.
+The model-comparison tests use separate providers sequentially so only one
+large model session is active at a time. This limits peak test memory without
+changing individual inference results.
 The randomized-choice benchmark reports shared-provider startup, warmup,
 sampled managed/process memory, and latency distribution summaries; memory is
 diagnostic output, not a fixed pass/fail threshold. To run one benchmark row:
