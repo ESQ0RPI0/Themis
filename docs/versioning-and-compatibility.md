@@ -74,12 +74,20 @@ Use a dedicated chat package for generation. Keep typed RLCD decisions on
 through `IChatClient`, or `AddThemisDecisionMafProxy` to constrain a host chat
 client to Themis' typed decision contract.
 
+The framework-owned decision context moves to the `extras.themis` namespace;
+update consumers that inspect this context. Default GGUF bundle and test-model
+directories move under `%LOCALAPPDATA%\Themis`; move existing local bundles
+to the corresponding directory or configure `THEMIS_RLCD_GGUF_MODEL_PATH` to
+use their current location. When extras are present, ONNX and RLCD GGUF inputs
+use a state/extras envelope; previous results remain nested under
+`extras.themis.currentResults`.
+
 ## Package migration
 
 Package IDs, .NET namespaces, public symbols, and model-path environment
 variables differ between earlier releases and the current packages. Previously
 published package IDs remain separate NuGet packages. See the
 [major-version migration notes](#major-version-migration) for removed
-compatibility APIs and data formats. The serialized `extras.rldc` namespace,
-`rldc.usage` chat-usage property, and existing local GGUF artifact directory
-are intentionally retained to preserve data and wire compatibility.
+compatibility APIs and data formats. The framework-owned decision context is
+serialized under `extras.themis`; consumers that inspect the framework
+namespace must use this key.

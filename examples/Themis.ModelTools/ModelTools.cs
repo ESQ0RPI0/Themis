@@ -311,7 +311,7 @@ internal static class ModelTools
             ? Environment.GetEnvironmentVariable(RlcdGgufModelPacker.ModelPathEnvironmentVariable) ??
               Path.Combine(
                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                  "Rldc",
+                  "Themis",
                   "models",
                   "laya-gguf")
             : Environment.GetEnvironmentVariable("THEMIS_MODEL_PATH");

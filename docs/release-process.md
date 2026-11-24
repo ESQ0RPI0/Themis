@@ -41,7 +41,7 @@ matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
-`ESQ0RPI0`, repository `Rldc`, workflow file `release.yml`, and GitHub
+`ESQ0RPI0`, repository `Themis`, workflow file `release.yml`, and GitHub
 environment `release`. Add the NuGet.org profile username as the repository
 secret `NUGET_USER`; no long-lived NuGet API key is stored in GitHub. Protect
 the `master` branch and allow the GitHub Actions bot to push the workflow's

@@ -40,7 +40,7 @@ System One model; it must be supported by Ollama and trained/packaged for that
 decision API.
 
 The adapter sends the original Themis state and namespaced extras in a versioned
-System One `state` envelope. The `extras.rldc` namespace includes the central
+System One `state` envelope. The `extras.themis` namespace includes the central
 question and attribute-driven prior results; application-defined namespaces
 are preserved. `Task` and `Language` remain routing hints and are not sent to
 the model. The System One model must be prepared to consume this envelope.

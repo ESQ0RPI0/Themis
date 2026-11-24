@@ -38,6 +38,7 @@ jobs:
           dotnet pack ./src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
           dotnet pack ./src/Themis.Inference.Remote.Grpc/Themis.Inference.Remote.Grpc.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
           dotnet pack ./src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
+          dotnet pack ./src/Themis.Inference.Remote.SystemOne/Themis.Inference.Remote.SystemOne.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
           dotnet pack ./src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj --configuration Release --artifacts-path ./artifacts --output ./artifacts/remote-provider-packages --no-build
       - name: Pack WebGPU prototype for validation
         run: >-

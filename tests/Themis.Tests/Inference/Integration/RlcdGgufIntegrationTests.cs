@@ -18,7 +18,7 @@ public sealed class RlcdGgufIntegrationTests
         var bundleDirectory = Environment.GetEnvironmentVariable("THEMIS_RLCD_GGUF_MODEL_PATH") ??
                               Path.Combine(
                                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                  "Rldc",
+                                  "Themis",
                                   "models",
                                   "laya-gguf");
         if (!File.Exists(Path.Combine(bundleDirectory, "rlcd-gguf-manifest.json")))

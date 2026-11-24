@@ -4,17 +4,25 @@ using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
 using Themis.Inference.Remote.Http;
-using Themis.Inference.Remote.Jev.Mappers;
+using Themis.Inference.Remote.SystemOne.Mappers;
 
-namespace Themis.Inference.Remote.Jev;
+namespace Themis.Inference.Remote.SystemOne;
 
-/// <summary>Maps Jev System One requests and responses for the shared remote HTTP provider.</summary>
-internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
+/// <summary>Maps standard System One requests and responses for the shared remote HTTP provider.</summary>
+internal sealed class SystemOneDecisionHttpProtocol : IRemoteDecisionHttpProtocol
 {
+    private readonly SystemOneDecisionHttpProtocolOptions _options;
+
+    /// <summary>Creates a protocol mapper with the registered request and response customizers.</summary>
+    /// <param name="options">Configured System One protocol options.</param>
+    public SystemOneDecisionHttpProtocol(SystemOneDecisionHttpProtocolOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _options = options;
+    }
+
     /// <inheritdoc />
-    public HttpRequestMessage CreateRequest(
-        DecisionRequest request,
-        string model)
+    public HttpRequestMessage CreateRequest(DecisionRequest request, string model)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
@@ -23,9 +31,13 @@ internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
         if (request.Questions.Count == 0)
             throw new ArgumentException("The decision request must contain at least one question.", nameof(request));
 
+        var body = SystemOneDecisionQuestionMapper.CreateRequestBody(request, model);
+        foreach (var customizeRequest in _options.RequestCustomizers)
+            customizeRequest(request, model, body);
+
         return new HttpRequestMessage(HttpMethod.Post, "v1/systemone")
         {
-            Content = JsonContent.Create(JevDecisionQuestionMapper.CreateRequestBody(request, model))
+            Content = JsonContent.Create(body)
         };
     }
 
@@ -53,17 +65,17 @@ internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException("Jev returned invalid JSON.", exception);
+            throw new InvalidDataException("System One returned invalid JSON.", exception);
         }
 
         using (document)
         {
             var root = document.RootElement;
             if (root.ValueKind is not JsonValueKind.Object)
-                throw new InvalidDataException("Jev returned an invalid response.");
+                throw new InvalidDataException("System One returned an invalid response.");
 
-            var preparedQuestions = JevDecisionQuestionMapper.Map(request);
-            var answers = JevDecisionAnswerMapper.Map(
+            var preparedQuestions = SystemOneDecisionQuestionMapper.Map(request);
+            var answers = SystemOneDecisionAnswerMapper.Map(
                 preparedQuestions,
                 ReadRequiredObject(root, "answers"));
             var usage = ReadRequiredObject(root, "usage");
@@ -71,14 +83,27 @@ internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
             var outputTokens = ReadOptionalTokenCount(usage, "output_tokens");
             var returnedModel = ReadOptionalString(root, "model");
             var responseModel = string.IsNullOrWhiteSpace(returnedModel) ? model : returnedModel;
-
-            return new DecisionResponse(
+            var mappedResponse = new DecisionResponse(
                 answers,
                 responseModel,
                 new DecisionUsage(
                     inputTokens,
                     request.Questions.Count,
                     OutputTokens: outputTokens));
+            var rawResponse = root.Clone();
+
+            foreach (var customizeResponse in _options.ResponseCustomizers)
+            {
+                mappedResponse = customizeResponse(
+                    request,
+                    model,
+                    rawResponse,
+                    mappedResponse)
+                    ?? throw new InvalidDataException(
+                        "A System One response customizer returned a null decision response.");
+            }
+
+            return mappedResponse;
         }
     }
 
@@ -88,7 +113,7 @@ internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
             !parent.TryGetProperty(name, out var value) ||
             value.ValueKind is not JsonValueKind.Object)
         {
-            throw new InvalidDataException($"Jev returned an invalid '{name}' object.");
+            throw new InvalidDataException($"System One returned an invalid '{name}' object.");
         }
 
         return value;
@@ -103,7 +128,7 @@ internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
         }
 
         if (value.ValueKind is not JsonValueKind.String)
-            throw new InvalidDataException($"Jev returned an invalid '{name}' value.");
+            throw new InvalidDataException($"System One returned an invalid '{name}' value.");
         return value.GetString();
     }
 
@@ -119,7 +144,7 @@ internal sealed class JevDecisionHttpProtocol : IRemoteDecisionHttpProtocol
             !value.TryGetInt32(out var count) ||
             count < 0)
         {
-            throw new InvalidDataException($"Jev returned an invalid '{name}' token count.");
+            throw new InvalidDataException($"System One returned an invalid '{name}' token count.");
         }
 
         return count;

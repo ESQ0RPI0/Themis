@@ -50,7 +50,7 @@ public sealed class OllamaSystemOneDecisionInferenceProviderTests
         }));
         var provider = new OllamaSystemOneDecisionInferenceProvider(new FixtureHttpClientFactory(httpClient));
         using var requestExtras = JsonDocument.Parse(
-            """{"application":{"caseId":"case-42"},"rldc":{"currentResults":[{"type":"choice","choice":"email"}]}}""");
+            """{"application":{"caseId":"case-42"},"themis":{"currentResults":[{"type":"choice","choice":"email"}]}}""");
 
         var response = await provider.InferAsync(
             CreateRequest(extras: requestExtras.RootElement.Clone()),
@@ -86,13 +86,13 @@ public sealed class OllamaSystemOneDecisionInferenceProviderTests
         Assert.IsFalse(state.TryGetProperty("task", out _));
         Assert.IsFalse(state.TryGetProperty("lang", out _));
         var extras = state.GetProperty("extras");
-        Assert.AreEqual(1, extras.GetProperty("rldc").GetProperty("schemaVersion").GetInt32());
+        Assert.AreEqual(1, extras.GetProperty("themis").GetProperty("schemaVersion").GetInt32());
         Assert.AreEqual(
             "Choose an appropriate channel.",
-            extras.GetProperty("rldc").GetProperty("centralQuestion").GetString());
+            extras.GetProperty("themis").GetProperty("centralQuestion").GetString());
         Assert.AreEqual(
             "email",
-            extras.GetProperty("rldc").GetProperty("currentResults")[0].GetProperty("choice").GetString());
+            extras.GetProperty("themis").GetProperty("currentResults")[0].GetProperty("choice").GetString());
         Assert.AreEqual(
             "case-42",
             extras.GetProperty("application").GetProperty("caseId").GetString());

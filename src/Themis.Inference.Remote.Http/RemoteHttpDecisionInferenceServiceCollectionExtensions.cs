@@ -27,6 +27,24 @@ public static class RemoteHttpDecisionInferenceServiceCollectionExtensions
             RemoteHttpDecisionInferenceProvider.HttpClientName);
     }
 
+    /// <summary>Registers an HTTP decision provider using a protocol factory.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="protocolFactory">Factory that creates the request and response mapper.</param>
+    /// <returns>The named HTTP client builder for host configuration and message handlers.</returns>
+    public static IHttpClientBuilder AddThemisRemoteHttpDecisionInference(
+        this IServiceCollection services,
+        Func<IServiceProvider, IRemoteDecisionHttpProtocol> protocolFactory)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(protocolFactory);
+
+        services.TryAddTransient(protocolFactory);
+        services.TryAddTransient<IDecisionInferenceProvider>(
+            provider => provider.GetRequiredService<RemoteHttpDecisionInferenceProvider>());
+        return services.AddHttpClient<RemoteHttpDecisionInferenceProvider>(
+            RemoteHttpDecisionInferenceProvider.HttpClientName);
+    }
+
     /// <summary>Registers a separately configured keyed HTTP decision provider.</summary>
     /// <typeparam name="TProtocol">Protocol implementation used to map requests and responses.</typeparam>
     /// <param name="services">Service collection to update.</param>
@@ -47,6 +65,32 @@ public static class RemoteHttpDecisionInferenceServiceCollectionExtensions
                 provider.GetRequiredKeyedService<IRemoteDecisionHttpProtocol>(serviceKey),
                 provider.GetService<ILogger<RemoteHttpDecisionInferenceProvider>>()));
         services.AddKeyedTransient<IRemoteDecisionHttpProtocol, TProtocol>(serviceKey);
+        return services.AddHttpClient(httpClientName);
+    }
+
+    /// <summary>Registers a keyed HTTP decision provider using a protocol factory.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Unique key used to resolve this provider.</param>
+    /// <param name="protocolFactory">Factory that creates the request and response mapper.</param>
+    /// <returns>The keyed HTTP client builder for host configuration and message handlers.</returns>
+    public static IHttpClientBuilder AddThemisRemoteHttpDecisionInference(
+        this IServiceCollection services,
+        string serviceKey,
+        Func<IServiceProvider, IRemoteDecisionHttpProtocol> protocolFactory)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
+        ArgumentNullException.ThrowIfNull(protocolFactory);
+
+        var httpClientName = $"{RemoteHttpDecisionInferenceProvider.HttpClientName}:{serviceKey}";
+        services.AddThemisKeyedDecisionInferenceProvider(serviceKey, provider =>
+            new RemoteHttpDecisionInferenceProvider(
+                provider.GetRequiredService<IHttpClientFactory>().CreateClient(httpClientName),
+                provider.GetRequiredKeyedService<IRemoteDecisionHttpProtocol>(serviceKey),
+                provider.GetService<ILogger<RemoteHttpDecisionInferenceProvider>>()));
+        services.AddKeyedTransient<IRemoteDecisionHttpProtocol>(
+            serviceKey,
+            (provider, _) => protocolFactory(provider));
         return services.AddHttpClient(httpClientName);
     }
 }

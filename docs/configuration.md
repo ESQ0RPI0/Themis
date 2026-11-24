@@ -373,19 +373,20 @@ Keyed provider registrations isolate their options and provider-owned clients.
 The router's model-selection options remain shared; set `DecisionRequest.Model`
 when providers use different model identifiers.
 
-For Jev/TypeSafe AI, reference `Themis.Inference.Remote.Jev`; for another HTTP
-decision API, reference `Themis.Inference.Remote.Http` and provide an
-`IRemoteDecisionHttpProtocol` implementation. Both use the shared
-`IDecisionInferenceProvider` contract, while applications remain free to
-implement that provider directly for any transport. Jev registration uses
-`https://api.typesafe.ai/` and reads its API key from `TYPESAFE_API_KEY` by
-default through `AddThemisJevDefaultDecisionInference`. For host-supplied HTTP
-configuration, use `AddThemisJevDecisionInference` with a client configuration
-callback; pass `apiKeyEnvironmentVariableName: null` when the callback also
-supplies authentication. See the
-[`Themis.Inference.Remote.Http`](../src/Themis.Inference.Remote.Http/README.md) and
-[`Themis.Inference.Remote.Jev`](../src/Themis.Inference.Remote.Jev/README.md)
-package guides for setup and constraints.
+For any provider implementing System One, reference
+`Themis.Inference.Remote.SystemOne`; it supplies the standard request/response
+mapping over the shared HTTP transport and lets the host customize mapped
+requests and responses. The package makes no vendor assumptions about endpoint
+or authentication. For Jev/TypeSafe AI's endpoint and API-key defaults,
+reference `Themis.Inference.Remote.Jev`; its registration delegates to the
+System One adapter. For other HTTP decision APIs, use
+`Themis.Inference.Remote.Http` and provide an `IRemoteDecisionHttpProtocol`
+implementation. All options use the shared `IDecisionInferenceProvider`
+contract, while applications remain free to implement that provider directly
+for any transport. See the
+[`System One`](../src/Themis.Inference.Remote.SystemOne/README.md),
+[`HTTP transport`](../src/Themis.Inference.Remote.Http/README.md), and
+[`Jev`](../src/Themis.Inference.Remote.Jev/README.md) package guides.
 
 ```csharp
 using Themis.Core;
@@ -510,7 +511,7 @@ backbone, safetensors head, tokenizer, and config; it does not select a
 repository or model-specific filenames unless configured. See
 `examples/Themis.ModelTools/README.md` for a Laya example, offline packing, and
 llama.cpp setup. GGUF artifacts use `THEMIS_RLCD_GGUF_MODEL_PATH` or
-`%LOCALAPPDATA%\Rldc\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
+`%LOCALAPPDATA%\Themis\models\laya-gguf`, separate from `THEMIS_MODEL_PATH` and
 Ollama storage.
 
 The command copies the existing ONNX graph, external data, tokenizer, and
@@ -545,7 +546,7 @@ There is no Python dependency in the runtime or preparation workflow.
 The integration-test fixture uses the same public Mattepiu repository at the
 pinned revision above. It downloads the default and INT8 variants on demand,
 then reuses the cached bundles from `THEMIS_MODEL_PATH` or
-`%LOCALAPPDATA%\Rldc\test-models`.
+`%LOCALAPPDATA%\Themis\test-models`.
 
 ## Bundle contract
 

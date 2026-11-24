@@ -75,6 +75,15 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
+    def test_remote_system_one_package_is_published(self) -> None:
+        self.assertIn(
+            (
+                "src/Themis.Inference.Remote.SystemOne/Themis.Inference.Remote.SystemOne.csproj",
+                "Themis.Inference.Remote.SystemOne",
+            ),
+            PACKAGES,
+        )
+
     def test_remote_rpc_provider_package_is_published(self) -> None:
         self.assertIn(
             (

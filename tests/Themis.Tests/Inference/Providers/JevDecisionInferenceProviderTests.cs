@@ -173,7 +173,7 @@ public sealed class JevDecisionInferenceProviderTests
         Assert.AreEqual(
             "Choose an appropriate response.",
             json.RootElement.GetProperty("state").GetProperty("extras")
-                .GetProperty("rldc").GetProperty("centralQuestion").GetString());
+                .GetProperty("themis").GetProperty("centralQuestion").GetString());
         Assert.AreEqual(
             "A-17",
             json.RootElement.GetProperty("state").GetProperty("state")

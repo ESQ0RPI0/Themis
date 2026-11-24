@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using Themis.Common.Exceptions;
-using Themis.Inference.Remote.Http;
+using Themis.Inference.Remote.SystemOne;
 
 namespace Themis.Inference.Remote.Jev;
 
@@ -30,7 +30,7 @@ public static class JevDecisionInferenceServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configureHttpClient);
 
         var apiKey = ReadApiKeyFromEnvironment(apiKeyEnvironmentVariableName);
-        return services.AddThemisRemoteHttpDecisionInference<JevDecisionHttpProtocol>()
+        return services.AddThemisSystemOneDecisionInference()
             .ConfigureHttpClient((serviceProvider, client) =>
             {
                 if (apiKey is not null)
@@ -63,7 +63,7 @@ public static class JevDecisionInferenceServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configureHttpClient);
 
         var apiKey = ReadApiKeyFromEnvironment(apiKeyEnvironmentVariableName);
-        return services.AddThemisRemoteHttpDecisionInference<JevDecisionHttpProtocol>(serviceKey)
+        return services.AddThemisSystemOneDecisionInference(serviceKey)
             .ConfigureHttpClient((serviceProvider, client) =>
             {
                 if (apiKey is not null)

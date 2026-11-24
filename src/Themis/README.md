@@ -115,13 +115,13 @@ provider through `AddThemis`'s `configureServices` callback.
 
 `DecisionRequest` follows the shared `model`/`state`/`questions` decision
 contract and accepts optional JSON-object `extras`. `[IncludePreviousResults]`
-adds prior answers under `extras.rldc.currentResults` without replacing the
+adds prior answers under `extras.themis.currentResults` without replacing the
 original state. Application-defined extras can use their own top-level
-namespace; `rldc` is reserved for framework-owned values. `Task` and
+namespace; `themis` is reserved for framework-owned values. `Task` and
 `Language` remain optional routing hints and are not sent as model context.
 The Ollama adapter maps state plus extras into System One's `state` payload;
-ONNX and RLCD GGUF retain their existing input format through a compatibility
-projection.
+ONNX and RLCD GGUF receive raw state when extras are absent and a state/extras
+envelope when extras are present.
 
 ## License
 

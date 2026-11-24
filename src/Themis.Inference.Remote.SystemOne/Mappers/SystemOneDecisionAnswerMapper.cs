@@ -3,41 +3,41 @@ using System.Text.Json;
 using Themis.Common;
 using Themis.Common.Answers;
 
-namespace Themis.Inference.Remote.Jev.Mappers;
+namespace Themis.Inference.Remote.SystemOne.Mappers;
 
-/// <summary>Validates Jev responses and maps them to Themis typed answers.</summary>
-internal static class JevDecisionAnswerMapper
+/// <summary>Validates System One responses and maps them to Themis typed answers.</summary>
+internal static class SystemOneDecisionAnswerMapper
 {
     private const double ProbabilityTolerance = 0.001;
 
-    /// <summary>Maps Jev answers to validated Themis decision answers.</summary>
+    /// <summary>Maps System One answers to validated Themis decision answers.</summary>
     /// <param name="questions">Prepared question contracts used for response validation.</param>
-    /// <param name="responseAnswers">Jev answers keyed by question identifier.</param>
+    /// <param name="responseAnswers">System One answers keyed by question identifier.</param>
     /// <returns>Validated Themis answers keyed by question identifier.</returns>
     public static IReadOnlyDictionary<string, DecisionAnswer> Map(
-        IReadOnlyDictionary<string, JevPreparedQuestion> questions,
+        IReadOnlyDictionary<string, SystemOnePreparedQuestion> questions,
         JsonElement responseAnswers)
     {
         ArgumentNullException.ThrowIfNull(questions);
         if (responseAnswers.ValueKind is not JsonValueKind.Object)
-            throw new InvalidDataException("Jev returned invalid answers.");
+            throw new InvalidDataException("System One returned invalid answers.");
 
         var answersById = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var answer in responseAnswers.EnumerateObject())
         {
             if (!answersById.TryAdd(answer.Name, answer.Value.Clone()))
-                throw new InvalidDataException($"Jev returned duplicate answer '{answer.Name}'.");
+                throw new InvalidDataException($"System One returned duplicate answer '{answer.Name}'.");
         }
 
         if (answersById.Count != questions.Count)
             throw new InvalidDataException(
-                $"Jev returned {answersById.Count} answers for {questions.Count} questions.");
+                $"System One returned {answersById.Count} answers for {questions.Count} questions.");
 
         var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
         foreach (var (questionId, question) in questions)
         {
             if (!answersById.TryGetValue(questionId, out var answer))
-                throw new InvalidDataException($"Jev omitted answer '{questionId}'.");
+                throw new InvalidDataException($"System One omitted answer '{questionId}'.");
 
             var answerType = ReadRequiredString(answer, "type", questionId);
             DecisionAnswer mapped = (question.Type, answerType) switch
@@ -46,7 +46,7 @@ internal static class JevDecisionAnswerMapper
                 (QuestionType.Score, "score") => MapScore(questionId, question, answer),
                 (QuestionType.Noul, "noul") => MapNoul(questionId, answer),
                 _ => throw new InvalidDataException(
-                    $"Jev returned an incompatible answer type for question '{questionId}'.")
+                    $"System One returned an incompatible answer type for question '{questionId}'.")
             };
             answers.Add(questionId, mapped);
         }
@@ -56,7 +56,7 @@ internal static class JevDecisionAnswerMapper
 
     private static ChoiceAnswer MapChoice(
         string questionId,
-        JevPreparedQuestion question,
+        SystemOnePreparedQuestion question,
         JsonElement answer)
     {
         var probabilities = ValidateProbabilities(
@@ -65,13 +65,13 @@ internal static class JevDecisionAnswerMapper
             ReadRequiredObject(answer, "probabilities", questionId));
         var choice = ReadRequiredString(answer, "choice", questionId);
         if (!probabilities.TryGetValue(choice, out var confidence))
-            throw new InvalidDataException($"Jev returned an unknown choice for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an unknown choice for question '{questionId}'.");
         return new ChoiceAnswer(choice, probabilities, confidence);
     }
 
     private static ScoreAnswer MapScore(
         string questionId,
-        JevPreparedQuestion question,
+        SystemOnePreparedQuestion question,
         JsonElement answer)
     {
         var probabilitiesElement = ReadRequiredObject(answer, "probabilities", questionId);
@@ -79,7 +79,7 @@ internal static class JevDecisionAnswerMapper
         if (probabilitiesElement.EnumerateObject().Count() != question.Labels.Count ||
             legendElement.EnumerateObject().Count() != question.Labels.Count)
         {
-            throw new InvalidDataException($"Jev returned an incomplete score result for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an incomplete score result for question '{questionId}'.");
         }
 
         var probabilities = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -96,7 +96,7 @@ internal static class JevDecisionAnswerMapper
                     question.ScoreDescriptions[index],
                     StringComparison.Ordinal))
             {
-                throw new InvalidDataException($"Jev returned an invalid score rubric for question '{questionId}'.");
+                throw new InvalidDataException($"System One returned an invalid score rubric for question '{questionId}'.");
             }
 
             var probability = ReadProbability(probabilityElement, questionId);
@@ -109,12 +109,12 @@ internal static class JevDecisionAnswerMapper
         var returnedScore = ReadRequiredNumber(answer, "score", questionId);
         if (Math.Abs(probabilities.Values.Sum() - 1d) > ProbabilityTolerance)
             throw new InvalidDataException(
-                $"Jev probabilities for score question '{questionId}' must sum to one.");
+                $"System One probabilities for score question '{questionId}' must sum to one.");
         if (returnedScore is < 0 ||
             returnedScore > question.Labels.Count - 1 ||
             Math.Abs(returnedScore - expectedScore) > ProbabilityTolerance)
         {
-            throw new InvalidDataException($"Jev returned an invalid expected score for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an invalid expected score for question '{questionId}'.");
         }
 
         var selectedLabel = question.Labels[selectedIndex];
@@ -144,19 +144,19 @@ internal static class JevDecisionAnswerMapper
     {
         if (response.EnumerateObject().Count() != labels.Count)
             throw new InvalidDataException(
-                $"Jev returned an unexpected number of probabilities for question '{questionId}'.");
+                $"System One returned an unexpected number of probabilities for question '{questionId}'.");
 
         var probabilities = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (var label in labels)
         {
             if (!response.TryGetProperty(label, out var probabilityElement))
-                throw new InvalidDataException($"Jev omitted probability for '{label}' in question '{questionId}'.");
+                throw new InvalidDataException($"System One omitted probability for '{label}' in question '{questionId}'.");
             probabilities.Add(label, ReadProbability(probabilityElement, questionId));
         }
 
         if (Math.Abs(probabilities.Values.Sum() - 1d) > ProbabilityTolerance)
             throw new InvalidDataException(
-                $"Jev probabilities for question '{questionId}' must sum to one.");
+                $"System One probabilities for question '{questionId}' must sum to one.");
         return probabilities;
     }
 
@@ -167,7 +167,7 @@ internal static class JevDecisionAnswerMapper
             !double.IsFinite(probability) ||
             probability is < 0 or > 1)
         {
-            throw new InvalidDataException($"Jev returned an invalid probability for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an invalid probability for question '{questionId}'.");
         }
 
         return probability;
@@ -180,7 +180,7 @@ internal static class JevDecisionAnswerMapper
             !value.TryGetDouble(out var number) ||
             !double.IsFinite(number))
         {
-            throw new InvalidDataException($"Jev returned an invalid '{name}' for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an invalid '{name}' for question '{questionId}'.");
         }
 
         return number;
@@ -192,18 +192,18 @@ internal static class JevDecisionAnswerMapper
         if (value.ValueKind is not JsonValueKind.String ||
             string.IsNullOrWhiteSpace(value.GetString()))
         {
-            throw new InvalidDataException($"Jev returned an invalid '{name}' for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an invalid '{name}' for question '{questionId}'.");
         }
 
         return value.GetString()
-            ?? throw new InvalidDataException($"Jev returned an invalid '{name}' for question '{questionId}'.");
+            ?? throw new InvalidDataException($"System One returned an invalid '{name}' for question '{questionId}'.");
     }
 
     private static JsonElement ReadRequiredObject(JsonElement parent, string name, string questionId)
     {
         var value = ReadRequiredProperty(parent, name, questionId);
         if (value.ValueKind is not JsonValueKind.Object)
-            throw new InvalidDataException($"Jev returned an invalid '{name}' for question '{questionId}'.");
+            throw new InvalidDataException($"System One returned an invalid '{name}' for question '{questionId}'.");
         return value;
     }
 
@@ -213,7 +213,7 @@ internal static class JevDecisionAnswerMapper
             !parent.TryGetProperty(name, out var value))
         {
             throw new InvalidDataException(
-                $"Jev omitted '{name}' for question '{questionId}'.");
+                $"System One omitted '{name}' for question '{questionId}'.");
         }
 
         return value;

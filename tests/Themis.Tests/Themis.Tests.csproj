@@ -38,6 +38,7 @@
     <ProjectReference Include="..\..\src\Themis.Inference.Remote.Http\Themis.Inference.Remote.Http.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Remote.Grpc\Themis.Inference.Remote.Grpc.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Remote.Jev\Themis.Inference.Remote.Jev.csproj" />
+    <ProjectReference Include="..\..\src\Themis.Inference.Remote.SystemOne\Themis.Inference.Remote.SystemOne.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.Remote.Rpc\Themis.Inference.Remote.Rpc.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.OpenVINO\Themis.Inference.OpenVINO.csproj" />
     <ProjectReference Include="..\..\src\Themis.Inference.CoreML\Themis.Inference.CoreML.csproj" />

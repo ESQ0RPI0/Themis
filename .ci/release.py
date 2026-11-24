@@ -36,6 +36,7 @@ PACKAGES = (
     ("src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj", "Themis.Inference.Remote.Http"),
     ("src/Themis.Inference.Remote.Grpc/Themis.Inference.Remote.Grpc.csproj", "Themis.Inference.Remote.Grpc"),
     ("src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj", "Themis.Inference.Remote.Jev"),
+    ("src/Themis.Inference.Remote.SystemOne/Themis.Inference.Remote.SystemOne.csproj", "Themis.Inference.Remote.SystemOne"),
     ("src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj", "Themis.Inference.Remote.Rpc"),
     ("src/Themis.Inference.Gguf/Themis.Inference.Gguf.csproj", "Themis.Inference.Gguf"),
     ("src/Themis.Evaluation/Themis.Evaluation.csproj", "Themis.Evaluation"),

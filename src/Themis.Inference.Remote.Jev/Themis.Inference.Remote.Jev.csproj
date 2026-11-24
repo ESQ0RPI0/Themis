@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ThemisNuGetPackage>true</ThemisNuGetPackage>
-    <Description>Optional Jev System One decision inference adapter using Themis' shared HTTP transport.</Description>
+    <Description>Jev endpoint and API-key defaults for Themis' shared System One decision adapter.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Themis.Common\Themis.Common.csproj" />
     <ProjectReference Include="..\Themis.Core\Themis.Core.csproj" />
     <ProjectReference Include="..\Themis.Inference.Remote.Http\Themis.Inference.Remote.Http.csproj" />
+    <ProjectReference Include="..\Themis.Inference.Remote.SystemOne\Themis.Inference.Remote.SystemOne.csproj" />
   </ItemGroup>
 
 </Project>

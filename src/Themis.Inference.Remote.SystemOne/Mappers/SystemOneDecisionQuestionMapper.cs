@@ -3,18 +3,18 @@ using System.Text.Json.Nodes;
 using Themis.Common;
 using Themis.Common.Requests;
 
-namespace Themis.Inference.Remote.Jev.Mappers;
+namespace Themis.Inference.Remote.SystemOne.Mappers;
 
-/// <summary>Maps Themis requests into Jev System One state and question inputs.</summary>
-internal static class JevDecisionQuestionMapper
+/// <summary>Maps Themis requests into System One state and question inputs.</summary>
+internal static class SystemOneDecisionQuestionMapper
 {
-    /// <summary>Validates and maps each Themis question to its Jev representation.</summary>
+    /// <summary>Validates and maps each Themis question to its System One representation.</summary>
     /// <param name="request">The decision request to map.</param>
-    /// <returns>Prepared Jev questions keyed by Themis question identifier.</returns>
-    public static IReadOnlyDictionary<string, JevPreparedQuestion> Map(DecisionRequest request)
+    /// <returns>Prepared System One questions keyed by Themis question identifier.</returns>
+    public static IReadOnlyDictionary<string, SystemOnePreparedQuestion> Map(DecisionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var questions = new Dictionary<string, JevPreparedQuestion>(StringComparer.Ordinal);
+        var questions = new Dictionary<string, SystemOnePreparedQuestion>(StringComparer.Ordinal);
         foreach (var (questionId, definition) in request.Questions)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(questionId);
@@ -26,16 +26,16 @@ internal static class JevDecisionQuestionMapper
                 QuestionType.Score => MapScore(definition),
                 QuestionType.Noul => MapNoul(definition),
                 _ => throw new InvalidDataException(
-                    $"Question type '{definition.Type}' is not supported by Jev decision inference.")
+                    $"Question type '{definition.Type}' is not supported by System One decision inference.")
             });
         }
 
         return questions;
     }
 
-    /// <summary>Projects state, extras, and the central question into Jev's JSON state format.</summary>
+    /// <summary>Projects state, extras, and the central question into System One's JSON state format.</summary>
     /// <param name="request">The decision request to project.</param>
-    /// <returns>The Jev-compatible state JSON value.</returns>
+    /// <returns>The System One-compatible state JSON value.</returns>
     public static JsonNode CreateState(DecisionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -44,14 +44,14 @@ internal static class JevDecisionQuestionMapper
         {
             foreach (var property in requestExtras.EnumerateObject())
             {
-                if (!property.NameEquals("rldc"))
+                if (!property.NameEquals("themis"))
                 {
                     extras[property.Name] = JsonNode.Parse(property.Value.GetRawText());
                     continue;
                 }
 
                 if (property.Value.ValueKind is not JsonValueKind.Object)
-                    throw new InvalidDataException("Decision request extras 'rldc' must be a JSON object.");
+                    throw new InvalidDataException("Decision request extras 'themis' must be a JSON object.");
                 foreach (var themisProperty in property.Value.EnumerateObject())
                 {
                     if (themisProperty.NameEquals("centralQuestion") ||
@@ -60,21 +60,22 @@ internal static class JevDecisionQuestionMapper
                         continue;
                     }
 
-                    if (extras["rldc"] is not JsonObject themisExtras)
+                    if (extras["themis"] is not JsonObject nestedThemisExtras)
                     {
-                        themisExtras = new JsonObject();
-                        extras["rldc"] = themisExtras;
+                        nestedThemisExtras = new JsonObject();
+                        extras["themis"] = nestedThemisExtras;
                     }
 
-                    themisExtras[themisProperty.Name] = JsonNode.Parse(themisProperty.Value.GetRawText());
+                    nestedThemisExtras[themisProperty.Name] =
+                        JsonNode.Parse(themisProperty.Value.GetRawText());
                 }
             }
         }
 
-        var rldcExtras = extras["rldc"] as JsonObject ?? new JsonObject();
-        rldcExtras["schemaVersion"] = 1;
-        rldcExtras["centralQuestion"] = request.CentralQuestion;
-        extras["rldc"] = rldcExtras;
+        var themisExtras = extras["themis"] as JsonObject ?? new JsonObject();
+        themisExtras["schemaVersion"] = 1;
+        themisExtras["centralQuestion"] = request.CentralQuestion;
+        extras["themis"] = themisExtras;
 
         using var extrasDocument = JsonDocument.Parse(extras.ToJsonString());
         var projectedRequest = new DecisionRequest(
@@ -87,14 +88,14 @@ internal static class JevDecisionQuestionMapper
             extrasDocument.RootElement.Clone());
         var projectedJson = DecisionRequestStateProjection.ToModelInputJson(projectedRequest);
         var projectedState = JsonNode.Parse(projectedJson)
-            ?? throw new InvalidDataException("The projected Jev state was not a JSON value.");
+            ?? throw new InvalidDataException("The projected System One state was not a JSON value.");
         return projectedState;
     }
 
-    /// <summary>Creates the Jev request body from a Themis decision request.</summary>
+    /// <summary>Creates the System One request body from a Themis decision request.</summary>
     /// <param name="request">The decision request to map.</param>
     /// <param name="model">The routed model identifier.</param>
-    /// <returns>The Jev request body.</returns>
+    /// <returns>The System One request body.</returns>
     public static JsonObject CreateRequestBody(DecisionRequest request, string model)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -112,7 +113,7 @@ internal static class JevDecisionQuestionMapper
         };
     }
 
-    private static JevPreparedQuestion MapChoice(QuestionDefinition definition)
+    private static SystemOnePreparedQuestion MapChoice(QuestionDefinition definition)
     {
         if (definition.Criteria.ValueKind is not JsonValueKind.Object)
             throw new InvalidDataException("Choice criteria must be a JSON object.");
@@ -141,7 +142,7 @@ internal static class JevDecisionQuestionMapper
 
         if (criteria.Count < 2)
             throw new InvalidDataException("Choice criteria must contain at least two labels.");
-        return new JevPreparedQuestion(
+        return new SystemOnePreparedQuestion(
             new JsonObject
             {
                 ["type"] = "choice",
@@ -153,7 +154,7 @@ internal static class JevDecisionQuestionMapper
             []);
     }
 
-    private static JevPreparedQuestion MapScore(QuestionDefinition definition)
+    private static SystemOnePreparedQuestion MapScore(QuestionDefinition definition)
     {
         var labels = new List<string>();
         var descriptions = new List<string>();
@@ -207,7 +208,7 @@ internal static class JevDecisionQuestionMapper
         var criteriaArray = new JsonArray();
         foreach (var description in criteria)
             criteriaArray.Add(description);
-        return new JevPreparedQuestion(
+        return new SystemOnePreparedQuestion(
             new JsonObject
             {
                 ["type"] = "score",
@@ -219,7 +220,7 @@ internal static class JevDecisionQuestionMapper
             descriptions);
     }
 
-    private static JevPreparedQuestion MapNoul(QuestionDefinition definition)
+    private static SystemOnePreparedQuestion MapNoul(QuestionDefinition definition)
     {
         JsonObject? criteria = null;
         if (definition.Criteria.ValueKind is not JsonValueKind.Undefined and not JsonValueKind.Null)
@@ -263,7 +264,7 @@ internal static class JevDecisionQuestionMapper
         };
         if (criteria is not null)
             question["criteria"] = criteria;
-        return new JevPreparedQuestion(
+        return new SystemOnePreparedQuestion(
             question,
             QuestionType.Noul,
             [],

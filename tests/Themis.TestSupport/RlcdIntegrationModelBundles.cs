@@ -532,7 +532,7 @@ public static class RlcdIntegrationModelBundles
         var modelRoot = string.IsNullOrWhiteSpace(configuredRoot)
             ? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Rldc",
+                "Themis",
                 "test-models")
             : configuredRoot;
         if (!Path.IsPathRooted(modelRoot))

@@ -183,7 +183,7 @@ public sealed class RlcdCandidateScreeningTests
         return string.IsNullOrWhiteSpace(configuredRoot)
             ? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Rldc",
+                "Themis",
                 "test-models")
             : Path.GetFullPath(configuredRoot);
     }

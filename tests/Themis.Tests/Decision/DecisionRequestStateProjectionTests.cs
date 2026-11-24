@@ -8,7 +8,7 @@ namespace Themis.Tests;
 public sealed class DecisionRequestStateProjectionTests
 {
     [TestMethod]
-    public void ToModelInputJson_WhenExtrasAreMissing_PreservesLegacyStringState()
+    public void ToModelInputJson_WhenExtrasAreMissing_PreservesStringState()
     {
         using var state = JsonDocument.Parse("\"customer details\"");
         var request = CreateRequest(state.RootElement.Clone());
@@ -19,10 +19,10 @@ public sealed class DecisionRequestStateProjectionTests
     }
 
     [TestMethod]
-    public void ToModelInputJson_WhenOnlyPreviousResultsArePresent_UsesLegacyWrapperShape()
+    public void ToModelInputJson_WhenOnlyPreviousResultsArePresent_UsesStateAndExtrasEnvelope()
     {
         using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
-        using var extras = JsonDocument.Parse("""{"rldc":{"currentResults":[{"type":"choice"}]}}""");
+        using var extras = JsonDocument.Parse("""{"themis":{"currentResults":[{"type":"choice"}]}}""");
         var request = CreateRequest(state.RootElement.Clone(), extras.RootElement.Clone());
 
         var projected = DecisionRequestStateProjection.ToModelInputJson(request);
@@ -31,8 +31,12 @@ public sealed class DecisionRequestStateProjectionTests
         Assert.AreEqual("Mina", projectedDocument.RootElement.GetProperty("state").GetProperty("customer").GetString());
         Assert.AreEqual(
             "choice",
-            projectedDocument.RootElement.GetProperty("currentResults")[0].GetProperty("type").GetString());
-        Assert.IsFalse(projectedDocument.RootElement.TryGetProperty("extras", out _));
+            projectedDocument.RootElement.GetProperty("extras")
+                .GetProperty("themis")
+                .GetProperty("currentResults")[0]
+                .GetProperty("type")
+                .GetString());
+        Assert.IsFalse(projectedDocument.RootElement.TryGetProperty("currentResults", out _));
     }
 
     [TestMethod]
@@ -40,7 +44,7 @@ public sealed class DecisionRequestStateProjectionTests
     {
         using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
         using var extras = JsonDocument.Parse(
-            """{"application":{"correlationId":"case-42"},"rldc":{"currentResults":[]}}""");
+            """{"application":{"correlationId":"case-42"},"themis":{"currentResults":[]}}""");
         var request = CreateRequest(state.RootElement.Clone(), extras.RootElement.Clone());
 
         var projected = DecisionRequestStateProjection.ToModelInputJson(request);
@@ -56,7 +60,7 @@ public sealed class DecisionRequestStateProjectionTests
         Assert.AreEqual(
             0,
             projectedDocument.RootElement.GetProperty("extras")
-                .GetProperty("rldc")
+                .GetProperty("themis")
                 .GetProperty("currentResults")
                 .GetArrayLength());
     }

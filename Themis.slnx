@@ -34,6 +34,7 @@
     <Project Path="src/Themis.Inference.Remote.Grpc/Themis.Inference.Remote.Grpc.csproj" />
     <Project Path="src/Themis.Inference.Remote.Http/Themis.Inference.Remote.Http.csproj" />
     <Project Path="src/Themis.Inference.Remote.Jev/Themis.Inference.Remote.Jev.csproj" />
+    <Project Path="src/Themis.Inference.Remote.SystemOne/Themis.Inference.Remote.SystemOne.csproj" />
     <Project Path="src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj" />
   </Folder>
   <Folder Name="/support/">

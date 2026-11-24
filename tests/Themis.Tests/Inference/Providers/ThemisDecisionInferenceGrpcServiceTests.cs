@@ -63,7 +63,7 @@ public sealed class ThemisDecisionInferenceGrpcServiceTests
             """{"labels":["approve","reject"]}""",
             receivedRequest.Questions["decision"].Criteria.GetRawText());
         Assert.AreEqual(
-            """{"rldc":{"currentResults":{"prior":"choice"}}}""",
+            """{"themis":{"currentResults":{"prior":"choice"}}}""",
             receivedRequest.Extras?.GetRawText());
         Assert.IsInstanceOfType<ChoiceAnswer>(response.Answers["decision"]);
         Assert.IsInstanceOfType<ScoreAnswer>(response.Answers["severity"]);
@@ -166,7 +166,7 @@ public sealed class ThemisDecisionInferenceGrpcServiceTests
             },
             task: "triage",
             lang: "en",
-            extras: ParseJson("""{"rldc":{"currentResults":{"prior":"choice"}}}"""));
+            extras: ParseJson("""{"themis":{"currentResults":{"prior":"choice"}}}"""));
 
     private static JsonElement ParseJson(string json)
     {

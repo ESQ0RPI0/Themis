@@ -1,11 +1,10 @@
 # Themis.Inference.Remote.Jev
 
-This optional package maps Jev/TypeSafe AI System One to Themis' existing
-`IDecisionInferenceProvider` contract through `Themis.Inference.Remote.Http`.
-Jev-specific request mapping, answer validation, and typed-answer semantics
-live in this adapter; HTTP client lifecycle, cancellation, status handling,
-and response dispatch use the shared remote transport. The package does not
-depend on Jev.Net or another Jev client library.
+This optional package provides Jev/TypeSafe AI endpoint and API-key defaults
+for `Themis.Inference.Remote.SystemOne`. Standard System One request mapping,
+answer validation, and typed-answer semantics are implemented by the provider-
+neutral package; HTTP lifecycle and policy use the shared remote transport.
+The package does not depend on Jev.Net or another Jev client library.
 
 ## Registration
 
@@ -58,11 +57,10 @@ This callback owns the HTTP client configuration; set the base address and
 authentication there. Both registration methods return an `IHttpClientBuilder`
 for additional configuration and message handlers.
 
-The adapter sends `POST /v1/systemone`; the selected router model is sent as the
-Jev model override. The request maps Themis choice, score, and noul questions
-and projects the original state and namespaced extras into Jev's state format.
-The response mapper validates answer identities, types, score rubrics,
-probabilities, and usage before creating `DecisionResponse`.
+The shared adapter sends `POST /v1/systemone`; the selected router model is
+sent as the System One model value. For another System One service, use
+[`Themis.Inference.Remote.SystemOne`](../Themis.Inference.Remote.SystemOne/README.md)
+directly and configure its endpoint and authentication through the HTTP client.
 
 The returned `IHttpClientBuilder` can override the default base address and
 configure timeout, proxy, redirects, resilience, or host-managed caching and

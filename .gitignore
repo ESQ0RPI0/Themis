@@ -255,7 +255,6 @@ Generated_Code/
 # Local model artifacts and downloaded bundles
 /models/
 /HuggingFaceModels/
-/rldc-model-cache/
 /themis-model-cache/
 *.onnx
 *.safetensors

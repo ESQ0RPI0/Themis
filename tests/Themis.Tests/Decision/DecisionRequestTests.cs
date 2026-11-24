@@ -23,12 +23,12 @@ public sealed class DecisionRequestTests
     public void Constructor_WhenThemisExtrasNamespaceIsNotAnObject_ThrowsArgumentException()
     {
         using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
-        using var extras = JsonDocument.Parse("""{"rldc":["invalid"]}""");
+        using var extras = JsonDocument.Parse("""{"themis":["invalid"]}""");
 
         var exception = Assert.ThrowsExactly<ArgumentException>(() =>
             CreateRequest(state.RootElement.Clone(), extras.RootElement.Clone()));
 
-        StringAssert.Contains(exception.Message, "reserved 'rldc' extras namespace");
+        StringAssert.Contains(exception.Message, "reserved 'themis' extras namespace");
     }
 
     [TestMethod]

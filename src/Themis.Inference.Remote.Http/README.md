@@ -31,6 +31,10 @@ services.AddThemisDecisionRouter(new DecisionRouterOptions("model-v1")
 });
 ```
 
+For protocols whose mapper needs registration-specific state, use the factory
+overload of `AddThemisRemoteHttpDecisionInference` instead of the generic type
+overload. Keyed registrations create a separate mapper per provider key.
+
 The protocol owns request and response mapping. HTTP status failures are raised
 as `HttpRequestException`, transport exceptions propagate unchanged, and
 cancellation is forwarded to both send and response processing. Configure

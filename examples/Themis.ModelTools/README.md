@@ -131,7 +131,7 @@ dotnet run --project .\examples\Themis.ModelTools -- pack `
 
 The GGUF bundle is separate from `THEMIS_MODEL_PATH` and Ollama's private model
 store. Its path is `THEMIS_RLCD_GGUF_MODEL_PATH`, or
-`%LOCALAPPDATA%\Rldc\models\laya-gguf` when unset. Validate the bundle without
+`%LOCALAPPDATA%\Themis\models\laya-gguf` when unset. Validate the bundle without
 running inference:
 
 ```powershell
@@ -188,7 +188,7 @@ The real-model integration tests automatically prepare pinned public bundles
 from `Mattepiu/laya-onnx` at revision
 `a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`. They cache under
 `THEMIS_MODEL_PATH` when configured, or under
-`%LOCALAPPDATA%\Rldc\test-models` otherwise. The default full-precision model
+`%LOCALAPPDATA%\Themis\test-models` otherwise. The default full-precision model
 includes a large external-data file; the INT8 integration case uses the
 smaller `int8/laya_int8.onnx` variant. These tests require network access on
 first use. No compatible public FP8 RLCD artifact was available when this

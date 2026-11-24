@@ -136,7 +136,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
         {
             foreach (var property in requestExtras.EnumerateObject())
             {
-                if (property.NameEquals("rldc"))
+                if (property.NameEquals("themis"))
                 {
                     foreach (var themisProperty in property.Value.EnumerateObject())
                     {
@@ -156,7 +156,7 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
             }
         }
 
-        extras["rldc"] = themisExtras;
+        extras["themis"] = themisExtras;
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["state"] = request.State,

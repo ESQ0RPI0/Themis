@@ -27,7 +27,7 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
 ```
 
 The ONNX integrations cache under `THEMIS_MODEL_PATH` when it is set, or under
-`%LOCALAPPDATA%\Rldc\test-models` otherwise. The full-precision default bundle
+`%LOCALAPPDATA%\Themis\test-models` otherwise. The full-precision default bundle
 is large. The INT8 test uses a separate smaller bundle and is not described as
 FP8 because no compatible public FP8 RLCD export was available when these
 tests were added.

@@ -117,7 +117,7 @@ For an Ollama-served System One model, register
 `AddThemisOllamaSystemOneDecisionInference()`.
 The `THEMIS_RLCD_GGUF_MODEL_PATH` environment variable identifies the packed
 bundle directory. When unset, the default is
-`%LOCALAPPDATA%\Rldc\models\laya-gguf`.
+`%LOCALAPPDATA%\Themis\models\laya-gguf`.
 
 ## Ollama System One decisions
 
@@ -130,7 +130,7 @@ GGUF model implements System One.
 
 The provider maps choice, score, and noul results to Themis' typed answers. It
 uses the shared decision request's state, questions, and namespaced extras.
-Themis-owned model context is placed under `extras.rldc`, including the central
+Themis-owned model context is placed under `extras.themis`, including the central
 question and any attribute-driven `currentResults`; application extras remain
 in their own namespaces. The Ollama adapter sends this context in a versioned
 System One `state` envelope. `Task` and `Language` are routing hints rather

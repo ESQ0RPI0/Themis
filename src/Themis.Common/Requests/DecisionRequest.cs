@@ -81,18 +81,18 @@ public sealed record DecisionRequest
             if (!names.Add(property.Name))
                 throw new ArgumentException($"Decision request extras contain duplicate key '{property.Name}'.", nameof(extras));
 
-            if (!property.NameEquals("rldc"))
+            if (!property.NameEquals("themis"))
                 continue;
 
             if (property.Value.ValueKind is not JsonValueKind.Object)
-                throw new ArgumentException("The reserved 'rldc' extras namespace must be a JSON object.", nameof(extras));
+                throw new ArgumentException("The reserved 'themis' extras namespace must be a JSON object.", nameof(extras));
 
             var themisNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var themisProperty in property.Value.EnumerateObject())
             {
                 if (!themisNames.Add(themisProperty.Name))
                     throw new ArgumentException(
-                        $"The reserved 'rldc' extras namespace contains duplicate key '{themisProperty.Name}'.",
+                        $"The reserved 'themis' extras namespace contains duplicate key '{themisProperty.Name}'.",
                         nameof(extras));
             }
         }
