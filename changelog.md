@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: System One general package introduced; Partial removal of Jev-centered elements, move to use System One package; Removal of old naming remnants <!-- commit:76ac327738e2e04aa4f4ef5427d03ee33e7a55f8 -->
+
 - [RELEASE] #minor: ONNX and GGUF providers made modular and configurable, significant change for support and future updates <!-- commit:2cc4a2eecd26a9be235d6a7d73cf24e59d80c65b -->
 
 - [RELEASE] #minor : Verdict package added <!-- commit:ef92049ed0aecf2fe5c96950b85d6ba9d66a42d4 -->
