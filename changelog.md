@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: ONNX and GGUF providers made modular and configurable, significant change for support and future updates <!-- commit:2cc4a2eecd26a9be235d6a7d73cf24e59d80c65b -->
+
 - [RELEASE] #minor : Verdict package added <!-- commit:ef92049ed0aecf2fe5c96950b85d6ba9d66a42d4 -->
 
 - [RELEASE] #minor : Evaluation package added <!-- commit:bc9f3401e8b7adc1d0b2922c4970b6a80d968abf -->
