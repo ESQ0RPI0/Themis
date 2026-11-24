@@ -1,9 +1,8 @@
+using Microsoft.Extensions.AI;
 using System.Diagnostics;
 using System.Text.Json;
-using Microsoft.Extensions.AI;
 using Themis.Common;
 using Themis.Common.Interfaces;
-using Themis.Common.Requests;
 using Themis.Common.Responses;
 using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
@@ -73,6 +72,7 @@ internal sealed class ThemisDecisionMafProxy(
             userText.Text,
             _jsonWrapper,
             systemMessages);
+
         var questions = DecisionInferenceResponseContract.PrepareQuestions(parsedRequest.Request);
         var schemaJson = DecisionInferenceResponseContract.CreateResponseSchemaJson(questions);
         using var schemaDocument = JsonDocument.Parse(schemaJson);
@@ -80,11 +80,13 @@ internal sealed class ThemisDecisionMafProxy(
         var model = string.IsNullOrWhiteSpace(options?.ModelId)
             ? parsedRequest.Request.Model
             : options.ModelId;
+
         var messages = systemMessages
             .Select(static text => new MafChatMessage(ChatRole.System, text))
             .Append(new MafChatMessage(ChatRole.System, ContractInstructions))
             .Append(new MafChatMessage(ChatRole.User, userText.Text))
             .ToArray();
+
         var requestOptions = new ChatOptions
         {
             ModelId = model,
@@ -99,7 +101,9 @@ internal sealed class ThemisDecisionMafProxy(
             messages,
             requestOptions,
             cancellationToken).ConfigureAwait(false);
+
         stopwatch.Stop();
+
         if (string.IsNullOrWhiteSpace(response.Text))
             throw new InvalidDataException("The decision chat client returned no structured answer text.");
 
@@ -107,6 +111,7 @@ internal sealed class ThemisDecisionMafProxy(
         var responseModel = string.IsNullOrWhiteSpace(response.ModelId)
             ? model
             : response.ModelId;
+
         if (string.IsNullOrWhiteSpace(responseModel))
             throw new InvalidDataException(
                 "The decision chat client did not report a model identifier and none was requested.");
@@ -120,8 +125,10 @@ internal sealed class ThemisDecisionMafProxy(
                 questions.Count,
                 stopwatch.Elapsed.TotalMilliseconds,
                 ReadOptionalTokenCount(usage?.OutputTokenCount, "output")));
+
         var outputJson = _jsonWrapper.Serialize(
             new ThemisDecisionChatResponse(parsedRequest.OriginalJson, decision));
+
         return new ChatResponse(new MafChatMessage(ChatRole.Assistant, outputJson))
         {
             ModelId = responseModel,

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Themis.Common.Answers;
+using Themis.Core.Interfaces;
 using Themis.Maf.Extensions;
 
 namespace Themis.Tests;
@@ -152,6 +153,19 @@ public sealed class ThemisDecisionMafProxyTests
 
         Assert.ThrowsExactly<ArgumentException>(() =>
             services.AddThemisDecisionMafProxy("same", "same"));
+    }
+
+    [TestMethod]
+    public void AddThemisDecisionMafProxy_WhenRegistered_DoesNotRegisterInferenceInfrastructure()
+    {
+        var services = new ServiceCollection();
+
+        services.AddKeyedSingleton<IChatClient>(InnerServiceKey, (_, _) =>
+            new RecordingChatClient(ValidOutputJson, "remote-deployment"));
+        services.AddThemisDecisionMafProxy(ProxyServiceKey, InnerServiceKey);
+
+        Assert.IsFalse(services.Any(static descriptor =>
+            descriptor.ServiceType == typeof(IModelArtifactSource)));
     }
 
     private static ServiceProvider CreateProvider(RecordingChatClient innerClient)

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Themis.Common.Interfaces;
+using Themis.Common.Requests;
 using Themis.Core;
 using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
@@ -8,10 +9,12 @@ namespace Themis.Maf;
 /// <summary>Maps JSON decision requests in MAF messages to typed Themis inference.</summary>
 internal sealed class ThemisDecisionMafChatClient(
     ThemisDecisionRouter router,
-    IJsonWrapper jsonWrapper) : IChatClient
+    IJsonWrapper jsonWrapper,
+    string? providerKey = null) : IChatClient
 {
     private readonly ThemisDecisionRouter _router = router ?? throw new ArgumentNullException(nameof(router));
     private readonly IJsonWrapper _jsonWrapper = jsonWrapper ?? throw new ArgumentNullException(nameof(jsonWrapper));
+    private readonly string? _providerKey = ValidateProviderKey(providerKey);
 
     /// <inheritdoc />
     public async Task<ChatResponse> GetResponseAsync(
@@ -63,7 +66,11 @@ internal sealed class ThemisDecisionMafChatClient(
         var routedRequest = string.IsNullOrWhiteSpace(options?.ModelId)
             ? parsedRequest.Request
             : parsedRequest.Request with { Model = options.ModelId };
-        var decision = await _router.PredictAsync(routedRequest, cancellationToken).ConfigureAwait(false);
+        var decision = _providerKey is null
+            ? await _router.PredictAsync(routedRequest, cancellationToken).ConfigureAwait(false)
+            : await _router.PredictRoutedAsync(
+                new RouteRequest(routedRequest, _providerKey),
+                cancellationToken).ConfigureAwait(false);
         var responseJson = _jsonWrapper.Serialize(
             new ThemisDecisionChatResponse(parsedRequest.OriginalJson, decision));
 
@@ -129,6 +136,13 @@ internal sealed class ThemisDecisionMafChatClient(
             throw new NotSupportedException(
                 "The Themis decision chat client supports only ChatOptions.ModelId; generation instructions and sampling options do not apply to typed decision inference.");
         }
+    }
+
+    private static string? ValidateProviderKey(string? providerKey)
+    {
+        if (providerKey is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
+        return providerKey;
     }
 
 }

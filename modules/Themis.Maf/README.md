@@ -53,6 +53,31 @@ must use the same decision-request shape. The resulting function returns the
 echoed request and typed decision response. This tool does not itself provide
 a generative agent or perform the outer agent's tool-selection loop.
 
+For a non-ONNX decision provider, use `AddThemisDecisionMafWithProvider`.
+It registers the decision router and JSON services without registering the
+default ONNX provider, model packers, or model artifact services. The provider
+can be registered under a key and selected for this MAF client:
+
+```csharp
+services.AddThemisDecisionMafWithProvider(
+    "ollama-decisions",
+    new DecisionRouterOptions("nimble")
+    {
+        RouteUnspecifiedRequestsToDefaultModel = true
+    },
+    providerKey: "ollama",
+    configureServices: registrations =>
+        registrations.AddThemisOllamaSystemOneDecisionInference(
+            "ollama",
+            options => options.Endpoint = new Uri("http://localhost:11434/")));
+```
+
+Pass the model identifier in `ChatOptions.ModelId` or the decision request,
+or configure a real provider default as above. `AddThemisDecisionMaf` remains
+the default ONNX convenience composition. The `Themis.Maf` package still
+references `Themis` for that existing API, so this composition avoids ONNX
+service registration but does not remove transitive ONNX package dependencies.
+
 ## Constraining a host chat client
 
 When an application already has a `Microsoft.Extensions.AI.IChatClient`, keep
@@ -75,6 +100,8 @@ request with a `DecisionResponse` in the `decision` field. The proxy rejects
 invalid requests or output, unsupported generation options, and streaming. The
 underlying chat client must support structured JSON responses;
 output is validated even when the client does not enforce the supplied schema.
+The proxy registers only its JSON and chat-client services; it does not add the
+default Themis router or ONNX services.
 The proxy does not replace the host's original client. The host remains
 responsible for general chat generation and any agent tool-selection loop.
 

@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Themis.Common;
 using Themis.Common.Answers;
+using Themis.Core;
 using Themis.Core.Interfaces;
 using Themis.Maf;
 using Themis.Maf.Extensions;
@@ -48,6 +49,36 @@ public sealed class ThemisDecisionMafChatClientTests
         Assert.AreEqual(
             "noul",
             decision.GetProperty("answers").GetProperty("urgent").GetProperty("type").GetString());
+    }
+
+    [TestMethod]
+    public async Task AddThemisDecisionMafWithProvider_WhenKeyedProviderIsConfigured_UsesItWithoutOnnxServices()
+    {
+        var services = new ServiceCollection();
+        var inferenceProvider = new RecordingDecisionInferenceProvider(
+            static (_, _) => new NoulAnswer(0.8, 0.8, 0.9));
+        services.AddThemisDecisionMafWithProvider(
+            ServiceKey,
+            new DecisionRouterOptions("decision-model")
+            {
+                RouteUnspecifiedRequestsToDefaultModel = true
+            },
+            providerKey: "ollama",
+            configureServices: registrations =>
+                registrations.AddKeyedSingleton<IDecisionInferenceProvider>("ollama", inferenceProvider));
+
+        Assert.IsFalse(services.Any(static descriptor =>
+            descriptor.ServiceType == typeof(IModelArtifactSource)));
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredKeyedService<IChatClient>(ServiceKey);
+        var response = await client.GetResponseAsync(
+            [new MafChatMessage(ChatRole.User, DecisionRequestJson)],
+            new ChatOptions { ModelId = "decision-model" },
+            CancellationToken.None);
+
+        Assert.AreEqual(1, inferenceProvider.Requests.Count);
+        Assert.AreEqual("decision-model", response.ModelId);
     }
 
     [TestMethod]

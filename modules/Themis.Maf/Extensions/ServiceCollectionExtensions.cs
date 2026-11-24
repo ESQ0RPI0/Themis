@@ -2,7 +2,9 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Themis;
+using Themis.Common.Interfaces;
 using Themis.Core;
+using Themis.Core.Extensions;
 
 namespace Themis.Maf.Extensions;
 
@@ -24,16 +26,50 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
         services.AddThemis(configureThemis, configureServices);
-        services.TryAddKeyedSingleton<IChatClient, ThemisDecisionMafChatClient>(serviceKey);
+        services.TryAddKeyedSingleton<IChatClient>(serviceKey, (provider, _) =>
+            new ThemisDecisionMafChatClient(
+                provider.GetRequiredService<ThemisDecisionRouter>(),
+                provider.GetRequiredService<IJsonWrapper>()));
         return services;
     }
 
-    /// <summary>Registers a keyed decision-contract proxy around a host-provided chat client.</summary>
+    /// <summary>Registers a keyed MAF decision client without the default ONNX services.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Key used to resolve this decision-backed client.</param>
+    /// <param name="routerOptions">Routing settings for the registered decision router.</param>
+    /// <param name="providerKey">Optional key of a decision inference provider.</param>
+    /// <param name="configureServices">Optional callback for registering the decision inference provider.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisDecisionMafWithProvider(
+        this IServiceCollection services,
+        string serviceKey,
+        DecisionRouterOptions routerOptions,
+        string? providerKey = null,
+        Action<IServiceCollection>? configureServices = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
+        ArgumentNullException.ThrowIfNull(routerOptions);
+        if (providerKey is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
+
+        configureServices?.Invoke(services);
+        services.AddThemisJsonWrapper();
+        services.AddThemisDecisionRouter(routerOptions);
+        services.TryAddKeyedSingleton<IChatClient>(serviceKey, (provider, _) =>
+            new ThemisDecisionMafChatClient(
+                provider.GetRequiredService<ThemisDecisionRouter>(),
+                provider.GetRequiredService<IJsonWrapper>(),
+                providerKey));
+        return services;
+    }
+
+    /// <summary>Registers a host-chat proxy without registering Themis inference or ONNX services.</summary>
     /// <param name="services">Service collection to update.</param>
     /// <param name="serviceKey">Key used to resolve the constrained decision client.</param>
     /// <param name="innerServiceKey">Key of the host-provided chat client to wrap.</param>
-    /// <param name="configureThemis">Optional Themis options configuration callback.</param>
-    /// <param name="configureServices">Optional callback for registering or replacing Themis services.</param>
+    /// <param name="configureThemis">Optional Themis options configuration callback; no router or inference provider is registered.</param>
+    /// <param name="configureServices">Optional callback for registering host services.</param>
     /// <returns>The same service collection for chaining.</returns>
     public static IServiceCollection AddThemisDecisionMafProxy(
         this IServiceCollection services,
@@ -50,7 +86,10 @@ public static class ServiceCollectionExtensions
                 "The decision proxy and its inner chat client must use different service keys.",
                 nameof(innerServiceKey));
 
-        services.AddThemis(configureThemis, configureServices);
+        if (configureThemis is not null)
+            services.Configure(configureThemis);
+        configureServices?.Invoke(services);
+        services.AddThemisJsonWrapper();
         services.TryAddKeyedSingleton<IChatClient>(serviceKey, (provider, _) =>
             new ThemisDecisionMafProxy(
                 provider.GetRequiredKeyedService<IChatClient>(innerServiceKey),

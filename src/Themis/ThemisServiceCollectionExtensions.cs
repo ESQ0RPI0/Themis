@@ -47,7 +47,7 @@ public static class ThemisServiceCollectionExtensions
             options.DefaultTokenizerFile ??= "tokenizer.json";
         });
         services.AddThemisHuggingFaceModelDownloader();
-        services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
+        services.AddThemisJsonWrapper();
         services.TryAddSingleton<IModelArtifactSource>(x =>
         {
             var options = x.GetRequiredService<IOptionsMonitor<ThemisOptions>>().CurrentValue;
@@ -183,6 +183,16 @@ public static class ThemisServiceCollectionExtensions
                 RouteUnspecifiedRequestsToDefaultModel = routeUnspecifiedRequestsToDefaultModel
             };
         });
+        return services;
+    }
+
+    /// <summary>Registers Themis' default JSON serializer without registering inference services.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisJsonWrapper(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<IJsonWrapper, JsonWrapper>();
         return services;
     }
 
