@@ -9,11 +9,17 @@ internal sealed class DisposalTrackingOnnxDecisionContractFactory : IOnnxDecisio
     /// <summary>Gets the number of handler disposal calls.</summary>
     public int DisposeCount { get; private set; }
 
+    /// <summary>Gets the number of handler creation calls.</summary>
+    public int CreateCount { get; private set; }
+
     /// <inheritdoc />
     public bool CanHandle(InferenceArtifactManifest manifest) =>
         manifest.ContractType.Equals("custom-test-v1", StringComparison.Ordinal);
 
     /// <inheritdoc />
-    public IOnnxDecisionContractHandler Create(OnnxDecisionContractContext context) =>
-        new DisposalTrackingOnnxDecisionContractHandler(() => DisposeCount++);
+    public IOnnxDecisionContractHandler Create(OnnxDecisionContractContext context)
+    {
+        CreateCount++;
+        return new DisposalTrackingOnnxDecisionContractHandler(() => DisposeCount++);
+    }
 }

@@ -64,14 +64,23 @@ internal sealed class DeferredRlcdGgufDecisionInferenceProvider : IDecisionInfer
 
     public void Dispose()
     {
+        RlcdGgufDecisionInferenceProvider? provider;
         lock (_disposeLock)
         {
             if (_disposed)
                 return;
             _disposed = true;
-            _disposeCancellation.Cancel();
-            _provider?.Dispose();
+            provider = _provider;
             _provider = null;
+        }
+
+        try
+        {
+            _disposeCancellation.Cancel();
+        }
+        finally
+        {
+            provider?.Dispose();
         }
     }
 

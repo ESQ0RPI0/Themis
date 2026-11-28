@@ -27,11 +27,13 @@ internal sealed class RemoteModelDecisionInferenceProvider :
     private readonly IReadOnlyList<IOnnxDecisionContractFactory> _contractFactories;
     private readonly RlcdInputOptions _rlcdInputOptions;
     private readonly ThemisProviderConfiguration? _providerConfiguration;
-    private readonly SemaphoreSlim _initializationGate = new(1, 1);
+    private readonly CancellationTokenSource _disposeCancellation = new();
+    private readonly object _lifecycleLock = new();
     private readonly InferenceArtifactBundleLoader _bundleLoader;
     private readonly Task _initializationTask;
     private IDecisionInferenceProvider? _provider;
     private string? _modelId;
+    private int _activeOperationCount;
     private bool _disposed;
 
     /// <summary>Creates a remote ONNX model provider and starts acquisition.</summary>
@@ -150,7 +152,7 @@ internal sealed class RemoteModelDecisionInferenceProvider :
             manifest => OnnxDecisionContractHandlerFactory.ValidateCustomManifest(
                 manifest,
                 _contractFactories));
-        _initializationTask = EnsureInitializedAsync(CancellationToken.None);
+        _initializationTask = EnsureInitializedAsync(_disposeCancellation.Token);
     }
 
     private static Func<CancellationToken, Task<string>> CreateBundleResolver(
@@ -175,18 +177,21 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        await _initializationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var provider = _provider
-            ?? throw new ThemisException("The remote ONNX provider was not initialized.");
-        var modelId = _modelId
-            ?? throw new ThemisException("The remote ONNX model identifier was not initialized.");
-        var response = await provider.InferAsync(request, modelId, cancellationToken).ConfigureAwait(false);
-        if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug(
-                "Remote ONNX inference completed for {ModelId} with {QuestionCount} questions",
-                modelId,
-                request.Questions.Count);
-        return response;
+        var (provider, modelId) = await AcquireProviderAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var response = await provider.InferAsync(request, modelId, cancellationToken).ConfigureAwait(false);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "Remote ONNX inference completed for {ModelId} with {QuestionCount} questions",
+                    modelId,
+                    request.Questions.Count);
+            return response;
+        }
+        finally
+        {
+            ReleaseProvider();
+        }
     }
 
     /// <inheritdoc />
@@ -199,73 +204,106 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         if (models.Count == 0)
             return;
 
-        await _initializationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var provider = _provider
-            ?? throw new ThemisException("The remote ONNX provider was not initialized.");
-        var modelId = _modelId
-            ?? throw new ThemisException("The remote ONNX model identifier was not initialized.");
-        if (provider is IDecisionInferenceBatchInitializer initializer)
-            await initializer.PrepareBatchAsync([modelId], cancellationToken).ConfigureAwait(false);
+        var (provider, modelId) = await AcquireProviderAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (provider is IDecisionInferenceBatchInitializer initializer)
+                await initializer.PrepareBatchAsync([modelId], cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ReleaseProvider();
+        }
     }
 
     /// <summary>Releases the runtime provider and initialization resources.</summary>
     public void Dispose()
     {
-        if (_disposed)
-            return;
-        if (_provider is IDisposable disposable)
-            disposable.Dispose();
-        _initializationGate.Dispose();
-        if (_logger.IsEnabled(LogLevel.Information))
-            _logger.LogInformation("Disposed remote ONNX provider for {ModelId}", _modelId);
-        _disposed = true;
+        IDisposable? providerToDispose = null;
+        lock (_lifecycleLock)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            if (_activeOperationCount == 0)
+            {
+                providerToDispose = _provider as IDisposable;
+                _provider = null;
+            }
+        }
+
+        try
+        {
+            _disposeCancellation.Cancel();
+        }
+        finally
+        {
+            providerToDispose?.Dispose();
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Disposed remote ONNX provider for {ModelId}", _modelId);
+        }
     }
 
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
-        if (_provider is not null)
-            return;
-
-        await _initializationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        InferenceArtifactBundle? bundle = null;
+        IDecisionInferenceProvider? createdProvider = null;
         try
         {
-            if (_provider is not null)
-                return;
-
             var bundlePath = await _resolveBundle(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (_logger.IsEnabled(LogLevel.Information))
                 _logger.LogInformation(
                     "Resolved ONNX bundle for {Source} at revision {Revision}",
                     _sourceName,
                     _sourceRevision);
-            var bundle = _bundleLoader.Load(bundlePath);
-            try
+            bundle = _bundleLoader.Load(bundlePath);
+            createdProvider = new OnnxDecisionInferenceProvider(
+                bundle,
+                new Microsoft.ML.OnnxRuntime.RunOptions(),
+                _runtimeInitializer,
+                _loggerFactory,
+                _executionProviderPolicies,
+                _rlcdInputOptions,
+                _providerConfiguration,
+                _contractFactories);
+
+            lock (_lifecycleLock)
             {
+                if (_disposed)
+                {
+                    if (createdProvider is IDisposable disposable)
+                        disposable.Dispose();
+                    createdProvider = null;
+                    throw new ObjectDisposedException(nameof(RemoteModelDecisionInferenceProvider));
+                }
+
                 _modelId = bundle.Manifest.ModelId;
-                _provider = new OnnxDecisionInferenceProvider(
-                    bundle,
-                    new Microsoft.ML.OnnxRuntime.RunOptions(),
-                    _runtimeInitializer,
-                    _loggerFactory,
-                    _executionProviderPolicies,
-                    _rlcdInputOptions,
-                    _providerConfiguration,
-                    _contractFactories);
-                if (_logger.IsEnabled(LogLevel.Information))
-                    _logger.LogInformation("Initialized remote ONNX provider for {ModelId}", _modelId);
+                _provider = createdProvider;
+                createdProvider = null;
             }
-            catch
-            {
-                bundle.Dispose();
-                throw;
-            }
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Initialized remote ONNX provider for {ModelId}", _modelId);
         }
         catch (OperationCanceledException)
         {
+            if (createdProvider is IDisposable disposable)
+                disposable.Dispose();
+            bundle?.Dispose();
+            throw;
+        }
+        catch (ObjectDisposedException) when (_disposed)
+        {
+            if (createdProvider is IDisposable disposable)
+                disposable.Dispose();
+            bundle?.Dispose();
             throw;
         }
         catch (Exception exception)
         {
+            if (createdProvider is IDisposable disposable)
+                disposable.Dispose();
+            bundle?.Dispose();
             _logger.LogError(
                 exception,
                 "Failed to initialize ONNX model from {Source} at revision {Revision}",
@@ -273,9 +311,36 @@ internal sealed class RemoteModelDecisionInferenceProvider :
                 _sourceRevision);
             throw;
         }
-        finally
+    }
+
+    private async Task<(IDecisionInferenceProvider Provider, string ModelId)> AcquireProviderAsync(
+        CancellationToken cancellationToken)
+    {
+        await _initializationTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+        lock (_lifecycleLock)
         {
-            _initializationGate.Release();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var provider = _provider
+                ?? throw new ThemisException("The remote ONNX provider was not initialized.");
+            var modelId = _modelId
+                ?? throw new ThemisException("The remote ONNX model identifier was not initialized.");
+            _activeOperationCount++;
+            return (provider, modelId);
         }
+    }
+
+    private void ReleaseProvider()
+    {
+        IDisposable? providerToDispose = null;
+        lock (_lifecycleLock)
+        {
+            if (--_activeOperationCount == 0 && _disposed)
+            {
+                providerToDispose = _provider as IDisposable;
+                _provider = null;
+            }
+        }
+
+        providerToDispose?.Dispose();
     }
 }

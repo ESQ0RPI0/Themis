@@ -37,7 +37,10 @@ services.AddThemisRlcdGgufDecisionInference(options =>
 
 The bundle contains the GGUF backbone and local RLCD decision head. The
 external llama.cpp server must expose embeddings for the same backbone; Themis
-does not start or configure that server.
+does not start or configure that server. The built-in clients disable automatic
+HTTP redirects so embedding requests containing prepared token inputs are not
+replayed to another origin. Keep the endpoint and bundle path in trusted
+administrator configuration.
 
 The built-in RLCD preprocessing and decision-head implementation stays
 internal. To replace it while retaining the default GGUF provider, implement
@@ -53,8 +56,10 @@ tokenizer, configuration files, and head dimensions. Put contract-specific
 fields in the manifest's `CustomMetadata` (unknown JSON properties) and
 validate them in the factory's `ValidateManifest` method. The shared loader
 still validates schema version 1, the `llama.cpp-embeddings` runtime, the
-backbone file, declared artifact paths, and checksums; changing those bundle
-or runtime boundaries requires a custom provider/loader.
+backbone file, declared artifact paths, and checksums. Artifact paths must stay
+inside the bundle and cannot resolve through filesystem links to an external
+file. Changing those bundle or runtime boundaries requires a custom
+provider/loader.
 
 The provider passes the selected contract a public `IGgufEmbeddingClient`.
 Register `IGgufEmbeddingClient` with
