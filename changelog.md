@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Minor changes in Maf module, new ways to register and operate module; Separate registration for Json wrapper <!-- commit:b040488dd2671bc6b66baa08bac55d090d410638 -->
+
 - [RELEASE] #minor: System One general package introduced; Partial removal of Jev-centered elements, move to use System One package; Removal of old naming remnants <!-- commit:76ac327738e2e04aa4f4ef5427d03ee33e7a55f8 -->
 
 - [RELEASE] #minor: ONNX and GGUF providers made modular and configurable, significant change for support and future updates <!-- commit:2cc4a2eecd26a9be235d6a7d73cf24e59d80c65b -->
