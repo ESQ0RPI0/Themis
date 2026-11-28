@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Docs and pipelines updated <!-- commit:9a9ed0d6a7ca8ad9526a6b461ecc51cf342f954a -->
+- [RELEASE] #patch: Remote and Deferred providers lifecycle fix <!-- commit:3d18366e86e915f5f6091f596f9cf83f7177e58d -->
+- [RELEASE] #patch: HTTP operations security improvements <!-- commit:1bcf9631c32bab3942abb712b370f5878638ad7e -->
+- [RELEASE] #patch: Improvements in bundle path security <!-- commit:b4764095704a25c1a7c2bb1ce6e7a651fa07be13 -->
+
 - [RELEASE] #patch: Minor changes in Maf module, new ways to register and operate module; Separate registration for Json wrapper <!-- commit:b040488dd2671bc6b66baa08bac55d090d410638 -->
 
 - [RELEASE] #minor: System One general package introduced; Partial removal of Jev-centered elements, move to use System One package; Removal of old naming remnants <!-- commit:76ac327738e2e04aa4f4ef5427d03ee33e7a55f8 -->
