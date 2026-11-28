@@ -56,6 +56,13 @@ tokenizer artifacts. Packing is disabled by default, so existing
 bundle unless `PackOnMissingManifest` is set. These two source settings are
 mutually exclusive.
 
+Bundle artifact paths and provider overrides must remain inside the configured
+bundle. Themis rejects path traversal and filesystem links that resolve to an
+external file for ONNX and GGUF artifacts. Keep model directories in
+administrator-controlled storage and verify upstream model licenses and
+provenance; manifest hashes detect bundle corruption but are not a substitute
+for trusted source or signed artifact verification.
+
 `AddThemis` registers the built-in RLCD ONNX packer with conventional defaults
 (`model.onnx`, `tokenizer.json`, sequence length 512, and 32 maximum options).
 This removes the need to construct a `ModelPackRequest` for the common local

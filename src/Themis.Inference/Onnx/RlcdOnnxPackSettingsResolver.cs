@@ -156,19 +156,20 @@ internal static class RlcdOnnxPackSettingsResolver
     {
         var normalizedPath = ModelArtifactFileSelection.NormalizeRepositoryPath(relativePath);
         var fullRoot = Path.GetFullPath(root);
-        var fullPath = Path.GetFullPath(Path.Combine(fullRoot, normalizedPath));
-        var relativeToRoot = Path.GetRelativePath(fullRoot, fullPath);
-        if (relativeToRoot == ".." ||
-            relativeToRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
-            Path.IsPathRooted(relativeToRoot))
-        {
-            throw new InvalidDataException($"Local ONNX artifact path '{relativePath}' escapes its source directory.");
-        }
+        var fullPath = InferenceArtifactPathValidator.ResolveFile(
+            fullRoot,
+            normalizedPath,
+            "Local ONNX artifact",
+            requireExistingFile: false);
 
         if (!File.Exists(fullPath))
             throw new FileNotFoundException($"Local ONNX model directory is missing '{relativePath}'.", fullPath);
 
-        return fullPath;
+        return InferenceArtifactPathValidator.ResolveFile(
+            fullRoot,
+            normalizedPath,
+            "Local ONNX artifact",
+            requireExistingFile: true);
     }
 
     /// <summary>Compares normalized paths using the current operating system's case rules.</summary>

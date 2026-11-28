@@ -32,16 +32,71 @@ internal static class ModelArtifactPath
         var fullPath = Path.IsPathRooted(path)
             ? Path.GetFullPath(path)
             : Path.GetFullPath(Path.Combine(fullRoot, path));
-        var relativePath = Path.GetRelativePath(fullRoot, fullPath);
-        if (relativePath == ".." ||
-            relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
-            Path.IsPathRooted(relativePath))
+        if (EscapesRoot(fullRoot, fullPath))
         {
             throw new ArgumentException(
                 $"Model artifact paths must remain inside the {modelRootEnvironmentVariable} directory.",
                 nameof(path));
         }
 
-        return fullPath;
+        var resolvedRoot = ResolveLinkTargets(fullRoot);
+        var resolvedPath = ResolveLinkTargets(fullPath);
+        if (EscapesRoot(resolvedRoot, resolvedPath))
+        {
+            throw new ArgumentException(
+                $"Model artifact paths must not resolve outside the {modelRootEnvironmentVariable} directory.",
+                nameof(path));
+        }
+
+        return resolvedPath;
+    }
+
+    private static bool EscapesRoot(string rootPath, string fullPath)
+    {
+        var relativePath = Path.GetRelativePath(rootPath, fullPath);
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return Path.IsPathRooted(relativePath) ||
+               relativePath.Equals("..", comparison) ||
+               relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", comparison) ||
+               relativePath.StartsWith($"..{Path.AltDirectorySeparatorChar}", comparison);
+    }
+
+    private static string ResolveLinkTargets(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(fullPath)
+            ?? throw new ArgumentException($"Path '{path}' has no filesystem root.", nameof(path));
+        var resolvedPath = root;
+        var relativePath = Path.GetRelativePath(root, fullPath);
+        foreach (var segment in relativePath.Split(
+                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            var candidate = Path.Combine(resolvedPath, segment);
+            var entry = FindEntry(candidate);
+            if (entry?.LinkTarget is not null)
+            {
+                entry = entry.ResolveLinkTarget(returnFinalTarget: true)
+                    ?? throw new ArgumentException(
+                        $"Filesystem link '{candidate}' cannot be resolved.",
+                        nameof(path));
+            }
+
+            resolvedPath = entry?.FullName ?? candidate;
+        }
+
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(resolvedPath));
+    }
+
+    private static FileSystemInfo? FindEntry(string path)
+    {
+        var file = new FileInfo(path);
+        if (file.LinkTarget is not null || file.Exists)
+            return file;
+
+        var directory = new DirectoryInfo(path);
+        return directory.LinkTarget is not null || directory.Exists ? directory : null;
     }
 }

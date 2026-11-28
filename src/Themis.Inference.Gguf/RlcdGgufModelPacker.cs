@@ -122,10 +122,15 @@ internal sealed class RlcdGgufModelPacker(
             foreach (var (sourcePath, targetName) in flatPathMap)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var targetPath = InferenceArtifactPathValidator.ResolveFile(
+                    output,
+                    targetName,
+                    "RLCD GGUF packed artifact",
+                    requireExistingFile: false);
                 await downloader.DownloadFileAsync(
                     reference,
                     sourcePath,
-                    Path.Combine(output, targetName),
+                    targetPath,
                     cancellationToken).ConfigureAwait(false);
             }
         }
@@ -247,21 +252,32 @@ internal sealed class RlcdGgufModelPacker(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var source = ResolveLocalFile(localRoot, sourcePath);
-            var target = Path.Combine(outputRoot, targetName);
-            if (!string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+            var target = InferenceArtifactPathValidator.ResolveFile(
+                outputRoot,
+                targetName,
+                "RLCD GGUF packed artifact",
+                requireExistingFile: false);
+            if (!InferenceArtifactPathValidator.GetPathComparer().Equals(source, target))
                 File.Copy(source, target, overwrite: true);
         }
     }
 
     private static string ResolveLocalFile(string root, string relativePath)
     {
-        var fullPath = Path.GetFullPath(Path.Combine(root, relativePath));
-        if (!fullPath.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Unsafe local RLCD GGUF file path '{relativePath}'.");
-        if (!File.Exists(fullPath))
-            throw new FileNotFoundException($"Local RLCD GGUF source is missing '{relativePath}'.", fullPath);
-        return fullPath;
+        var resolvedPath = InferenceArtifactPathValidator.ResolveFile(
+            root,
+            relativePath,
+            "Local RLCD GGUF file",
+            requireExistingFile: false);
+        if (!File.Exists(resolvedPath))
+            throw new FileNotFoundException(
+                $"Local RLCD GGUF source is missing '{relativePath}'.",
+                resolvedPath);
+        return InferenceArtifactPathValidator.ResolveFile(
+            root,
+            relativePath,
+            "Local RLCD GGUF file",
+            requireExistingFile: true);
     }
 
     private static void ValidateGgufFile(string path)

@@ -17,6 +17,85 @@ namespace Themis.Tests;
 public sealed class ModelPackingTests
 {
     [TestMethod]
+    public void ResolveUnderRoot_WhenOutputParentLinksOutsideRoot_RejectsPath()
+    {
+        // Arrange
+        var parent = Path.Combine(
+            Path.GetTempPath(),
+            "themis-tests",
+            Guid.NewGuid().ToString("N"));
+        var modelRoot = Path.Combine(parent, "models");
+        var externalRoot = Path.Combine(parent, "external");
+        Directory.CreateDirectory(modelRoot);
+        Directory.CreateDirectory(externalRoot);
+        var linkedRoot = Path.Combine(modelRoot, "linked");
+        try
+        {
+            try
+            {
+                Directory.CreateSymbolicLink(linkedRoot, externalRoot);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Assert.Inconclusive("The test process cannot create symbolic links.");
+            }
+
+            // Act
+            void Act() =>
+                ModelArtifactPath.ResolveUnderRoot(
+                    Path.Combine("linked", "bundle"),
+                    modelRoot);
+
+            // Assert
+            Assert.ThrowsExactly<ArgumentException>(Act);
+        }
+        finally
+        {
+            if (Directory.Exists(parent))
+                Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void ResolveUnderRoot_WhenOutputFileIsDanglingLink_RejectsPath()
+    {
+        // Arrange
+        var modelRoot = Path.Combine(
+            Path.GetTempPath(),
+            "themis-tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(modelRoot);
+        var linkedFile = Path.Combine(modelRoot, "model.onnx");
+        var missingExternalFile = Path.Combine(
+            Path.GetTempPath(),
+            "themis-tests",
+            Guid.NewGuid().ToString("N"),
+            "model.onnx");
+        try
+        {
+            try
+            {
+                File.CreateSymbolicLink(linkedFile, missingExternalFile);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Assert.Inconclusive("The test process cannot create symbolic links.");
+            }
+
+            // Act
+            void Act() => ModelArtifactPath.ResolveUnderRoot(linkedFile, modelRoot);
+
+            // Assert
+            Assert.ThrowsExactly<ArgumentException>(Act);
+        }
+        finally
+        {
+            if (Directory.Exists(modelRoot))
+                Directory.Delete(modelRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void AddThemisModelPackers_WhenBuiltInFormatIsRequested_ReturnsRlcdPacker()
     {
         var services = new ServiceCollection()

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Themis.Inference.Artifacts;
 
 namespace Themis.Inference.Gguf.Runtime;
 
@@ -24,10 +25,11 @@ internal sealed class RlcdGgufBundle : IDisposable
     public string GetArtifactPath(string relativePath)
     {
         ValidateRelativePath(relativePath);
-        var path = Path.GetFullPath(Path.Combine(_rootPath, relativePath));
-        if (!path.StartsWith(_rootPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Model artifact '{relativePath}' escapes its bundle.");
-        return path;
+        return InferenceArtifactPathValidator.ResolveFile(
+            _rootPath,
+            relativePath,
+            "RLCD GGUF model artifact",
+            requireExistingFile: false);
     }
 
     public void Dispose()
@@ -59,7 +61,8 @@ internal sealed class RlcdGgufBundle : IDisposable
 
         var contractFactory = ValidateManifest(manifest, contractFactories);
         var bundle = new RlcdGgufBundle(rootPath, manifest);
-        var declaredFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var declaredFiles = new HashSet<string>(
+            InferenceArtifactPathValidator.GetPathComparer());
         foreach (var file in manifest.Files)
         {
             ValidateRelativePath(file.Path);

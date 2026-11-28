@@ -27,13 +27,11 @@ public sealed class InferenceArtifactBundle : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
-        var fullPath = Path.GetFullPath(Path.Combine(RootPath, relativePath));
-        var rootWithSeparator = RootPath.EndsWith(Path.DirectorySeparatorChar)
-            ? RootPath
-            : RootPath + Path.DirectorySeparatorChar;
-        return fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase)
-            ? fullPath
-            : throw new InvalidDataException($"Artifact path '{relativePath}' escapes the bundle root.");
+        return InferenceArtifactPathValidator.ResolveFile(
+            RootPath,
+            relativePath,
+            "Artifact",
+            requireExistingFile: false);
     }
 
     /// <summary>Releases the bundle handle.</summary>

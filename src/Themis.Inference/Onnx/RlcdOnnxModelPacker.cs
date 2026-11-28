@@ -108,7 +108,11 @@ internal sealed class RlcdOnnxModelPacker(
                     $"Local ONNX model directory '{localRoot}' is missing manifest template '{manifestTemplateFile}'.");
         }
 
-        var sourceModelPath = Path.Combine(output, $".{Guid.NewGuid():N}.source-model");
+        var sourceModelPath = InferenceArtifactPathValidator.ResolveFile(
+            output,
+            $".{Guid.NewGuid():N}.source-model",
+            "ONNX staging",
+            requireExistingFile: false);
         try
         {
             if (localRoot is { } modelSourceRoot)
@@ -183,7 +187,11 @@ internal sealed class RlcdOnnxModelPacker(
             var modelSourcePath = ModelArtifactFileSelection.NormalizeRepositoryPath(modelFile);
             var modelTarget = flatPathMap[modelSourcePath];
             var tokenizerTarget = flatPathMap[ModelArtifactFileSelection.NormalizeRepositoryPath(tokenizerFile)];
-            var stagedModelPath = Path.Combine(output, modelTarget);
+            var stagedModelPath = InferenceArtifactPathValidator.ResolveFile(
+                output,
+                modelTarget,
+                "ONNX staged model",
+                requireExistingFile: false);
             File.Move(sourceModelPath, stagedModelPath, overwrite: true);
 
             var copiedFiles = new List<string> { modelTarget };
@@ -192,7 +200,11 @@ internal sealed class RlcdOnnxModelPacker(
                 if (sourcePath.Equals(modelSourcePath, StringComparison.Ordinal))
                     continue;
 
-                var targetPath = Path.Combine(output, targetName);
+                var targetPath = InferenceArtifactPathValidator.ResolveFile(
+                    output,
+                    targetName,
+                    "ONNX staged artifact",
+                    requireExistingFile: false);
                 if (localRoot is { } artifactSourceRoot)
                 {
                     var sourcePathOnDisk = RlcdOnnxPackSettingsResolver.ResolveLocalFile(artifactSourceRoot, sourcePath);
@@ -222,7 +234,11 @@ internal sealed class RlcdOnnxModelPacker(
 
             var manifestTemplatePath = manifestTemplateFile is null
                 ? null
-                : Path.Combine(output, flatPathMap[manifestTemplateFile]);
+                : InferenceArtifactPathValidator.ResolveFile(
+                    output,
+                    flatPathMap[manifestTemplateFile],
+                    "ONNX manifest template",
+                    requireExistingFile: true);
             var manifest = await RlcdOnnxBundleManifestBuilder.BuildAndWriteAsync(
                 output,
                 stagedModelPath,

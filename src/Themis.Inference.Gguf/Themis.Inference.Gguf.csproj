@@ -10,6 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Themis.Inference\ArtifactsAndBundles\InferenceArtifactPathValidator.cs"
+             Link="Artifacts\InferenceArtifactPathValidator.cs" />
     <InternalsVisibleTo Include="Themis.Tests" />
     <InternalsVisibleTo Include="Themis.ModelTools" />
     <InternalsVisibleTo Include="Themis.Benchmarks" />

@@ -102,6 +102,44 @@ public sealed class RlcdGgufModelTests
     }
 
     [TestMethod]
+    public void RlcdGgufBundle_WhenArtifactResolvesOutsideBundle_RejectsBundle()
+    {
+        // Arrange
+        CreateBundle();
+        var externalDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "themis-tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(externalDirectory);
+        var externalModel = Path.Combine(externalDirectory, ModelFile);
+        File.WriteAllText(externalModel, "outside");
+        var linkedModel = Path.Combine(_root, ModelFile);
+        File.Delete(linkedModel);
+        try
+        {
+            try
+            {
+                File.CreateSymbolicLink(linkedModel, externalModel);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Assert.Inconclusive("The test process cannot create symbolic links.");
+            }
+
+            // Act
+            void Act() => RlcdGgufBundle.Load(_root);
+
+            // Assert
+            Assert.ThrowsExactly<InvalidDataException>(Act);
+        }
+        finally
+        {
+            if (Directory.Exists(externalDirectory))
+                Directory.Delete(externalDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public async Task RlcdGgufPacker_WhenGivenLocalArtifacts_CreatesValidatedBundleWithoutDownloader()
     {
         var source = Path.Combine(_root, "source");

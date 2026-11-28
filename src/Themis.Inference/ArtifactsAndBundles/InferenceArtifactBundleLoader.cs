@@ -76,7 +76,8 @@ public sealed class InferenceArtifactBundleLoader
         ValidateFile(fullRoot, manifest.OnnxModelFile, "ONNX model");
         if (IsBuiltInContract(manifest))
             ValidateTokenizer(fullRoot, manifest);
-        var declaredPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var declaredPaths = new HashSet<string>(
+            InferenceArtifactPathValidator.GetPathComparer());
         foreach (var artifact in manifest.Files)
         {
             if (!declaredPaths.Add(artifact.Path))
@@ -256,17 +257,11 @@ public sealed class InferenceArtifactBundleLoader
         string role,
         InferenceArtifactFile? expected = null)
     {
-        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
-            throw new InvalidDataException($"ONNX {role} path must be a non-empty relative path.");
-        var fullPath = Path.GetFullPath(Path.Combine(rootPath, relativePath));
-        var rootWithSeparator = rootPath.EndsWith(Path.DirectorySeparatorChar)
-            ? rootPath
-            : rootPath + Path.DirectorySeparatorChar;
-        if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"ONNX {role} path '{relativePath}' escapes the bundle root.");
-        if (!File.Exists(fullPath))
-            throw new InvalidDataException($"ONNX {role} file '{relativePath}' is missing.");
-
+        var fullPath = InferenceArtifactPathValidator.ResolveFile(
+            rootPath,
+            relativePath,
+            $"ONNX {role}",
+            requireExistingFile: true);
         var info = new FileInfo(fullPath);
         if (expected?.ByteLength is long byteLength && info.Length != byteLength)
             throw new InvalidDataException($"ONNX artifact '{relativePath}' has length {info.Length}; expected {byteLength}.");

@@ -73,6 +73,88 @@ public sealed class InferenceArtifactBundleLoaderTests
         }
     }
 
+    [TestMethod]
+    public void Load_WhenArtifactUsesCaseDistinctSibling_RejectsEscape()
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Inconclusive("This case-distinct path scenario requires a case-sensitive filesystem.");
+
+        // Arrange
+        var bundleDirectory = CreateBundle(
+            "rlcdModelContract",
+            "rlcd-v1",
+            includeRlcdContractType: true);
+        var siblingDirectory = ChangeFinalPathCasing(bundleDirectory);
+        Directory.CreateDirectory(siblingDirectory);
+        try
+        {
+            var manifestPath = Path.Combine(bundleDirectory, "manifest.json");
+            var manifestText = File.ReadAllText(manifestPath)
+                .Replace(
+                    JsonSerializer.Serialize("model.onnx"),
+                    JsonSerializer.Serialize(Path.Combine("..", Path.GetFileName(siblingDirectory), "model.onnx")),
+                    StringComparison.Ordinal);
+            File.Copy(
+                Path.Combine(bundleDirectory, "model.onnx"),
+                Path.Combine(siblingDirectory, "model.onnx"));
+            File.WriteAllText(manifestPath, manifestText);
+
+            // Act
+            void Act() => new InferenceArtifactBundleLoader().Load(bundleDirectory);
+
+            // Assert
+            Assert.ThrowsExactly<InvalidDataException>(
+                Act);
+        }
+        finally
+        {
+            Directory.Delete(siblingDirectory, recursive: true);
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Load_WhenArtifactResolvesThroughSymbolicLink_RejectsEscape()
+    {
+        // Arrange
+        var bundleDirectory = CreateBundle(
+            "rlcdModelContract",
+            "rlcd-v1",
+            includeRlcdContractType: true);
+        var externalDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "themis-tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(externalDirectory);
+        File.WriteAllText(Path.Combine(externalDirectory, "model.onnx"), "outside");
+        var modelPath = Path.Combine(bundleDirectory, "model.onnx");
+        File.Delete(modelPath);
+
+        try
+        {
+            try
+            {
+                File.CreateSymbolicLink(modelPath, Path.Combine(externalDirectory, "model.onnx"));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Assert.Inconclusive("The test process cannot create symbolic links.");
+            }
+
+            // Act
+            void Act() => new InferenceArtifactBundleLoader().Load(bundleDirectory);
+
+            // Assert
+            Assert.ThrowsExactly<InvalidDataException>(
+                Act);
+        }
+        finally
+        {
+            Directory.Delete(externalDirectory, recursive: true);
+            Directory.Delete(bundleDirectory, recursive: true);
+        }
+    }
+
     private static string CreateBundle(
         string contractPropertyName,
         string contractType,
@@ -136,5 +218,14 @@ public sealed class InferenceArtifactBundleLoaderTests
             Path.Combine(directory, "manifest.json"),
             JsonSerializer.Serialize(manifest));
         return directory;
+    }
+
+    private static string ChangeFinalPathCasing(string path)
+    {
+        var directoryName = Path.GetDirectoryName(path)
+            ?? throw new InvalidOperationException($"Path '{path}' has no parent directory.");
+        var fileName = Path.GetFileName(path);
+        var upperName = fileName.ToUpperInvariant();
+        return Path.Combine(directoryName, upperName == fileName ? fileName.ToLowerInvariant() : upperName);
     }
 }
