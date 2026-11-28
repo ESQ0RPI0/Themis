@@ -27,8 +27,10 @@ public static class OllamaServiceCollectionExtensions
             services.Configure(configure);
 
         services.AddHttpClient(
-            nameof(OllamaSystemOneDecisionInferenceProvider),
-            ConfigureOllamaClient);
+                nameof(OllamaSystemOneDecisionInferenceProvider),
+                ConfigureOllamaClient)
+            .ConfigurePrimaryHttpMessageHandler(
+                static () => new HttpClientHandler { AllowAutoRedirect = false });
         services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
             new OllamaSystemOneDecisionInferenceProvider(
                 provider.GetRequiredService<IHttpClientFactory>(),
@@ -60,7 +62,9 @@ public static class OllamaServiceCollectionExtensions
         if (configure is not null)
             services.Configure(optionsName, configure);
         services.AddHttpClient(httpClientName, (serviceProvider, client) =>
-            ConfigureOllamaClient(serviceProvider, client, optionsName));
+                ConfigureOllamaClient(serviceProvider, client, optionsName))
+            .ConfigurePrimaryHttpMessageHandler(
+                static () => new HttpClientHandler { AllowAutoRedirect = false });
         return services;
     }
 

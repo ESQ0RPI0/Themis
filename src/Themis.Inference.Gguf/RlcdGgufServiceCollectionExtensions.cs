@@ -67,7 +67,9 @@ public static class RlcdGgufServiceCollectionExtensions
 
         services.AddThemisRlcdGgufModelPacker(configurePacker);
         services.AddThemisHuggingFaceModelDownloader();
-        services.AddHttpClient(HttpClientName);
+        services.AddHttpClient(HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(
+                static () => new HttpClientHandler { AllowAutoRedirect = false });
         services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<RlcdGgufOptions>>().Value;
@@ -144,7 +146,9 @@ public static class RlcdGgufServiceCollectionExtensions
         services.AddOptions<RlcdGgufOptions>(optionsName);
         if (configure is not null)
             services.Configure(optionsName, configure);
-        services.AddHttpClient(httpClientName);
+        services.AddHttpClient(httpClientName)
+            .ConfigurePrimaryHttpMessageHandler(
+                static () => new HttpClientHandler { AllowAutoRedirect = false });
         return services;
     }
 }

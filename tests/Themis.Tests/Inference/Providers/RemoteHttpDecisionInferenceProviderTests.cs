@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Themis.Common;
 using Themis.Common.Requests;
 using Themis.Common.Responses;
@@ -119,6 +120,48 @@ public sealed class RemoteHttpDecisionInferenceProviderTests
             () => provider.InferAsync(request, "remote-v1", cancellationSource.Token));
     }
 
+    [TestMethod]
+    public void AddThemisRemoteHttpDecisionInference_WhenClientIsRegistered_DisablesAutomaticRedirects()
+    {
+        // Arrange
+        var capture = new PrimaryHandlerCapture();
+        var services = new ServiceCollection();
+        services.AddSingleton<IHttpMessageHandlerBuilderFilter>(capture);
+        services.AddThemisRemoteHttpDecisionInference<FixtureProtocol>();
+        using var serviceProvider = services.BuildServiceProvider();
+        var factory = serviceProvider.GetRequiredService<IHttpMessageHandlerFactory>();
+
+        // Act
+        using var handler = factory.CreateHandler(RemoteHttpDecisionInferenceProvider.HttpClientName);
+
+        // Assert
+        var primaryHandler = capture.GetPrimaryHandler(
+            RemoteHttpDecisionInferenceProvider.HttpClientName);
+        Assert.IsInstanceOfType<HttpClientHandler>(primaryHandler);
+        Assert.IsFalse(((HttpClientHandler)primaryHandler).AllowAutoRedirect);
+    }
+
+    [TestMethod]
+    public void AddThemisRemoteHttpDecisionInference_WhenKeyedClientIsRegistered_DisablesAutomaticRedirects()
+    {
+        // Arrange
+        var capture = new PrimaryHandlerCapture();
+        var services = new ServiceCollection();
+        services.AddSingleton<IHttpMessageHandlerBuilderFilter>(capture);
+        services.AddThemisRemoteHttpDecisionInference<FixtureProtocol>("secondary");
+        using var serviceProvider = services.BuildServiceProvider();
+        var factory = serviceProvider.GetRequiredService<IHttpMessageHandlerFactory>();
+        var clientName = $"{RemoteHttpDecisionInferenceProvider.HttpClientName}:secondary";
+
+        // Act
+        using var handler = factory.CreateHandler(clientName);
+
+        // Assert
+        var primaryHandler = capture.GetPrimaryHandler(clientName);
+        Assert.IsInstanceOfType<HttpClientHandler>(primaryHandler);
+        Assert.IsFalse(((HttpClientHandler)primaryHandler).AllowAutoRedirect);
+    }
+
     private static DecisionRequest CreateRequest() =>
         new(
             JsonSerializer.SerializeToElement(new { account = "A-17" }),
@@ -161,5 +204,23 @@ public sealed class RemoteHttpDecisionInferenceProviderTests
             HttpRequestMessage request,
             CancellationToken cancellationToken) =>
             send(request, cancellationToken);
+    }
+
+    private sealed class PrimaryHandlerCapture : IHttpMessageHandlerBuilderFilter
+    {
+        private readonly Dictionary<string, HttpMessageHandler> _primaryHandlers =
+            new(StringComparer.Ordinal);
+
+        public HttpMessageHandler GetPrimaryHandler(string name) =>
+            _primaryHandlers[name];
+
+        public Action<HttpMessageHandlerBuilder> Configure(
+            Action<HttpMessageHandlerBuilder> next) => builder =>
+        {
+            next(builder);
+            var name = builder.Name
+                ?? throw new InvalidOperationException("HTTP message handler builder name is required.");
+            _primaryHandlers[name] = builder.PrimaryHandler;
+        };
     }
 }

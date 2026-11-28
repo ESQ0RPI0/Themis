@@ -39,6 +39,10 @@ or generation controls. A generic GGUF or chat model is not automatically a
 System One model; it must be supported by Ollama and trained/packaged for that
 decision API.
 
+Themis disables automatic HTTP redirects for its Ollama clients. Keep Ollama
+endpoints in host-controlled configuration rather than tenant or request data;
+the full Themis state and extras are sent to the configured endpoint.
+
 The adapter sends the original Themis state and namespaced extras in a versioned
 System One `state` envelope. The `extras.themis` namespace includes the central
 question and attribute-driven prior results; application-defined namespaces

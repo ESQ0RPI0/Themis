@@ -23,8 +23,9 @@ public static class RemoteHttpDecisionInferenceServiceCollectionExtensions
         services.TryAddTransient<IRemoteDecisionHttpProtocol, TProtocol>();
         services.TryAddTransient<IDecisionInferenceProvider>(
             provider => provider.GetRequiredService<RemoteHttpDecisionInferenceProvider>());
-        return services.AddHttpClient<RemoteHttpDecisionInferenceProvider>(
-            RemoteHttpDecisionInferenceProvider.HttpClientName);
+        return ConfigureRedirectPolicy(
+            services.AddHttpClient<RemoteHttpDecisionInferenceProvider>(
+                RemoteHttpDecisionInferenceProvider.HttpClientName));
     }
 
     /// <summary>Registers an HTTP decision provider using a protocol factory.</summary>
@@ -41,8 +42,9 @@ public static class RemoteHttpDecisionInferenceServiceCollectionExtensions
         services.TryAddTransient(protocolFactory);
         services.TryAddTransient<IDecisionInferenceProvider>(
             provider => provider.GetRequiredService<RemoteHttpDecisionInferenceProvider>());
-        return services.AddHttpClient<RemoteHttpDecisionInferenceProvider>(
-            RemoteHttpDecisionInferenceProvider.HttpClientName);
+        return ConfigureRedirectPolicy(
+            services.AddHttpClient<RemoteHttpDecisionInferenceProvider>(
+                RemoteHttpDecisionInferenceProvider.HttpClientName));
     }
 
     /// <summary>Registers a separately configured keyed HTTP decision provider.</summary>
@@ -65,7 +67,7 @@ public static class RemoteHttpDecisionInferenceServiceCollectionExtensions
                 provider.GetRequiredKeyedService<IRemoteDecisionHttpProtocol>(serviceKey),
                 provider.GetService<ILogger<RemoteHttpDecisionInferenceProvider>>()));
         services.AddKeyedTransient<IRemoteDecisionHttpProtocol, TProtocol>(serviceKey);
-        return services.AddHttpClient(httpClientName);
+        return ConfigureRedirectPolicy(services.AddHttpClient(httpClientName));
     }
 
     /// <summary>Registers a keyed HTTP decision provider using a protocol factory.</summary>
@@ -91,6 +93,10 @@ public static class RemoteHttpDecisionInferenceServiceCollectionExtensions
         services.AddKeyedTransient<IRemoteDecisionHttpProtocol>(
             serviceKey,
             (provider, _) => protocolFactory(provider));
-        return services.AddHttpClient(httpClientName);
+        return ConfigureRedirectPolicy(services.AddHttpClient(httpClientName));
     }
+
+    private static IHttpClientBuilder ConfigureRedirectPolicy(IHttpClientBuilder builder) =>
+        builder.ConfigurePrimaryHttpMessageHandler(
+            static () => new HttpClientHandler { AllowAutoRedirect = false });
 }

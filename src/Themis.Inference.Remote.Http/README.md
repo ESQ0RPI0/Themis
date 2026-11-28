@@ -42,6 +42,13 @@ authentication, retry/resilience, caching, and replay using the named
 `HttpClient` pipeline; policy, cache keys, TTL, and invalidation remain
 host-owned.
 
+Themis-owned registrations disable automatic redirects so a 307/308 response
+cannot replay a request body, state, or instructions to another origin. A host
+that replaces the primary message handler must preserve
+`AllowAutoRedirect = false` or implement an equivalent same-origin redirect
+policy. If redirect support is required, validate the destination origin and
+avoid forwarding sensitive bodies across origin, scheme, or port changes.
+
 Service-specific remote packages should depend on this package and provide an
 `IRemoteDecisionHttpProtocol` adapter rather than maintaining a parallel
 `IDecisionInferenceProvider` HTTP lifecycle. Applications with a different
