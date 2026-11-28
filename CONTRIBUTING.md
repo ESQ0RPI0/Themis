@@ -21,6 +21,13 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
 ```
 
+CI also runs model-independent tests on Linux, hardware-independent WinML and
+CUDA provider suites, and representative consumers built from packed NuGet
+artifacts. Run `python .ci/release.py pack` followed by
+`python .ci/validate_package_consumers.py .\artifacts\packages` before changes
+that affect package contents, target assets, dependencies, registration, or
+documented setup.
+
 Provider and hardware integration coverage is also defined in
 [CI](.github/workflows/ci.yml). Tests that require a model, accelerator, or
 platform-specific runtime may not be meaningful on every development machine;

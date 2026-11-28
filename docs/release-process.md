@@ -40,6 +40,12 @@ Successful `[RELEASE]` processing publishes both package groups and creates a
 matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 
+Release validation packs every stable and preview package, then builds
+representative `net10.0` and `net10.0-windows10.0.18362.0` consumers against
+the generated packages. This catches package metadata, transitive dependency,
+target asset, and setup problems that a solution project build cannot expose.
+Hardware inference remains a separate, explicitly reported integration.
+
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
 `ESQ0RPI0`, repository `Themis`, workflow file `release.yml`, and GitHub
 environment `release`. Add the NuGet.org profile username as the repository
@@ -49,4 +55,6 @@ version/changelog updates. Restrict release permissions so only reviewed
 commits can request publication. Scope the NuGet policy to the Themis package
 IDs and allow publishing new packages and versions. Restrict the GitHub
 `release` environment to `master`; configure environment approvals if releases
-should require manual approval.
+should require manual approval. Third-party workflow actions are pinned to
+reviewed commit SHAs. Review and advance those SHAs deliberately rather than
+replacing them with mutable major tags.

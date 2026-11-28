@@ -456,6 +456,9 @@ def pack_command() -> None:
 
     package_directory = repository_root / "artifacts" / "packages"
     package_directory.mkdir(parents=True, exist_ok=True)
+    for pattern in ("*.nupkg", "*.snupkg"):
+        for package in package_directory.glob(pattern):
+            package.unlink()
     _validate_preview_version(f"{version}-preview", version)
     _pack_packages(repository_root, package_directory, PACKAGES, "Version", version)
     _pack_packages(
