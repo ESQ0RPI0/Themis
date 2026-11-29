@@ -40,6 +40,29 @@ public sealed class DecisionEvaluationRunnerTests
     }
 
     [TestMethod]
+    public async Task EvaluateWithQualityAsync_WhenConfidentAnswerIsWrong_ExcludesItFromAutomaticCoverage()
+    {
+        var evaluationCase = CreateCase(
+            new ChoiceAnswer("yes", new Dictionary<string, double> { ["yes"] = 1 }, 1));
+        var provider = new EvaluationTestProvider(new ChoiceAnswer(
+            "no",
+            new Dictionary<string, double> { ["yes"] = 0.05, ["no"] = 0.95 },
+            0.95));
+
+        var report = await new DecisionEvaluationRunner().EvaluateWithQualityAsync(
+            [evaluationCase],
+            provider,
+            "offline-model",
+            confidenceThreshold: 0.8,
+            CancellationToken.None);
+
+        Assert.AreEqual(1, report.Report.Coverage);
+        Assert.AreEqual(0, report.Report.ReviewCount);
+        Assert.AreEqual(1, report.CorrectnessAwareReviewCount);
+        Assert.AreEqual(0, report.CorrectnessAwareCoverage);
+    }
+
+    [TestMethod]
     public async Task EvaluateAsync_WhenCaseHasRequestContext_ForwardsItToProvider()
     {
         // Arrange

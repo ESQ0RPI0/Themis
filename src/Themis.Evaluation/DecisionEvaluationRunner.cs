@@ -21,6 +21,27 @@ public sealed class DecisionEvaluationRunner
         IDecisionInferenceProvider provider,
         string model,
         double confidenceThreshold = 0.5,
+        CancellationToken cancellationToken = default) =>
+        (await EvaluateWithQualityAsync(
+                cases,
+                provider,
+                model,
+                confidenceThreshold,
+                cancellationToken)
+            .ConfigureAwait(false)).Report;
+
+    /// <summary>Evaluates confirmed cases and includes correctness-aware automation coverage.</summary>
+    /// <param name="cases">Confirmed cases to replay.</param>
+    /// <param name="provider">Provider explicitly selected by the caller.</param>
+    /// <param name="model">Model identifier passed to the provider.</param>
+    /// <param name="confidenceThreshold">Confidence required for automatic coverage.</param>
+    /// <param name="cancellationToken">Token used to cancel evaluation.</param>
+    /// <returns>The legacy report plus correctness-aware review and coverage metrics.</returns>
+    public async Task<DecisionEvaluationQualityReport> EvaluateWithQualityAsync(
+        IReadOnlyList<DecisionEvaluationCase> cases,
+        IDecisionInferenceProvider provider,
+        string model,
+        double confidenceThreshold = 0.5,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(cases);
@@ -36,6 +57,7 @@ public sealed class DecisionEvaluationRunner
         var usage = new DecisionUsage(0, 0);
         var failureCount = 0;
         var reviewCount = 0;
+        var correctnessAwareReviewCount = 0;
         var answerCount = cases.Sum(static evaluationCase => evaluationCase.ConfirmedAnswers.Count);
         var stopwatch = Stopwatch.StartNew();
         foreach (var evaluationCase in cases)
@@ -66,6 +88,7 @@ public sealed class DecisionEvaluationRunner
                 latencies.Add(itemTimer.Elapsed.TotalMilliseconds);
                 failureCount++;
                 reviewCount += evaluationCase.ConfirmedAnswers.Count;
+                correctnessAwareReviewCount += evaluationCase.ConfirmedAnswers.Count;
                 foreach (var (questionId, expected) in evaluationCase.ConfirmedAnswers)
                 {
                     var key = (questionId, GetAnswerKind(expected));
@@ -100,13 +123,21 @@ public sealed class DecisionEvaluationRunner
                         expected,
                         GetFailureLabel(expected, actual, response.Answers.ContainsKey(questionId)));
                     reviewCount++;
+                    correctnessAwareReviewCount++;
                     caseHasInvalidAnswer = true;
                     continue;
                 }
 
                 var confidence = GetConfidence(actual);
                 if (!double.IsFinite(confidence) || confidence is < 0 or > 1 || confidence < confidenceThreshold)
+                {
                     reviewCount++;
+                    correctnessAwareReviewCount++;
+                }
+                else if (!AnswersMatch(expected, actual))
+                {
+                    correctnessAwareReviewCount++;
+                }
                 accumulator.Add(expected, actual);
             }
             if (caseHasInvalidAnswer)
@@ -119,7 +150,7 @@ public sealed class DecisionEvaluationRunner
             .ThenBy(static pair => pair.Key.AnswerKind, StringComparer.Ordinal)
             .Select(static pair => pair.Value.ToMetric(pair.Key.QuestionId, pair.Key.AnswerKind))
             .ToArray();
-        return new(
+        var report = new DecisionEvaluationReport(
             provider.GetType().Name,
             model,
             cases.Count,
@@ -133,6 +164,12 @@ public sealed class DecisionEvaluationRunner
                 : 0,
             usage,
             questionMetrics);
+        return new(
+            report,
+            correctnessAwareReviewCount,
+            answerCount == 0
+                ? 0
+                : (double)(answerCount - correctnessAwareReviewCount) / answerCount);
     }
 
     /// <summary>Evaluates two providers against the same cases for a side-by-side comparison.</summary>
@@ -166,6 +203,24 @@ public sealed class DecisionEvaluationRunner
             ScoreAnswer score => score.Confidence,
             NoulAnswer noul => noul.Confidence,
             _ => 0
+        };
+
+    private static bool AnswersMatch(DecisionAnswer expected, DecisionAnswer actual) =>
+        GetAnswerKind(expected) == GetAnswerKind(actual) &&
+        GetAnswerLabel(expected) == GetAnswerLabel(actual);
+
+    private static string GetAnswerLabel(DecisionAnswer answer) =>
+        answer switch
+        {
+            ChoiceAnswer choice => choice.Choice,
+            ScoreAnswer score when double.IsFinite(score.Score) &&
+                                   score.Score >= 0 &&
+                                   score.Score < score.Legend.Count &&
+                                   score.Score == Math.Truncate(score.Score) =>
+                score.Legend[(int)score.Score],
+            ScoreAnswer score => score.Score.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            NoulAnswer noul => noul.Noul >= 0.5 ? "true" : "false",
+            _ => answer.GetType().Name
         };
 
     private static bool IsValidAnswer(DecisionAnswer answer) =>
@@ -355,18 +410,7 @@ public sealed class DecisionEvaluationRunner
         }
 
         private static string GetLabel(DecisionAnswer answer) =>
-            answer switch
-            {
-                ChoiceAnswer choice => choice.Choice,
-                ScoreAnswer score when double.IsFinite(score.Score) &&
-                                       score.Score >= 0 &&
-                                       score.Score < score.Legend.Count &&
-                                       score.Score == Math.Truncate(score.Score) =>
-                    score.Legend[(int)score.Score],
-                ScoreAnswer score => score.Score.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
-                NoulAnswer noul => noul.Noul >= 0.5 ? "true" : "false",
-                _ => answer.GetType().Name
-            };
+            GetAnswerLabel(answer);
 
     }
 }

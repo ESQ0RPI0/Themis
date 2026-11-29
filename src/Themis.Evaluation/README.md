@@ -11,6 +11,14 @@ accuracy and confusion counts, probability-based Brier scores and expected
 calibration error where supported, configurable confidence coverage/review
 counts, latency percentiles, throughput, usage, and provider failures.
 
+Legacy `DecisionEvaluationRunner.EvaluateAsync` preserves `Coverage` as
+confidence-qualified response coverage: valid, confident wrong answers still
+count as covered, and correctness is reported separately by per-question
+accuracy. Use `EvaluateWithQualityAsync` when automation decisions require
+correctness-aware coverage. Its `CorrectnessAwareCoverage` excludes wrong,
+invalid, failed, or below-threshold answers without changing the legacy report
+or its serialized fields.
+
 Evaluation cases can include `task`, `lang`, and `extras`; those values are
 forwarded to the provider as part of the decision request. `metadata` is
 descriptive only. Use `DecisionEvaluationCase.Create<TState>` or the JSONL
