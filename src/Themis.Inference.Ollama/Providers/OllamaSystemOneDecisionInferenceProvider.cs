@@ -16,6 +16,7 @@ namespace Themis.Inference.Providers;
 /// <summary>Runs typed decision inference through Ollama's System One API.</summary>
 public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenceProvider
 {
+    private const double ProbabilityTolerance = 0.001;
     private const int MaximumQuestions = 64;
     private const int MaximumScoreCriteria = 10;
     private const int MaximumChoiceCriteria = 255;
@@ -53,9 +54,8 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        if (request.State.ValueKind is JsonValueKind.Undefined)
-            throw new ArgumentException("The decision request state must be a JSON value.", nameof(request));
-        if (request.Questions.Count is < 1 or > MaximumQuestions)
+        request.ValidateEnvelope();
+        if (request.Questions.Count > MaximumQuestions)
             throw new ArgumentException(
                 $"Ollama System One accepts between 1 and {MaximumQuestions} questions per request.",
                 nameof(request));
@@ -400,6 +400,14 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
             throw new InvalidDataException(
                 $"Ollama System One returned an unexpected number of score probabilities for '{questionId}'.");
 
+        ValidateDistribution(probabilities, questionId);
+        var expectedScore = probabilities
+            .Select((probability, index) => probability.Value * index)
+            .Sum();
+        if (Math.Abs(response.Score - expectedScore) > ProbabilityTolerance)
+            throw new InvalidDataException(
+                $"Ollama System One returned an invalid expected score for '{questionId}'.");
+
         var selectedLabel = labels[selectedIndex];
         return new ScoreAnswer(
             selectedIndex,
@@ -439,7 +447,17 @@ public sealed class OllamaSystemOneDecisionInferenceProvider : IDecisionInferenc
             probabilities.Add(label, probability);
         }
 
+        ValidateDistribution(probabilities, questionId);
         return probabilities;
+    }
+
+    private static void ValidateDistribution(
+        IReadOnlyDictionary<string, double> probabilities,
+        string questionId)
+    {
+        if (Math.Abs(probabilities.Values.Sum() - 1d) > ProbabilityTolerance)
+            throw new InvalidDataException(
+                $"Ollama System One probabilities for question '{questionId}' must sum to one.");
     }
 
     private static void ValidateProbability(double probability, string questionId)

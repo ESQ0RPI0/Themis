@@ -174,6 +174,20 @@ public sealed class OllamaSystemOneDecisionInferenceProviderTests
     }
 
     [TestMethod]
+    public async Task InferAsync_WhenWithExpressionIntroducesBlankCentralQuestion_ThrowsBeforeSendingRequest()
+    {
+        using var httpClient = CreateClient(new FixtureHandler((_, _) =>
+            throw new InvalidOperationException("The HTTP handler should not be called.")));
+        var provider = new OllamaSystemOneDecisionInferenceProvider(new FixtureHttpClientFactory(httpClient));
+        var request = CreateRequest() with { CentralQuestion = string.Empty };
+
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            provider.InferAsync(request, "nimble", CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "CentralQuestion");
+    }
+
+    [TestMethod]
     public async Task InferAsync_WhenScoreCriteriaExceedSystemOneLimit_ThrowsBeforeSendingRequest()
     {
         const int TooManyCriteria = 11;
@@ -192,6 +206,73 @@ public sealed class OllamaSystemOneDecisionInferenceProviderTests
             provider.InferAsync(request, "nimble", CancellationToken.None));
 
         StringAssert.Contains(exception.Message, "between 2 and 10");
+    }
+
+    [TestMethod]
+    public async Task InferAsync_WhenChoiceDistributionDoesNotSumToOne_ThrowsInvalidDataException()
+    {
+        using var httpClient = CreateClient(new FixtureHandler((_, _) =>
+            Task.FromResult(JsonResponse("""
+                {
+                  "model": "nimble",
+                  "answers": {
+                    "choice": {
+                      "type": "choice",
+                      "choice": "email",
+                      "probabilities": { "email": 0.6, "phone": 0.6 }
+                    }
+                  },
+                  "usage": { "input_tokens": 10, "output_tokens": 1 }
+                }
+                """))));
+        var provider = new OllamaSystemOneDecisionInferenceProvider(new FixtureHttpClientFactory(httpClient));
+        var request = CreateRequest(
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["choice"] = new(
+                    QuestionType.Choice,
+                    "Which contact channel should we use?",
+                    JsonSerializer.SerializeToElement(new { email = "Email", phone = "Phone" }))
+            });
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            provider.InferAsync(request, "nimble", CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "sum to one");
+    }
+
+    [TestMethod]
+    public async Task InferAsync_WhenScoreDoesNotMatchProbabilities_ThrowsInvalidDataException()
+    {
+        using var httpClient = CreateClient(new FixtureHandler((_, _) =>
+            Task.FromResult(JsonResponse("""
+                {
+                  "model": "nimble",
+                  "answers": {
+                    "score": {
+                      "type": "score",
+                      "score": 2,
+                      "legend": { "0": "low", "1": "high" },
+                      "probabilities": { "0": 0.5, "1": 0.5 }
+                    }
+                  },
+                  "usage": { "input_tokens": 10, "output_tokens": 1 }
+                }
+                """))));
+        var provider = new OllamaSystemOneDecisionInferenceProvider(new FixtureHttpClientFactory(httpClient));
+        var request = CreateRequest(
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["score"] = new(
+                    QuestionType.Score,
+                    "How urgent is this?",
+                    JsonSerializer.SerializeToElement(new[] { "low", "high" }))
+            });
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            provider.InferAsync(request, "nimble", CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "invalid expected score");
     }
 
     [TestMethod]

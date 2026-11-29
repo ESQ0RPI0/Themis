@@ -22,7 +22,10 @@ public sealed class ConfidenceEscalatingDecisionInferenceProviderTests
             "Choose a route.",
             new Dictionary<string, QuestionDefinition>
             {
-                ["route"] = new(QuestionType.Choice, "Choose a route.")
+                ["route"] = new(
+                    QuestionType.Choice,
+                    "Choose a route.",
+                    JsonSerializer.SerializeToElement(new { billing = "Billing", support = "Support" }))
             },
             extras: JsonSerializer.SerializeToElement(new { tenant = "sample" }));
         var primary = new StubDecisionProvider(CreateResponse("primary", 0.2));
@@ -76,13 +79,71 @@ public sealed class ConfidenceEscalatingDecisionInferenceProviderTests
         Assert.IsNull(escalation.Request);
     }
 
+    [TestMethod]
+    public async Task InferAsync_WhenUnrequestedThresholdPrecedesApplicableQuestion_EscalatesLowConfidenceAnswer()
+    {
+        var primary = new StubDecisionProvider(CreateResponse("primary", 0.2));
+        var escalation = new StubDecisionProvider(CreateResponse("secondary", 0.95));
+        var options = CreateOptions() with
+        {
+            QuestionThresholds = new Dictionary<string, double>
+            {
+                ["safety"] = 0.95,
+                ["route"] = 0.8
+            }
+        };
+        using var serviceProvider = CreateServiceProvider(primary, escalation, options);
+        var provider = serviceProvider.GetRequiredKeyedService<IDecisionInferenceProvider>("combined");
+
+        var result = await provider.InferAsync(CreateRequest(), "fast-model", CancellationToken.None);
+
+        Assert.AreEqual("secondary", result.Model);
+    }
+
+    [TestMethod]
+    public async Task InferAsync_WhenRequestedAnswerIsMissing_ThrowsInvalidDataException()
+    {
+        var primary = new StubDecisionProvider(
+            new DecisionResponse(
+                new Dictionary<string, DecisionAnswer>(),
+                "primary",
+                new(0, 1)));
+        var escalation = new StubDecisionProvider(CreateResponse("secondary", 0.95));
+        using var serviceProvider = CreateServiceProvider(primary, escalation, CreateOptions());
+        var provider = serviceProvider.GetRequiredKeyedService<IDecisionInferenceProvider>("combined");
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            provider.InferAsync(CreateRequest(), "fast-model", CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "omitted requested answer 'route'");
+        Assert.IsNull(escalation.Request);
+    }
+
+    [TestMethod]
+    public async Task InferAsync_WhenRequestedAnswerConfidenceIsInvalid_ThrowsInvalidDataException()
+    {
+        var primary = new StubDecisionProvider(CreateResponse("primary", double.NaN));
+        var escalation = new StubDecisionProvider(CreateResponse("secondary", 0.95));
+        using var serviceProvider = CreateServiceProvider(primary, escalation, CreateOptions());
+        var provider = serviceProvider.GetRequiredKeyedService<IDecisionInferenceProvider>("combined");
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            provider.InferAsync(CreateRequest(), "fast-model", CancellationToken.None));
+
+        StringAssert.Contains(exception.Message, "invalid confidence");
+        Assert.IsNull(escalation.Request);
+    }
+
     private static DecisionRequest CreateRequest() =>
         new(
             JsonSerializer.SerializeToElement(new { account = "A-1" }),
             "Choose a route.",
             new Dictionary<string, QuestionDefinition>
             {
-                ["route"] = new(QuestionType.Choice, "Choose a route.")
+                ["route"] = new(
+                    QuestionType.Choice,
+                    "Choose a route.",
+                    JsonSerializer.SerializeToElement(new { billing = "Billing", support = "Support" }))
             });
 
     private static DecisionResponse CreateResponse(string model, double confidence) =>
@@ -105,6 +166,22 @@ public sealed class ConfidenceEscalatingDecisionInferenceProviderTests
             MaximumHops = 2,
             MaximumConcurrency = 1
         };
+
+    private static ServiceProvider CreateServiceProvider(
+        IDecisionInferenceProvider primary,
+        IDecisionInferenceProvider escalation,
+        ConfidenceEscalationOptions options)
+    {
+        var services = new ServiceCollection();
+        services.AddThemisKeyedDecisionInferenceProvider("primary", _ => primary);
+        services.AddThemisKeyedDecisionInferenceProvider("escalation", _ => escalation);
+        services.AddThemisConfidenceEscalationProvider(
+            "combined",
+            "primary",
+            "escalation",
+            options);
+        return services.BuildServiceProvider();
+    }
 
     private sealed class StubDecisionProvider(object responseOrException) : IDecisionInferenceProvider
     {
