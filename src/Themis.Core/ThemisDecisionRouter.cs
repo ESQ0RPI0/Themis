@@ -315,6 +315,7 @@ public sealed class ThemisDecisionRouter
     /// <returns>Metadata describing the selected route.</returns>
     public RoutingMetadata Route(DecisionRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
         return _routeResolver.Route(request);
     }
 
@@ -323,6 +324,7 @@ public sealed class ThemisDecisionRouter
     /// <returns>Metadata describing the selected provider and model.</returns>
     public RoutingMetadata RouteRouted(RouteRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
         return _routeResolver.RouteRouted(request);
     }
 

@@ -184,6 +184,7 @@ public class RlcdGgufDecisionInferenceProvider : IDecisionInferenceProvider, IDi
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentException.ThrowIfNullOrWhiteSpace(model);
+            request.ValidateEnvelope();
             if (!_decisionContract.ModelId.Equals(model, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
                     $"Model '{model}' does not match GGUF contract modelId '{_decisionContract.ModelId}'.");

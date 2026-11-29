@@ -23,7 +23,7 @@ internal static class DecisionQuestionPreparer
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(questionId);
             ArgumentNullException.ThrowIfNull(definition);
-            ArgumentException.ThrowIfNullOrWhiteSpace(definition.Instructions);
+            definition.Validate();
             var question = definition.Type switch
             {
                 QuestionType.Choice => PrepareChoiceQuestion(definition),

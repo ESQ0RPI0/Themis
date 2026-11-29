@@ -51,4 +51,13 @@ public sealed record QuestionDefinition
     /// <summary>Gets the optional answer criteria.</summary>
     [JsonPropertyName("criteria")]
     public JsonElement Criteria { get; init; }
+
+    /// <summary>Validates values that may have been replaced after construction.</summary>
+    /// <exception cref="ArgumentException">The instructions or question type is invalid.</exception>
+    public void Validate()
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Instructions, nameof(Instructions));
+        if (Type is not (QuestionType.Choice or QuestionType.Score or QuestionType.Noul))
+            throw new ArgumentException($"Question type '{Type}' is not supported.", nameof(Type));
+    }
 }

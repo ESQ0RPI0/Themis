@@ -177,6 +177,7 @@ internal sealed class RemoteModelDecisionInferenceProvider :
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        request.ValidateEnvelope();
         var (provider, modelId) = await AcquireProviderAsync(cancellationToken).ConfigureAwait(false);
         try
         {

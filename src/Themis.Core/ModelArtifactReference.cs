@@ -6,6 +6,6 @@ public sealed record ModelArtifactReference
     /// <summary>Gets the model repository identifier.</summary>
     public required string RepositoryId { get; init; }
 
-    /// <summary>Gets the immutable revision or branch used for acquisition.</summary>
+    /// <summary>Gets the revision or branch used for acquisition; strict trust policies require a commit SHA.</summary>
     public string Revision { get; init; } = "main";
 }

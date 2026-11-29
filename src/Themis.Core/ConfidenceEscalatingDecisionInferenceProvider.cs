@@ -55,8 +55,9 @@ internal sealed class ConfidenceEscalatingDecisionInferenceProvider : IDecisionI
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        request.ValidateEnvelope();
         var response = await _primary.InferAsync(request, model, cancellationToken).ConfigureAwait(false);
-        if (_options.MaximumHops == 1 || !NeedsEscalation(response))
+        if (_options.MaximumHops == 1 || !NeedsEscalation(request, response))
             return response;
 
         using var activity = DecisionInferenceDiagnostics.ActivitySource.StartActivity("decision.escalation");
@@ -96,12 +97,15 @@ internal sealed class ConfidenceEscalatingDecisionInferenceProvider : IDecisionI
     /// <summary>Disposes the policy's concurrency gate.</summary>
     public void Dispose() => _concurrency.Dispose();
 
-    private bool NeedsEscalation(DecisionResponse response)
+    private bool NeedsEscalation(DecisionRequest request, DecisionResponse response)
     {
         foreach (var (questionId, threshold) in _options.QuestionThresholds)
         {
+            if (!request.Questions.ContainsKey(questionId))
+                continue;
             if (!response.Answers.TryGetValue(questionId, out var answer))
-                return false;
+                throw new InvalidDataException(
+                    $"The primary decision provider omitted requested answer '{questionId}'.");
             var confidence = answer switch
             {
                 ChoiceAnswer choice => choice.Confidence,
@@ -110,7 +114,8 @@ internal sealed class ConfidenceEscalatingDecisionInferenceProvider : IDecisionI
                 _ => double.NaN
             };
             if (!double.IsFinite(confidence) || confidence is < 0 or > 1)
-                return false;
+                throw new InvalidDataException(
+                    $"The primary decision provider returned invalid confidence for question '{questionId}'.");
             if (confidence < threshold)
                 return true;
         }

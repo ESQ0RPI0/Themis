@@ -52,6 +52,57 @@ public sealed class DecisionRequestTests
                 .GetString());
     }
 
+    [TestMethod]
+    public void Validate_WhenWithExpressionReplacesQuestionsWithEmptyDictionary_ThrowsArgumentException()
+    {
+        using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
+        var request = CreateRequest(state.RootElement.Clone()) with
+        {
+            Questions = new Dictionary<string, QuestionDefinition>()
+        };
+
+        var exception = Assert.ThrowsExactly<ArgumentException>(request.Validate);
+
+        StringAssert.Contains(exception.Message, "at least one question");
+    }
+
+    [TestMethod]
+    public void Validate_WhenWithExpressionIntroducesBlankInstructions_ThrowsArgumentException()
+    {
+        using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
+        var request = CreateRequest(state.RootElement.Clone()) with
+        {
+            Questions = new Dictionary<string, QuestionDefinition>
+            {
+                ["answer"] = new QuestionDefinition(
+                    QuestionType.Noul,
+                    "Valid construction") with
+                {
+                    Instructions = string.Empty
+                }
+            }
+        };
+
+        var exception = Assert.ThrowsExactly<ArgumentException>(request.Validate);
+
+        StringAssert.Contains(exception.Message, "Instructions");
+    }
+
+    [TestMethod]
+    public void Validate_WhenWithExpressionReplacesExtrasWithArray_ThrowsArgumentException()
+    {
+        using var state = JsonDocument.Parse("""{"customer":"Mina"}""");
+        var invalidExtras = JsonSerializer.SerializeToElement(new[] { "invalid" });
+        var request = CreateRequest(state.RootElement.Clone()) with
+        {
+            Extras = invalidExtras
+        };
+
+        var exception = Assert.ThrowsExactly<ArgumentException>(request.Validate);
+
+        StringAssert.Contains(exception.Message, "JSON object or null");
+    }
+
     private static DecisionRequest CreateRequest(JsonElement state, JsonElement? extras = null) =>
         new(
             state,

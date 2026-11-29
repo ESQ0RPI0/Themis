@@ -246,6 +246,9 @@ public sealed class OnnxDecisionInferenceProvider :
         string model,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        request.ValidateEnvelope();
         BeginInference();
         try
         {

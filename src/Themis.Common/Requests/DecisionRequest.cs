@@ -64,6 +64,35 @@ public sealed record DecisionRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? Extras { get; init; }
 
+    /// <summary>Validates provider-neutral request values replaced after construction.</summary>
+    /// <exception cref="ArgumentException">The state, central question, or questions are invalid.</exception>
+    /// <exception cref="InvalidDataException">The extras namespace is invalid.</exception>
+    public void ValidateEnvelope()
+    {
+        if (State.ValueKind is JsonValueKind.Undefined)
+            throw new ArgumentException("The decision request state must be a JSON value.", nameof(State));
+        ArgumentException.ThrowIfNullOrWhiteSpace(CentralQuestion, nameof(CentralQuestion));
+        ArgumentNullException.ThrowIfNull(Questions, nameof(Questions));
+        if (Questions.Count == 0)
+            throw new ArgumentException("The decision request must contain at least one question.", nameof(Questions));
+        ValidateExtras(Extras);
+        foreach (var (questionId, question) in Questions)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(questionId);
+            ArgumentNullException.ThrowIfNull(question);
+            question.Validate();
+        }
+    }
+
+    /// <summary>Validates the complete canonical request, including values replaced after construction.</summary>
+    /// <exception cref="ArgumentException">The state, central question, or questions are invalid.</exception>
+    /// <exception cref="InvalidDataException">A question definition or extras namespace is invalid.</exception>
+    public void Validate()
+    {
+        ValidateEnvelope();
+        _ = DecisionQuestionPreparer.PrepareQuestions(this);
+    }
+
     private static void ValidateExtras(JsonElement? extras)
     {
         if (extras is null || extras.Value.ValueKind is JsonValueKind.Null)

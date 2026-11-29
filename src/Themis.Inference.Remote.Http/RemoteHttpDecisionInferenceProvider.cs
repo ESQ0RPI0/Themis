@@ -38,7 +38,7 @@ public sealed class RemoteHttpDecisionInferenceProvider : IDecisionInferenceProv
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(request.Questions);
+        request.ValidateEnvelope();
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
         cancellationToken.ThrowIfCancellationRequested();
 
