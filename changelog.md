@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Docs updated and changes in trust policy integration for HuggingFace models <!-- commit:9f53171e356e0cfe64ff7a59a9c01976f41bb47a -->
+- [RELEASE] #minor: Decison request instructions and data separation for Maf and Foundry <!-- commit:c2abe2b341112099514deec26a288499ce9191b0 -->
+- #minor: Decision evaluation grading added <!-- commit:29e5e1ef1f6ff655c3a5eb13d0ab602623ba98f6 -->
+- [RELEASE] #patch: Ollama and System One responses and validation updated(related to previous commit) <!-- commit:44b95a1d6e327b85a85c32529923f112d82bc2e5 -->
+- #patch: Decision request validation updated <!-- commit:da613e6f7816476cb205694231dc18f72bf8ab7e -->
+
 - [RELEASE] #patch: Docs and pipelines updated <!-- commit:9a9ed0d6a7ca8ad9526a6b461ecc51cf342f954a -->
 - [RELEASE] #patch: Remote and Deferred providers lifecycle fix <!-- commit:3d18366e86e915f5f6091f596f9cf83f7177e58d -->
 - [RELEASE] #patch: HTTP operations security improvements <!-- commit:1bcf9631c32bab3942abb712b370f5878638ad7e -->
