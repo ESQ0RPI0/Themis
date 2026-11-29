@@ -181,6 +181,38 @@ public sealed class FoundryDecisionInferenceProviderTests
     }
 
     [TestMethod]
+    public async Task InferAsyncSecure_WhenRequestContainsMafSystemMessages_RemovesThemFromModelRequest()
+    {
+        var client = new FakeFoundryResponsesClient("""
+            {
+              "answers": {
+                "channel": {
+                  "type": "choice",
+                  "choice": "email",
+                  "probabilities": { "email": 0.75, "phone": 0.25 }
+                }
+              }
+            }
+            """);
+        var provider = new FoundryDecisionInferenceProvider(
+            client,
+            logger: null,
+            treatMafSystemMessagesAsInstructions: false);
+
+        var requestWithMafExtras = CreateChoiceRequest() with
+        {
+            Extras = CreateRequest().Extras
+        };
+        await provider.InferAsync(requestWithMafExtras, "decision-model", CancellationToken.None);
+
+        using var request = JsonDocument.Parse(client.RequestJson
+            ?? throw new InvalidOperationException("Foundry request JSON was not captured."));
+        var extras = request.RootElement.GetProperty("extras");
+        Assert.IsFalse(extras.GetProperty("maf").TryGetProperty("systemMessages", out _));
+        Assert.AreEqual("case-42", extras.GetProperty("application").GetProperty("caseId").GetString());
+    }
+
+    [TestMethod]
     public async Task InferAsync_WhenRemoteCallIsCanceled_PropagatesCancellation()
     {
         var client = new FakeFoundryResponsesClient(new TaskCanceledException("Canceled."));

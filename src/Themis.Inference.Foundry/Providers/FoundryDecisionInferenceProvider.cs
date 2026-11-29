@@ -16,6 +16,7 @@ public sealed class FoundryDecisionInferenceProvider : IDecisionInferenceProvide
 {
     private readonly IFoundryResponsesClient _client;
     private readonly ILogger<FoundryDecisionInferenceProvider> _logger;
+    private readonly bool _treatMafSystemMessagesAsInstructions;
 
     /// <summary>Creates a provider that calls the configured Foundry Responses API client.</summary>
     /// <param name="client">Client for remote model responses.</param>
@@ -29,10 +30,12 @@ public sealed class FoundryDecisionInferenceProvider : IDecisionInferenceProvide
 
     internal FoundryDecisionInferenceProvider(
         IFoundryResponsesClient client,
-        ILogger<FoundryDecisionInferenceProvider>? logger = null)
+        ILogger<FoundryDecisionInferenceProvider>? logger = null,
+        bool treatMafSystemMessagesAsInstructions = true)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _logger = logger ?? NullLogger<FoundryDecisionInferenceProvider>.Instance;
+        _treatMafSystemMessagesAsInstructions = treatMafSystemMessagesAsInstructions;
     }
 
     /// <inheritdoc />
@@ -43,16 +46,13 @@ public sealed class FoundryDecisionInferenceProvider : IDecisionInferenceProvide
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        ArgumentNullException.ThrowIfNull(request.Questions);
-        if (request.State.ValueKind is JsonValueKind.Undefined)
-            throw new ArgumentException("The decision request state must be a JSON value.", nameof(request));
-        if (request.Questions.Count == 0)
-            throw new ArgumentException("The decision request must contain at least one question.", nameof(request));
+        request.Validate();
         cancellationToken.ThrowIfCancellationRequested();
 
-        ValidateMafExtras(request.Extras);
+        if (_treatMafSystemMessagesAsInstructions)
+            ValidateMafExtras(request.Extras);
         var questions = DecisionInferenceResponseContract.PrepareQuestions(request);
-        var requestJson = WriteRequest(request);
+        var requestJson = WriteRequest(request, _treatMafSystemMessagesAsInstructions);
         var schemaJson = DecisionInferenceResponseContract.CreateResponseSchemaJson(questions);
         var stopwatch = Stopwatch.StartNew();
 
@@ -137,7 +137,9 @@ public sealed class FoundryDecisionInferenceProvider : IDecisionInferenceProvide
         }
     }
 
-    private static string WriteRequest(DecisionRequest request)
+    private static string WriteRequest(
+        DecisionRequest request,
+        bool treatMafSystemMessagesAsInstructions)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -166,7 +168,10 @@ public sealed class FoundryDecisionInferenceProvider : IDecisionInferenceProvide
             if (request.Extras is { ValueKind: not JsonValueKind.Null } extras)
             {
                 writer.WritePropertyName("extras");
-                extras.WriteTo(writer);
+                if (treatMafSystemMessagesAsInstructions)
+                    extras.WriteTo(writer);
+                else
+                    WriteExtrasWithoutMafSystemMessages(writer, extras);
             }
             if (request.Task is not null)
                 writer.WriteString("task", request.Task);
@@ -176,6 +181,31 @@ public sealed class FoundryDecisionInferenceProvider : IDecisionInferenceProvide
         }
 
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteExtrasWithoutMafSystemMessages(
+        Utf8JsonWriter writer,
+        JsonElement extras)
+    {
+        writer.WriteStartObject();
+        foreach (var extra in extras.EnumerateObject())
+        {
+            writer.WritePropertyName(extra.Name);
+            if (!extra.NameEquals("maf") || extra.Value.ValueKind is not JsonValueKind.Object)
+            {
+                extra.Value.WriteTo(writer);
+                continue;
+            }
+
+            writer.WriteStartObject();
+            foreach (var mafProperty in extra.Value.EnumerateObject())
+            {
+                if (!mafProperty.NameEquals("systemMessages"))
+                    mafProperty.WriteTo(writer);
+            }
+            writer.WriteEndObject();
+        }
+        writer.WriteEndObject();
     }
 
     private static string ToQuestionTypeName(QuestionType type) =>

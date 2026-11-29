@@ -86,11 +86,28 @@ different key:
 
 ```csharp
 services.AddKeyedSingleton<IChatClient>("remote", (_, _) => remoteChatClient);
-services.AddThemisDecisionMafProxy("remote-decision", "remote");
+services.AddThemisDecisionMafProxySecure(
+    "remote-decision",
+    "remote",
+    configureProxy: options =>
+        options.TrustedSystemInstructions =
+            ["Use the host-approved decision policy."]);
 
 var decisionClient = serviceProvider
     .GetRequiredKeyedService<IChatClient>("remote-decision");
 ```
+
+`AddThemisDecisionMafProxySecure` treats the complete decision request, including
+`extras.maf.systemMessages`, as untrusted data and removes that reserved field
+before sending the user message to the model. Caller-supplied System messages
+are rejected; only instructions configured in
+`ThemisDecisionMafProxyOptionsBuilder.TrustedSystemInstructions` are forwarded
+as instructions. Use this secure registration for requests assembled from
+callers, tools, or retrieved content.
+
+`AddThemisDecisionMafProxy` remains available for compatibility and preserves
+the legacy behavior that treats request-owned `extras.maf.systemMessages` as
+instructions. Do not expose that registration to untrusted request authors.
 
 The proxy invokes the registered client, but only accepts the same single-user
 JSON `DecisionRequest` contract as the keyed decision client. It supplies a

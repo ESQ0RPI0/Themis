@@ -48,12 +48,38 @@ public static class FoundryServiceCollectionExtensions
                 endpoint,
                 provider.GetRequiredService<TokenCredential>());
         });
-        services.TryAddSingleton<IFoundryResponsesClient, FoundryResponsesClient>();
+        services.TryAddSingleton<IFoundryResponsesClient>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<FoundryOptions>>().Value;
+            return new FoundryResponsesClient(
+                provider.GetRequiredService<ProjectResponsesClient>(),
+                options.TreatMafSystemMessagesAsInstructions,
+                options.TrustedSystemInstructions);
+        });
         services.TryAddSingleton<IDecisionInferenceProvider>(provider =>
             new FoundryDecisionInferenceProvider(
                 provider.GetRequiredService<IFoundryResponsesClient>(),
-                provider.GetService<ILogger<FoundryDecisionInferenceProvider>>()));
+                provider.GetService<ILogger<FoundryDecisionInferenceProvider>>(),
+                provider.GetRequiredService<IOptions<FoundryOptions>>()
+                    .Value
+                    .TreatMafSystemMessagesAsInstructions));
         return services;
+    }
+
+    /// <summary>Registers a Foundry provider that treats request-owned messages as untrusted data.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="configure">Foundry project endpoint and trusted host-instruction configuration.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisFoundryDecisionInferenceSecure(
+        this IServiceCollection services,
+        Action<FoundryOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        return services.AddThemisFoundryDecisionInference(options =>
+        {
+            configure(options);
+            options.TreatMafSystemMessagesAsInstructions = false;
+        });
     }
 
     /// <summary>Registers a separately configured keyed Foundry decision provider.</summary>
@@ -74,7 +100,10 @@ public static class FoundryServiceCollectionExtensions
         services.AddThemisKeyedDecisionInferenceProvider(serviceKey, provider =>
             new FoundryDecisionInferenceProvider(
                 provider.GetRequiredKeyedService<IFoundryResponsesClient>(serviceKey),
-                provider.GetService<ILogger<FoundryDecisionInferenceProvider>>()));
+                provider.GetService<ILogger<FoundryDecisionInferenceProvider>>(),
+                provider.GetRequiredService<IOptionsMonitor<FoundryOptions>>()
+                    .Get($"Themis.Foundry:{serviceKey}")
+                    .TreatMafSystemMessagesAsInstructions));
         services.AddOptions<FoundryOptions>(optionsName);
         services.Configure(optionsName, configure);
         services.TryAddSingleton<TokenCredential>(_ => new DefaultAzureCredential());
@@ -102,8 +131,33 @@ public static class FoundryServiceCollectionExtensions
                 provider.GetRequiredKeyedService<TokenCredential>(serviceKey));
         });
         services.AddKeyedSingleton<IFoundryResponsesClient>(serviceKey, (provider, _) =>
-            new FoundryResponsesClient(provider.GetRequiredKeyedService<ProjectResponsesClient>(serviceKey)));
+        {
+            var options = provider.GetRequiredService<IOptionsMonitor<FoundryOptions>>()
+                .Get(optionsName);
+            return new FoundryResponsesClient(
+                provider.GetRequiredKeyedService<ProjectResponsesClient>(serviceKey),
+                options.TreatMafSystemMessagesAsInstructions,
+                options.TrustedSystemInstructions);
+        });
         return services;
+    }
+
+    /// <summary>Registers a keyed Foundry provider that treats request-owned messages as untrusted data.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Unique key used to resolve this provider.</param>
+    /// <param name="configure">Foundry project endpoint and trusted host-instruction configuration.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisFoundryDecisionInferenceSecure(
+        this IServiceCollection services,
+        string serviceKey,
+        Action<FoundryOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        return services.AddThemisFoundryDecisionInference(serviceKey, options =>
+        {
+            configure(options);
+            options.TreatMafSystemMessagesAsInstructions = false;
+        });
     }
 
     private static bool IsProjectEndpoint(Uri endpoint)

@@ -24,10 +24,19 @@ expected score from the returned probabilities; it does not claim that those
 model-generated probabilities are calibrated. Remote inference failures and
 cancellation are propagated.
 
-The model receives the complete request context, including `extras`. In
-particular, `extras.maf.systemMessages`, when present, must be an array of
-strings and is treated as caller-provided instructions; other extras remain
-contextual data. These instructions cannot override the typed answer contract.
+The model receives the complete request context, including `extras`. The legacy
+`AddThemisFoundryDecisionInference` path requires
+`extras.maf.systemMessages`, when present, to be an array of strings and treats
+those values as caller-provided instructions. Preserve that path only when the
+host authenticates and controls every decision-request author.
+
+For caller- or tool-controlled requests, use
+`AddThemisFoundryDecisionInferenceSecure`. It removes
+`extras.maf.systemMessages` from the outbound request and tells the model to
+treat all request content as untrusted data. Configure host-owned instructions
+through `FoundryOptions.TrustedSystemInstructions`; they are sent separately as
+system messages and are never read from the decision request.
+
 The model response must contain exactly one typed answer for every requested
 question and no unknown fields. Choice answers include a selected allowed
 label and probabilities for every label; Score answers include probabilities
@@ -71,9 +80,13 @@ services.AddThemisDecisionRouter(new DecisionRouterOptions("your-deployment-name
 {
     RouteUnspecifiedRequestsToDefaultModel = true
 });
-services.AddThemisFoundryDecisionInference(options =>
+services.AddThemisFoundryDecisionInferenceSecure(options =>
+{
     options.ProjectEndpoint = new Uri(
-        "https://your-resource.services.ai.azure.com/api/projects/your-project"));
+        "https://your-resource.services.ai.azure.com/api/projects/your-project");
+    options.TrustedSystemInstructions =
+        ["Follow the host's approved support policy."];
+});
 ```
 
 ## MAF integration
@@ -93,9 +106,13 @@ services.AddThemisDecisionMaf(
         options.RouteUnspecifiedRequestsToDefaultModel = true;
     },
     configureServices: registrations =>
-        registrations.AddThemisFoundryDecisionInference(options =>
+        registrations.AddThemisFoundryDecisionInferenceSecure(options =>
+        {
             options.ProjectEndpoint = new Uri(
-                "https://your-resource.services.ai.azure.com/api/projects/your-project")));
+                "https://your-resource.services.ai.azure.com/api/projects/your-project");
+            options.TrustedSystemInstructions =
+                ["Use only the host-approved decision policy."];
+        }));
 ```
 
 Alternatively, Maf's `AddThemisDecisionMafProxy` can constrain a host-registered

@@ -126,6 +126,57 @@ internal static class ThemisDecisionRequestJson
         return mergedExtrasDocument.RootElement.Clone();
     }
 
+    /// <summary>Removes request-owned MAF system messages while preserving the remaining request JSON.</summary>
+    /// <param name="request">Original decision request JSON.</param>
+    /// <returns>A request value suitable for an untrusted user-message channel.</returns>
+    public static JsonElement RemoveMafSystemMessages(JsonElement request)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            if (request.ValueKind is not JsonValueKind.Object)
+                throw new JsonException("The decision request must be a JSON object.");
+
+            writer.WriteStartObject();
+            foreach (var property in request.EnumerateObject())
+            {
+                writer.WritePropertyName(property.Name);
+                if (!property.NameEquals("extras") ||
+                    property.Value.ValueKind is not JsonValueKind.Object)
+                {
+                    property.Value.WriteTo(writer);
+                    continue;
+                }
+
+                writer.WriteStartObject();
+                foreach (var extra in property.Value.EnumerateObject())
+                {
+                    writer.WritePropertyName(extra.Name);
+                    if (!extra.NameEquals("maf") ||
+                        extra.Value.ValueKind is not JsonValueKind.Object)
+                    {
+                        extra.Value.WriteTo(writer);
+                        continue;
+                    }
+
+                    writer.WriteStartObject();
+                    foreach (var mafProperty in extra.Value.EnumerateObject())
+                    {
+                        if (mafProperty.NameEquals("systemMessages"))
+                            continue;
+                        mafProperty.WriteTo(writer);
+                    }
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndObject();
+            }
+            writer.WriteEndObject();
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return document.RootElement.Clone();
+    }
+
     private sealed record DecisionRequestDto
     {
         [JsonPropertyName("state")]

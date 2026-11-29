@@ -76,7 +76,53 @@ public static class ServiceCollectionExtensions
         string serviceKey,
         string innerServiceKey,
         Action<ThemisOptions>? configureThemis = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null) =>
+        AddThemisDecisionMafProxyCore(
+            services,
+            serviceKey,
+            innerServiceKey,
+            new ThemisDecisionMafProxyOptions(),
+            configureThemis,
+            configureServices);
+
+    /// <summary>Registers a host-chat proxy that treats all request content as untrusted data.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Key used to resolve the constrained decision client.</param>
+    /// <param name="innerServiceKey">Key of the host-provided chat client to wrap.</param>
+    /// <param name="configureThemis">Optional Themis options configuration callback.</param>
+    /// <param name="configureServices">Optional callback for registering host services.</param>
+    /// <param name="configureProxy">Optional callback for host-owned trusted system instructions.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisDecisionMafProxySecure(
+        this IServiceCollection services,
+        string serviceKey,
+        string innerServiceKey,
+        Action<ThemisOptions>? configureThemis = null,
+        Action<IServiceCollection>? configureServices = null,
+        Action<ThemisDecisionMafProxyOptionsBuilder>? configureProxy = null)
+    {
+        var builder = new ThemisDecisionMafProxyOptionsBuilder();
+        configureProxy?.Invoke(builder);
+        return AddThemisDecisionMafProxyCore(
+            services,
+            serviceKey,
+            innerServiceKey,
+            new ThemisDecisionMafProxyOptions
+            {
+                TreatRequestSystemMessagesAsInstructions = false,
+                TrustedSystemInstructions = builder.TrustedSystemInstructions
+            },
+            configureThemis,
+            configureServices);
+    }
+
+    private static IServiceCollection AddThemisDecisionMafProxyCore(
+        IServiceCollection services,
+        string serviceKey,
+        string innerServiceKey,
+        ThemisDecisionMafProxyOptions options,
+        Action<ThemisOptions>? configureThemis,
+        Action<IServiceCollection>? configureServices)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
@@ -85,15 +131,44 @@ public static class ServiceCollectionExtensions
             throw new ArgumentException(
                 "The decision proxy and its inner chat client must use different service keys.",
                 nameof(innerServiceKey));
+        if (!options.TreatRequestSystemMessagesAsInstructions &&
+            services.Any(descriptor =>
+                descriptor.ServiceType == typeof(IChatClient) &&
+                descriptor.IsKeyedService &&
+                Equals(descriptor.ServiceKey, serviceKey)))
+        {
+            throw new InvalidOperationException(
+                $"A chat client is already registered for proxy key '{serviceKey}'. Register the secure proxy before other registrations for this key.");
+        }
+        ArgumentNullException.ThrowIfNull(
+            options.TrustedSystemInstructions,
+            nameof(ThemisDecisionMafProxyOptions.TrustedSystemInstructions));
+        if (options.TrustedSystemInstructions.Any(static instruction =>
+                string.IsNullOrWhiteSpace(instruction)))
+        {
+            throw new ArgumentException(
+                "Trusted proxy system instructions must not be empty.",
+                nameof(options));
+        }
 
         if (configureThemis is not null)
             services.Configure(configureThemis);
         configureServices?.Invoke(services);
+        if (!options.TreatRequestSystemMessagesAsInstructions &&
+            services.Any(descriptor =>
+                descriptor.ServiceType == typeof(IChatClient) &&
+                descriptor.IsKeyedService &&
+                Equals(descriptor.ServiceKey, serviceKey)))
+        {
+            throw new InvalidOperationException(
+                $"The host service callback registered a chat client for secure proxy key '{serviceKey}'.");
+        }
         services.AddThemisJsonWrapper();
         services.TryAddKeyedSingleton<IChatClient>(serviceKey, (provider, _) =>
             new ThemisDecisionMafProxy(
                 provider.GetRequiredKeyedService<IChatClient>(innerServiceKey),
-                provider.GetRequiredService<Themis.Common.Interfaces.IJsonWrapper>()));
+                provider.GetRequiredService<Themis.Common.Interfaces.IJsonWrapper>(),
+                options));
         return services;
     }
 
