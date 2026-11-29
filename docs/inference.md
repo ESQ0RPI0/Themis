@@ -32,11 +32,29 @@ and validates the returned probabilities before mapping them to typed answers:
 
 ```csharp
 services.AddKeyedSingleton<IChatClient>("remote", (_, _) => remoteChatClient);
-services.AddThemisDecisionMafProxy("remote-decision", "remote");
+services.AddThemisDecisionMafProxySecure(
+    "remote-decision",
+    "remote",
+    configureProxy: options =>
+        options.TrustedSystemInstructions =
+            ["Use the host-approved decision policy."]);
 ```
 
-The host remains responsible for providing the general chat model and any
-tool-selection loop.
+The secure proxy removes `extras.maf.systemMessages` from the model-bound user
+request, rejects caller-provided System messages, and accepts instructions only
+from trusted registration configuration. The
+legacy `AddThemisDecisionMafProxy` registration remains available for
+compatibility; do not expose it to untrusted decision-request authors. The host
+remains responsible for providing the general chat model and any tool-selection
+loop.
+
+`DecisionRequest.Validate()` and `QuestionDefinition.Validate()` are additive
+entry points for validating `init` replacements, `with` expressions, and
+deserialized values explicitly. `DecisionRequest.ValidateEnvelope()` validates
+provider-neutral values without imposing a particular model's criteria shape.
+Built-in provider and transport boundaries use the envelope check, while shared
+typed provider pipelines invoke complete canonical validation. Custom providers
+can select either level without changing the router's extensibility contract.
 
 To expose typed inference as a callable function for a separate generative
 agent, register a model-pinned decision agent and its keyed function:

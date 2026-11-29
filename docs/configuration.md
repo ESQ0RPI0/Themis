@@ -98,6 +98,10 @@ services.AddThemis(options =>
         "https://huggingface.co/my-org/laya-receptron/tree/<commit-sha>";
     options.HuggingFaceCacheDirectory = "cache";
     options.AllowModelDownloads = true;
+    options.ModelArtifactTrustPolicy = new ModelArtifactTrustPolicy
+    {
+        ExpectedRevision = "<same-40-character-commit-sha>"
+    };
 });
 ```
 
@@ -113,7 +117,12 @@ host environment or a secret manager, not source code.
 `AllowModelDownloads` permits fetching missing remote artifacts; it does not
 force a download or refresh. A valid cached bundle remains usable without
 network access, and a direct local path is local-only. Model packing uses the
-same explicit download opt-in.
+same explicit download opt-in. Supplying `ModelArtifactTrustPolicy` adds strict
+external pinning: the configured URL revision must be a full commit SHA and
+optional manifest/file SHA-256 values must match. Requests without the policy
+retain the existing branch-based compatibility behavior. A strict request uses
+a fresh trust-scoped cache directory on each resolution and does not reuse
+writable bundle receipts as a security boundary.
 
 ## Shared provider and artifact settings
 

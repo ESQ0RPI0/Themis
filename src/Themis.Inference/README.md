@@ -87,6 +87,34 @@ key (`tokenizerFile` and `onnxModelFile`) and must refer to manifest-declared
 files. These configuration values are read when services/providers are
 created; changing options does not reload existing sessions.
 
+The legacy acquisition contract accepts branch names. For externally controlled
+production models, configure `ThemisOptions.ModelArtifactTrustPolicy`. Strict
+policy mode requires a full 40-character commit revision and can additionally
+pin an expected manifest SHA-256 and per-file repository-path SHA-256 values:
+
+```csharp
+const string revision =
+    "0123456789abcdef0123456789abcdef01234567";
+options.Model =
+    $"https://huggingface.co/my-org/my-model/tree/{revision}";
+options.ModelArtifactTrustPolicy = new ModelArtifactTrustPolicy
+{
+    ExpectedRevision = revision,
+    ExpectedManifestSha256 = "<externally-obtained-64-hex-digest>",
+    ExpectedFileSha256 = new Dictionary<string, string>
+    {
+        ["model/decision.onnx"] = "<externally-obtained-64-hex-digest>"
+    }
+};
+```
+
+The trust values must come from an independent trusted release record, not the
+same remote repository. Trust-policy identity is included in the cache key.
+Strict acquisitions never reuse a prior writable bundle: each resolution uses a
+fresh trust-scoped directory and revalidates source digests. Revision or digest
+mismatches fail with `ThemisConfigurationException`; no weaker fallback is
+attempted.
+
 The GGUF packer's repository, revision, role filenames, optional supporting
 files, model-file allowlist, and file filters are configurable through
 `RlcdGgufPackerOptions`. Register configuration from an application section

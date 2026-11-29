@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -254,6 +255,167 @@ public sealed class HuggingFaceModelArtifactSourceTests
         }
     }
 
+    [TestMethod]
+    public async Task ResolveAsync_WhenTrustPolicyRequiresCommitAndRevisionIsBranch_ThrowsConfigurationException()
+    {
+        var cacheRoot = CreateTemporaryDirectory();
+        try
+        {
+            var downloader = new MemoryModelDownloader(new Dictionary<string, byte[]>());
+            using var services = new ServiceCollection()
+                .AddSingleton<IModelDownloader>(downloader)
+                .BuildServiceProvider();
+            var source = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true,
+                    TrustPolicy = new ModelArtifactTrustPolicy()
+                },
+                services);
+
+            var exception = await Assert.ThrowsExactlyAsync<ThemisConfigurationException>(() =>
+                source.ResolveAsync(
+                    new ModelArtifactReference { RepositoryId = "owner/model", Revision = "main" },
+                    CancellationToken.None));
+
+            StringAssert.Contains(exception.Message, "immutable commit revision");
+        }
+        finally
+        {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenManifestDigestDoesNotMatchTrustPolicy_ThrowsConfigurationException()
+    {
+        var cacheRoot = CreateTemporaryDirectory();
+        try
+        {
+            var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(CreateManifest());
+            var downloader = CreateDownloader(manifestBytes);
+            using var services = new ServiceCollection()
+                .AddSingleton<IModelDownloader>(downloader)
+                .BuildServiceProvider();
+            var source = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true,
+                    TrustPolicy = new ModelArtifactTrustPolicy
+                    {
+                        ExpectedRevision = CreateCommitRevision(),
+                        ExpectedManifestSha256 = new string('0', 64)
+                    }
+                },
+                services);
+
+            var exception = await Assert.ThrowsExactlyAsync<ThemisConfigurationException>(() =>
+                source.ResolveAsync(
+                    new ModelArtifactReference
+                    {
+                        RepositoryId = "owner/model",
+                        Revision = CreateCommitRevision()
+                    },
+                    CancellationToken.None));
+
+            StringAssert.Contains(exception.Message, "manifest.json");
+        }
+        finally
+        {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenTrustPoliciesDiffer_UsesDistinctCacheEntries()
+    {
+        var cacheRoot = CreateTemporaryDirectory();
+        try
+        {
+            var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(CreateManifest());
+            var downloader = CreateDownloader(manifestBytes);
+            using var services = new ServiceCollection()
+                .AddSingleton<IModelDownloader>(downloader)
+                .BuildServiceProvider();
+            var reference = new ModelArtifactReference
+            {
+                RepositoryId = "owner/model",
+                Revision = CreateCommitRevision()
+            };
+            var revisionOnly = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true,
+                    TrustPolicy = new ModelArtifactTrustPolicy()
+                },
+                services);
+            var manifestPinned = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true,
+                    TrustPolicy = new ModelArtifactTrustPolicy
+                    {
+                        ExpectedManifestSha256 = ComputeHash(manifestBytes)
+                    }
+                },
+                services);
+
+            var revisionOnlyPath = await revisionOnly.ResolveAsync(reference, CancellationToken.None);
+            var manifestPinnedPath = await manifestPinned.ResolveAsync(reference, CancellationToken.None);
+
+            Assert.AreNotEqual(revisionOnlyPath, manifestPinnedPath);
+        }
+        finally
+        {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task ResolveAsync_WhenTrustedCacheArtifactIsModified_IgnoresItAndReacquiresFromSource()
+    {
+        var cacheRoot = CreateTemporaryDirectory();
+        try
+        {
+            var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(CreateManifest());
+            var downloader = CreateDownloader(manifestBytes);
+            using var services = new ServiceCollection()
+                .AddSingleton<IModelDownloader>(downloader)
+                .BuildServiceProvider();
+            var source = new HuggingFaceModelArtifactSource(
+                new HuggingFaceModelSourceOptions
+                {
+                    CacheDirectory = cacheRoot,
+                    AllowModelDownloads = true,
+                    TrustPolicy = new ModelArtifactTrustPolicy()
+                },
+                services);
+            var reference = new ModelArtifactReference
+            {
+                RepositoryId = "owner/model",
+                Revision = CreateCommitRevision()
+            };
+            var bundlePath = await source.ResolveAsync(reference, CancellationToken.None);
+            var modelPath = Path.Combine(bundlePath, "decision.onnx");
+            await File.WriteAllBytesAsync(modelPath, [9, 9, 9]);
+
+            var repairedPath = await source.ResolveAsync(reference, CancellationToken.None);
+
+            Assert.AreNotEqual(bundlePath, repairedPath);
+            CollectionAssert.AreEqual(
+                new byte[] { 0x3A, 0x00 },
+                await File.ReadAllBytesAsync(Path.Combine(repairedPath, "decision.onnx")));
+        }
+        finally
+        {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
     private static InferenceArtifactManifest CreateManifest() =>
         new()
         {
@@ -295,6 +457,22 @@ public sealed class HuggingFaceModelArtifactSourceTests
         Directory.CreateDirectory(path);
         return path;
     }
+
+    private static MemoryModelDownloader CreateDownloader(byte[] manifestBytes) =>
+        new(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["manifest.json"] = manifestBytes,
+            ["model/decision.onnx"] = [0x3A, 0x00],
+            ["tokenizer/tokenizer.json"] = Encoding.UTF8.GetBytes(
+                """{"model":{"type":"BPE","vocab":{"<unk>":0},"merges":[]}}"""),
+            ["weights/weights.bin"] = [1, 2, 3],
+            ["docs/readme.txt"] = Encoding.UTF8.GetBytes("optional")
+        });
+
+    private static string CreateCommitRevision() => new('a', 40);
+
+    private static string ComputeHash(byte[] bytes) =>
+        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
     private sealed class MemoryModelDownloader(IReadOnlyDictionary<string, byte[]> files) : IModelDownloader
     {

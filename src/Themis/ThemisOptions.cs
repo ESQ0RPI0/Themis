@@ -1,4 +1,5 @@
 using Themis.Inference.Onnx;
+using Themis.Core;
 using Themis.Core.Configuration;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -52,6 +53,10 @@ public sealed class ThemisOptions : ThemisConfiguration
     /// <summary>Gets file extensions excluded from Hugging Face model artifacts.</summary>
     [JsonPropertyName("huggingFaceExcludeExtensions")]
     public IReadOnlyList<string> HuggingFaceExcludeExtensions { get; set; } = [];
+
+    /// <summary>Gets or sets optional externally pinned requirements for remote model acquisition.</summary>
+    [JsonPropertyName("modelArtifactTrustPolicy")]
+    public ModelArtifactTrustPolicy? ModelArtifactTrustPolicy { get; set; }
 
     /// <summary>Gets or sets the maximum number of cached models.</summary>
     public int ModelCacheCapacity { get; set; } = 4;

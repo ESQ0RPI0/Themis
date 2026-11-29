@@ -64,33 +64,43 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
         ArgumentNullException.ThrowIfNull(reference);
         ValidateRepositoryId(reference.RepositoryId);
         ArgumentException.ThrowIfNullOrWhiteSpace(reference.Revision);
+        _options.TrustPolicy?.Validate(reference);
 
         var cacheRoot = Path.GetFullPath(_options.CacheDirectory);
         Directory.CreateDirectory(cacheRoot);
         var cacheKey = CreateCacheKey(reference);
-        var bundlePath = Path.Combine(cacheRoot, cacheKey);
+        var bundlePath = _options.TrustPolicy is null
+            ? Path.Combine(cacheRoot, cacheKey)
+            : Path.Combine(cacheRoot, $"{cacheKey}.{Guid.NewGuid():N}");
         var manifestPath = Path.Combine(bundlePath, "manifest.json");
 
         if (Directory.Exists(bundlePath))
         {
-            try
+            if (_options.TrustPolicy is not null)
             {
-                _bundleLoader.Load(bundlePath).Dispose();
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.LogDebug(
-                        "Using cached model bundle for {RepositoryId} at revision {Revision}",
+                Directory.Delete(bundlePath, recursive: true);
+            }
+            else
+            {
+                try
+                {
+                    _bundleLoader.Load(bundlePath).Dispose();
+                    if (_logger.IsEnabled(LogLevel.Debug))
+                        _logger.LogDebug(
+                            "Using cached model bundle for {RepositoryId} at revision {Revision}",
+                            reference.RepositoryId,
+                            reference.Revision);
+                    return bundlePath;
+                }
+                catch (InvalidDataException exception)
+                {
+                    _logger.LogWarning(
+                        exception,
+                        "Discarding invalid cached bundle for {RepositoryId} at revision {Revision}",
                         reference.RepositoryId,
                         reference.Revision);
-                return bundlePath;
-            }
-            catch (InvalidDataException exception)
-            {
-                _logger.LogWarning(
-                    exception,
-                    "Discarding invalid cached bundle for {RepositoryId} at revision {Revision}",
-                    reference.RepositoryId,
-                    reference.Revision);
-                Directory.Delete(bundlePath, recursive: true);
+                    Directory.Delete(bundlePath, recursive: true);
+                }
             }
         }
 
@@ -101,6 +111,16 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             var repositoryFiles = await downloader.ListFilesAsync(reference, cancellationToken).ConfigureAwait(false);
             if (!repositoryFiles.Contains("manifest.json", StringComparer.Ordinal))
             {
+                if (_options.TrustPolicy?.ExpectedManifestSha256 is not null)
+                {
+                    throw new ThemisConfigurationException(
+                        "The model artifact trust policy expects manifest.json, but the source repository does not contain one.");
+                }
+                if (_options.TrustPolicy?.ExpectedFileSha256 is { Count: > 0 })
+                {
+                    throw new ThemisConfigurationException(
+                        "Externally pinned artifact files require a prepared model bundle; automatic packing cannot preserve their source bytes.");
+                }
                 var packingStagingPath = Path.Combine(cacheRoot, $".{cacheKey}.{Guid.NewGuid():N}.staging");
                 Directory.CreateDirectory(packingStagingPath);
                 try
@@ -141,6 +161,10 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
                 "manifest.json",
                 Path.Combine(stagingPath, "manifest.json"),
                 cancellationToken).ConfigureAwait(false);
+            _ = ReadAndValidateHash(
+                Path.Combine(stagingPath, "manifest.json"),
+                _options.TrustPolicy?.ExpectedManifestSha256,
+                "manifest.json");
             var manifest = ReadManifest(Path.Combine(stagingPath, "manifest.json"));
             var manifestFiles = manifest.Files
                 .Select(file => file.Path)
@@ -167,6 +191,10 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
                 sourceModelPath,
                 stagedModelPath,
                 cancellationToken).ConfigureAwait(false);
+            _ = ReadAndValidateHash(
+                stagedModelPath,
+                GetExpectedFileHash(sourceModelPath, _options.TrustPolicy),
+                sourceModelPath);
             var externalDataPaths = OnnxExternalDataPathRewriter.GetExternalDataSourcePaths(
                 stagedModelPath,
                 sourceModelPath);
@@ -186,6 +214,7 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             }
             if (flatPathMap.Values.Any(static path => path.Equals("manifest.json", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("A model artifact cannot use the reserved flat-bundle name 'manifest.json'.");
+            EnsureExpectedFilesSelected(flatPathMap, _options.TrustPolicy);
 
             var flatModelPath = Path.Combine(stagingPath, flatPathMap[sourceModelPath]);
             File.Move(stagedModelPath, flatModelPath, overwrite: true);
@@ -199,6 +228,10 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
                     sourcePath,
                     Path.Combine(stagingPath, flatPath),
                     cancellationToken).ConfigureAwait(false);
+                _ = ReadAndValidateHash(
+                    Path.Combine(stagingPath, flatPath),
+                    GetExpectedFileHash(sourcePath, _options.TrustPolicy),
+                    sourcePath);
             }
 
             OnnxExternalDataPathRewriter.RewriteLocations(
@@ -303,9 +336,75 @@ internal sealed class HuggingFaceModelArtifactSource : IModelArtifactSource
             IncludeFileNames = _options.IncludeFileNames.Order(StringComparer.OrdinalIgnoreCase),
             IncludeExtensions = _options.IncludeExtensions.Order(StringComparer.OrdinalIgnoreCase),
             ExcludeFileNames = _options.ExcludeFileNames.Order(StringComparer.OrdinalIgnoreCase),
-            ExcludeExtensions = _options.ExcludeExtensions.Order(StringComparer.OrdinalIgnoreCase)
+            ExcludeExtensions = _options.ExcludeExtensions.Order(StringComparer.OrdinalIgnoreCase),
+            TrustPolicy = _options.TrustPolicy is null
+                ? null
+                : new
+                {
+                    _options.TrustPolicy.RequireImmutableRevision,
+                    _options.TrustPolicy.ExpectedRevision,
+                    _options.TrustPolicy.ExpectedManifestSha256,
+                    ExpectedFileSha256 = _options.TrustPolicy.ExpectedFileSha256
+                        .OrderBy(static pair => pair.Key, StringComparer.Ordinal)
+                        .Select(static pair => new { Path = pair.Key, pair.Value })
+                        .ToArray()
+                }
         });
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(cacheIdentity))).ToLowerInvariant();
+    }
+
+    private static void EnsureExpectedFilesSelected(
+        IReadOnlyDictionary<string, string> flatPathMap,
+        ModelArtifactTrustPolicy? trustPolicy)
+    {
+        if (trustPolicy is null)
+            return;
+        foreach (var relativePath in trustPolicy.ExpectedFileSha256.Keys)
+        {
+            var normalizedPath = ModelArtifactFileSelection.NormalizeRepositoryPath(relativePath);
+            if (!flatPathMap.ContainsKey(normalizedPath))
+                throw new ThemisConfigurationException(
+                    $"The model acquisition filters excluded trusted artifact path '{relativePath}'.");
+        }
+    }
+
+    private static string? GetExpectedFileHash(
+        string relativePath,
+        ModelArtifactTrustPolicy? trustPolicy)
+    {
+        if (trustPolicy is null)
+            return null;
+        var normalizedPath = ModelArtifactFileSelection.NormalizeRepositoryPath(relativePath);
+        foreach (var (path, hash) in trustPolicy.ExpectedFileSha256)
+        {
+            if (string.Equals(
+                    ModelArtifactFileSelection.NormalizeRepositoryPath(path),
+                    normalizedPath,
+                    StringComparison.Ordinal))
+                return hash;
+        }
+        return null;
+    }
+
+    private static string ReadAndValidateHash(
+        string path,
+        string? expectedHash,
+        string artifact)
+    {
+        var actualHash = ReadHash(path);
+        if (!string.IsNullOrWhiteSpace(expectedHash) &&
+            !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ThemisConfigurationException(
+                $"Model artifact '{artifact}' SHA-256 '{actualHash}' does not match the configured trust-policy digest.");
+        }
+        return actualHash;
+    }
+
+    private static string ReadHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 
     private static InferenceArtifactManifest RewriteManifestPaths(

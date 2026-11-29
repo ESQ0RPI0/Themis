@@ -62,7 +62,8 @@ public static class ThemisServiceCollectionExtensions
                 IncludeFileNames = options.HuggingFaceIncludeFileNames,
                 ExcludeFileNames = options.HuggingFaceExcludeFileNames,
                 IncludeExtensions = options.HuggingFaceIncludeExtensions,
-                ExcludeExtensions = options.HuggingFaceExcludeExtensions
+                ExcludeExtensions = options.HuggingFaceExcludeExtensions,
+                TrustPolicy = options.ModelArtifactTrustPolicy
             };
 
             return new HuggingFaceModelArtifactSource(

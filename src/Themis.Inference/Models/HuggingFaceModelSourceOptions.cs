@@ -1,3 +1,5 @@
+using Themis.Core;
+
 namespace Themis.Inference.Models;
 
 /// <summary>Configures Hugging Face Hub model acquisition.</summary>
@@ -23,4 +25,7 @@ internal sealed class HuggingFaceModelSourceOptions
 
     /// <summary>Gets file extensions excluded from acquired bundles.</summary>
     public IReadOnlyList<string> ExcludeExtensions { get; init; } = [];
+
+    /// <summary>Gets optional host-owned integrity requirements for acquired artifacts.</summary>
+    public ModelArtifactTrustPolicy? TrustPolicy { get; init; }
 }
