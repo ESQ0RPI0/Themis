@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: Icons for projects added; README prepared for release; Verdict and SKILLs updated <!-- commit:3829b16ad46a941c8e75b0ebe18066db4f3e9d00 -->
+
 - [RELEASE] #patch: Docs updated and changes in trust policy integration for HuggingFace models <!-- commit:9f53171e356e0cfe64ff7a59a9c01976f41bb47a -->
 - [RELEASE] #minor: Decison request instructions and data separation for Maf and Foundry <!-- commit:c2abe2b341112099514deec26a288499ce9191b0 -->
 - #minor: Decision evaluation grading added <!-- commit:29e5e1ef1f6ff655c3a5eb13d0ab602623ba98f6 -->
