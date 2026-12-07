@@ -2,7 +2,7 @@
   <PropertyGroup Condition="'$(ThemisNuGetPackage)' == 'true'">
     <IsPackable>true</IsPackable>
     <PackageId>$(MSBuildProjectName)</PackageId>
-    <Version>4.9.0</Version>
+    <Version>4.9.1</Version>
     <Authors>Themis contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/ESQ0RPI0/Themis</PackageProjectUrl>

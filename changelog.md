@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch: Increase Themis icon width to 256px <!-- commit:cfcd061339adf4c07b31641a99c5023fa8a7a2ab -->
+
 - [RELEASE] #minor: Icons for projects added; README prepared for release; Verdict and SKILLs updated <!-- commit:3829b16ad46a941c8e75b0ebe18066db4f3e9d00 -->
 
 - [RELEASE] #patch: Docs updated and changes in trust policy integration for HuggingFace models <!-- commit:9f53171e356e0cfe64ff7a59a9c01976f41bb47a -->
