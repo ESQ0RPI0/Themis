@@ -45,6 +45,7 @@
     <ProjectReference Include="..\..\src\Themis.Inference.MIGraphX\Themis.Inference.MIGraphX.csproj" />
     <ProjectReference Include="..\..\modules\Themis.Maf\Themis.Maf.csproj" />
     <ProjectReference Include="..\..\examples\Themis.ModelTools\Themis.ModelTools.csproj" />
+    <ProjectReference Include="..\..\tools\Themis.Verdict.Tool\Themis.Verdict.Tool.csproj" />
     <ProjectReference Include="..\Themis.TestSupport\Themis.TestSupport.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

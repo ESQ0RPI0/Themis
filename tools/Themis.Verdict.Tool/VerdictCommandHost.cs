@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
 
@@ -8,12 +9,21 @@ internal sealed class VerdictCommandHost
 {
     private readonly Dictionary<string, Dictionary<string, IVerdictCommand>> _groups =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly TextWriter _output;
+    private readonly TextWriter _error;
 
     /// <summary>Creates a host from the commands included in this tool.</summary>
     /// <param name="commands">Commands registered by the executable.</param>
-    internal VerdictCommandHost(IEnumerable<IVerdictCommand> commands)
+    /// <param name="output">Optional standard output writer; defaults to <see cref="Console.Out"/>.</param>
+    /// <param name="error">Optional standard error writer; defaults to <see cref="Console.Error"/>.</param>
+    internal VerdictCommandHost(
+        IEnumerable<IVerdictCommand> commands,
+        TextWriter? output = null,
+        TextWriter? error = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
+        _output = output ?? Console.Out;
+        _error = error ?? Console.Error;
         foreach (var command in commands)
         {
             ArgumentNullException.ThrowIfNull(command);
@@ -39,9 +49,15 @@ internal sealed class VerdictCommandHost
             return 0;
         }
 
+        if (args.Length == 1 && IsVersion(args[0]))
+        {
+            _output.WriteLine($"Themis Verdict {GetToolVersion()}");
+            return 0;
+        }
+
         if (!_groups.TryGetValue(args[0], out var group))
         {
-            Console.Error.WriteLine($"Unknown command group '{args[0]}'.");
+            _error.WriteLine($"Unknown command group '{args[0]}'.");
             PrintRootUsage();
             return 2;
         }
@@ -54,7 +70,7 @@ internal sealed class VerdictCommandHost
 
         if (!group.TryGetValue(args[1], out var command))
         {
-            Console.Error.WriteLine($"Unknown command '{args[0]} {args[1]}'.");
+            _error.WriteLine($"Unknown command '{args[0]} {args[1]}'.");
             PrintGroupUsage(args[0], group);
             return 2;
         }
@@ -71,7 +87,7 @@ internal sealed class VerdictCommandHost
         }
         catch (OperationCanceledException)
         {
-            Console.Error.WriteLine("Operation cancelled.");
+            _error.WriteLine("Operation cancelled.");
             return 130;
         }
         catch (Exception exception) when (exception is
@@ -86,39 +102,41 @@ internal sealed class VerdictCommandHost
             NotSupportedException or
             OnnxRuntimeException)
         {
-            Console.Error.WriteLine($"Error: {exception.Message}");
+            _error.WriteLine($"Error: {exception.Message}");
             return 1;
         }
     }
 
     private void PrintRootUsage()
     {
-        Console.WriteLine("""
+        _output.WriteLine("""
             Themis Verdict
 
             Usage:
               themis-verdict <group> <command> [options]
+              themis-verdict --version
+              themis-verdict --help
 
             Groups:
             """);
         foreach (var (groupName, commands) in _groups.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
         {
-            Console.WriteLine($"  {groupName}");
+            _output.WriteLine($"  {groupName}");
             foreach (var command in commands.Values.OrderBy(static item => item.Name, StringComparer.Ordinal))
-                Console.WriteLine($"    {command.Name,-12} {command.Description}");
+                _output.WriteLine($"    {command.Name,-12} {command.Description}");
         }
     }
 
-    private static void PrintGroupUsage(string groupName, IReadOnlyDictionary<string, IVerdictCommand> commands)
+    private void PrintGroupUsage(string groupName, IReadOnlyDictionary<string, IVerdictCommand> commands)
     {
-        Console.WriteLine($"Themis Verdict {groupName} commands:");
+        _output.WriteLine($"Themis Verdict {groupName} commands:");
         foreach (var command in commands.Values.OrderBy(static item => item.Name, StringComparer.Ordinal))
-            Console.WriteLine($"  {command.Name,-12} {command.Description}");
-        Console.WriteLine($"Use 'themis-verdict {groupName} <command> --help' for command options.");
+            _output.WriteLine($"  {command.Name,-12} {command.Description}");
+        _output.WriteLine($"Use 'themis-verdict {groupName} <command> --help' for command options.");
     }
 
-    private static void PrintCommandUsage(IVerdictCommand command) =>
-        Console.WriteLine($"""
+    private void PrintCommandUsage(IVerdictCommand command) =>
+        _output.WriteLine($"""
             {command.Description}
 
             Usage:
@@ -127,4 +145,24 @@ internal sealed class VerdictCommandHost
 
     private static bool IsHelp(string value) =>
         value is "--help" or "-h" or "help";
+
+    private static bool IsVersion(string value) =>
+        value is "--version" or "-v";
+
+    /// <summary>Gets the tool version from assembly metadata without build metadata suffixes.</summary>
+    /// <returns>The semantic version string.</returns>
+    internal static string GetToolVersion()
+    {
+        var assembly = typeof(VerdictCommandHost).Assembly;
+        var informational = assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            var plusIndex = informational.IndexOf('+', StringComparison.Ordinal);
+            return plusIndex >= 0 ? informational[..plusIndex] : informational;
+        }
+
+        return assembly.GetName().Version?.ToString() ?? "0.0.0";
+    }
 }

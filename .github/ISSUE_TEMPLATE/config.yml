@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability report
+    url: https://github.com/ESQ0RPI0/Themis/blob/master/SECURITY.md
+    about: Please do not report security vulnerabilities in public issues. Follow SECURITY.md instead.

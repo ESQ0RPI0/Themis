@@ -9,8 +9,13 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>themis-verdict</ToolCommandName>
     <Description>Command-line evaluation and diagnostics for Themis decision inference.</Description>
+    <ThemisPackageIconFile>$(MSBuildThisFileDirectory)..\..\assets\images\themis-verdict-icon.png</ThemisPackageIconFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Themis.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Themis.Evaluation\Themis.Evaluation.csproj" />

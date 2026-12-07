@@ -1,32 +1,43 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ESQ0RPI0/Themis/master/assets/images/themis-verdict-icon.png" alt="Themis Verdict" width="96" />
+</p>
+
 # Themis Verdict
 
-Verdict is Themis' installable .NET command-line utility for decision
-evaluation, bundle diagnostics, and related operational commands. Its commands
-are grouped by task so new built-in capabilities can be added without turning
-the tool into a collection of unrelated executables. The current commands use
-local ONNX bundles and do not send evaluation data to a service.
+**Verdict** (`themis-verdict`) is Themis' installable .NET 10 CLI for checking local ONNX bundles and evaluating decision quality against confirmed outcomes — locally, offline, and ready to drop into CI.
 
-After publication, install it globally:
+## Install
+
+Install globally:
 
 ```powershell
 dotnet tool install --global Themis.Verdict.Tool
 ```
 
-Or install it in a repository-local tool manifest:
+Or pin it in a repository-local tool manifest (invoke commands with `dotnet tool run themis-verdict -- ...`):
 
 ```powershell
 dotnet new tool-manifest
 dotnet tool install Themis.Verdict.Tool
 ```
 
-Prepare a JSONL dataset with one version 1 evaluation case per line. Each case
-contains the inference `state`, `centralQuestion`, typed `questions`, and
-human-confirmed `confirmedAnswers`. The repository's
-[synthetic dataset](https://github.com/ESQ0RPI0/Themis/blob/master/examples/Themis.ModelTools/evaluation.synthetic.jsonl)
-shows choice, score, and noul examples. Replace those synthetic examples with
-representative, reviewed outcomes from your own workload.
+Check your installed version anytime with `themis-verdict --version`.
 
-Run a confirmed-outcome evaluation:
+## Quick smoke check (`diagnose bundle`)
+
+Verify that a prepared ONNX bundle loads cleanly and returns valid `choice`, `score`, and `noul` answers:
+
+```powershell
+themis-verdict diagnose bundle --bundle .\models\support-triage
+```
+
+This is a fast sanity check for bundle structure and inference wiring — not a model-quality benchmark.
+
+## Evaluate against confirmed cases (`evaluate decision`)
+
+Prepare a JSONL dataset (one version 1 case per line with `state`, `centralQuestion`, `questions`, and `confirmedAnswers`). See the
+[synthetic example dataset](https://github.com/ESQ0RPI0/Themis/blob/master/examples/Themis.ModelTools/evaluation.synthetic.jsonl)
+for the exact shape, then replace it with real reviewed cases from your own workload.
 
 ```powershell
 themis-verdict evaluate decision `
@@ -36,33 +47,38 @@ themis-verdict evaluate decision `
   --report .\out\evaluation-report.json
 ```
 
-For a quick bundle and inference diagnostic, run:
+The summary reports accuracy, Brier score, expected calibration error (ECE), latency (`p50`/`p95`), throughput, confidence coverage, and **correctness-aware coverage** (which excludes confident wrong answers). Omit `--report` to print both the summary and full JSON report to stdout.
+
+## CI quality gates
+
+Add optional thresholds to fail a build when model quality regresses:
 
 ```powershell
-themis-verdict diagnose bundle --bundle .\models\support-triage
+themis-verdict evaluate decision `
+  --bundle .\models\support-triage `
+  --dataset .\data\confirmed-cases.jsonl `
+  --threshold 0.75 `
+  --min-accuracy 0.85 `
+  --min-coverage 0.70 `
+  --max-failures 0
 ```
 
-This validates the bundle artifacts and runs one typed inference request,
-checking that choice, score, and noul answers are returned. It is a smoke
-diagnostic, not a model-quality evaluation.
+- `--min-accuracy <0..1>` — fails if any evaluated question drops below this accuracy.
+- `--min-coverage <0..1>` — fails if `correctnessAwareCoverage` drops below this value.
+- `--max-failures <n>` — fails if provider or mapping failures exceed `n`.
 
-For a repository-local installation, invoke the same command with
-`dotnet tool run themis-verdict --` before `evaluate` or `diagnose`.
+### Exit codes
 
-The bundle must be a prepared Themis ONNX bundle. `--model` optionally
-overrides the model identifier in its manifest. The default threshold is `0.5`.
-If `--report` is omitted, the tool writes the human-readable summary and full
-JSON report to standard output. Reports include accuracy/confusion counts,
-probability-based Brier scores and expected calibration error where supported,
-confidence-based coverage/review counts, latency, throughput, usage, and
-failures.
+| Code | Meaning |
+| --- | --- |
+| `0` | Success (all configured gates passed) |
+| `1` | Runtime, bundle, dataset, or inference error |
+| `2` | Invalid command or CLI usage |
+| `3` | Evaluation completed, but one or more CI quality gates failed |
+| `130` | Cancelled (`Ctrl+C`) |
 
-The tool requires the .NET 10 runtime. Its current built-in commands directly
-create the ONNX provider; applications evaluating or diagnosing other
-providers can use Themis' APIs and pass their own
-`IDecisionInferenceProvider`. Command handlers are currently internal; no
-third-party CLI plugin contract is promised.
+## Scope and limits
 
-Evaluation results characterize only the supplied dataset. Synthetic fixtures
-help check input formats and metric behavior; they do not establish general
-model accuracy or calibration.
+- Requires the .NET 10 runtime and a prepared Themis ONNX bundle (`--model` optionally overrides the manifest `modelId`; default `--threshold` is `0.5`).
+- Built-in commands run local ONNX only and never send data over the network. To evaluate Ollama, remote HTTP/gRPC, or custom providers, use `Themis.Evaluation` directly in code.
+- Evaluation metrics only describe the dataset you supplied — synthetic fixtures validate format and plumbing, not real-world accuracy.

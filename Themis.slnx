@@ -38,7 +38,7 @@
     <Project Path="src/Themis.Inference.Remote.Rpc/Themis.Inference.Remote.Rpc.csproj" />
   </Folder>
   <Folder Name="/support/">
-    <File Path="README_AI.md" />
+    <File Path="supports/README_AI.md" />
     <Project Path="supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj" />
   </Folder>
   <Folder Name="/tests/">

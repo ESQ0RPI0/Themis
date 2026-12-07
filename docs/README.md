@@ -1,37 +1,32 @@
 # Themis documentation
 
-Start with the [main README](../README.md) for a brief introduction and quick
-start. Use this index to find package-specific guidance and deeper reference
-material.
+New to Themis? Start with the [main README](../README.md) for the quick overview. Everything deeper lives here.
 
 ## Guides
 
-| Topic | Guide |
+| What you're looking for | Guide |
 | --- | --- |
-| Package selection and source project links | [Package catalog and runtime support](packages.md) |
-| GPU/NPU integrations and validation status | [GPU and accelerator support](gpu-accelerator-support.md) |
-| Model setup, providers, and bundle preparation | [Model configuration and providers](configuration.md) |
-| Microsoft Agent Framework, batching, typed schemas, escalation, and provider lifecycle | [Decision inference integrations](inference.md) |
-| Offline evaluation and JSONL datasets | [Themis.Evaluation](../src/Themis.Evaluation/README.md) |
-| Test commands, provider conformance, and hardware/model integrations | [Testing](testing.md) |
-| Framework support, compatibility, and migration | [Versioning and compatibility](versioning-and-compatibility.md) |
-| NuGet release directives and publishing setup | [Release process](release-process.md) |
-| Structured events and logging setup | [Logging and diagnostics](logging-and-diagnostics.md) |
-| Installing portable agent skills | [Agent skills](agent-skills.md) |
-| License terms and external model assets | [Licensing](licensing.md) |
+| Which NuGet package to install and what's stable vs. preview | [Package catalog and runtime support](packages.md) |
+| Model paths, Hugging Face downloads, and provider setup | [Model configuration and providers](configuration.md) |
+| Typed schemas, batching, confidence escalation, lifecycle, and MAF | [Decision inference integrations](inference.md) |
+| GPU/NPU providers and what has actually been validated on hardware | [GPU and accelerator support](gpu-accelerator-support.md) |
+| Offline JSONL evaluation in code | [Themis.Evaluation](../src/Themis.Evaluation/README.md) |
+| CLI evaluation, CI quality gates, and bundle diagnostics | [Themis Verdict](../tools/Themis.Verdict.Tool/README.md) |
+| Portable coding-agent skills | [Agent skills](agent-skills.md) |
+| Running tests and hardware/model integration suites | [Testing](testing.md) |
+| Supported .NET targets, dependencies, and upgrades | [Versioning and compatibility](versioning-and-compatibility.md) |
+| Commit directives and NuGet publishing | [Release process](release-process.md) |
+| Structured logging and OpenTelemetry | [Logging and diagnostics](logging-and-diagnostics.md) |
+| License terms and third-party model assets | [Licensing](licensing.md) |
 
-## Source layout
+## Repository layout
 
-The source projects are grouped by their role; they remain in their current
-directories so project references, package layout, and build paths stay stable.
-
-- `src/Themis` is the primary application package and ONNX composition entry point.
-- `src/Themis.Core` and `src/Themis.Common` contain routing and decision contracts.
-- `src/Themis.Inference` contains inference abstractions and ONNX/model-artifact
-  functionality.
-- `src/Themis.Inference.*` contains optional provider integrations. The package
-  catalog links to the README for each project that has one.
-- `modules/Themis.Maf` provides Microsoft Agent Framework integration.
-- `examples/Themis.ModelTools` and `examples/Themis.ModelTools.WinML` provide
-  model preparation and diagnostics tools.
-- `supports/skills` contains content-only agent skills.
+- `src/Themis` — default application entry point (`AddThemis`) with ONNX wired in.
+- `src/Themis.Core` and `src/Themis.Common` — routing, schemas, lifecycle, escalation, and shared decision contracts.
+- `src/Themis.Inference` — ONNX provider, artifact validation, and model packing.
+- `src/Themis.Inference.*` — optional runtime, remote, and accelerator providers.
+- `src/Themis.Evaluation` — offline evaluation engine for confirmed JSONL cases.
+- `tools/Themis.Verdict.Tool` — installable `themis-verdict` CLI.
+- `modules/Themis.Maf` — Microsoft Agent Framework integration.
+- `supports/skills` — content-only `Themis.Ai.Skills` package and portable `SKILL.md` prompts.
+- `examples/Themis.ModelTools` and `examples/Themis.ModelTools.WinML` — repository-only CLIs for packing and local diagnostics.

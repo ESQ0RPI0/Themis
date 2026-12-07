@@ -1,93 +1,58 @@
 # Themis.Inference.Gguf
 
-`Themis.Inference.Gguf` is an optional .NET 10 package for RLCD GGUF decision
-inference and model packing. It does not contain model weights, start the
-llama.cpp embeddings server, or add ONNX Runtime dependencies.
+`Themis.Inference.Gguf` runs RLCD GGUF decision inference and GGUF model packing on .NET 10 — without ONNX Runtime dependencies. It pairs a GGUF backbone served by an external `llama.cpp` embeddings server with a local safetensors decision head running in-process.
 
-Install it when using the extracted APIs:
+> Themis does not bundle weights or start `llama-server` for you; your host manages the external embeddings server.
 
 ```powershell
 dotnet add package Themis.Inference.Gguf
 ```
 
-Applications using GGUF functionality should reference this package directly
-and use `Themis.Inference.Gguf.Runtime`. The main `Themis.Inference` package no
-longer carries a transitive GGUF dependency.
+## Quick start
 
-## RLCD GGUF decisions
-
-Register the decision router and provider directly when using GGUF without the
-default ONNX services:
+Register the router from `Themis.Core` and point this provider at your prepared GGUF bundle and `llama-server` embeddings endpoint:
 
 ```csharp
 using Themis.Core;
 using Themis.Core.Extensions;
 using Themis.Inference.Gguf.Runtime;
 
-services.AddThemisDecisionRouter(new DecisionRouterOptions("laya-production")
+services.AddThemisDecisionRouter(new DecisionRouterOptions("decision-model")
 {
     RouteUnspecifiedRequestsToDefaultModel = true
 });
 services.AddThemisRlcdGgufDecisionInference(options =>
 {
-    options.BundleDirectory = @"C:\models\laya-gguf";
+    options.BundleDirectory = @"C:\models\my-gguf-bundle";
     options.EmbeddingsEndpoint = new Uri("http://localhost:8080/embedding");
 });
 ```
 
-The bundle contains the GGUF backbone and local RLCD decision head. The
-external llama.cpp server must expose embeddings for the same backbone; Themis
-does not start or configure that server. The built-in clients disable automatic
-HTTP redirects so embedding requests containing prepared token inputs are not
-replayed to another origin. Keep the endpoint and bundle path in trusted
-administrator configuration.
+Automatic HTTP redirects are disabled so token inputs aren't silently replayed to another origin. Keep both the bundle path and endpoint in host configuration.
 
-The built-in RLCD preprocessing and decision-head implementation stays
-internal. To replace it while retaining the default GGUF provider, implement
-`IRlcdGgufDecisionContractFactory` and `IRlcdGgufDecisionContract`, then
-register the factory:
+## Packing an unprepared local folder
 
-```csharp
-services.AddThemisRlcdGgufDecisionContractFactory<MyDecisionContractFactory>();
-```
-
-For a custom `contractType`, the manifest can omit the built-in decision-head,
-tokenizer, configuration files, and head dimensions. Put contract-specific
-fields in the manifest's `CustomMetadata` (unknown JSON properties) and
-validate them in the factory's `ValidateManifest` method. The shared loader
-still validates schema version 1, the `llama.cpp-embeddings` runtime, the
-backbone file, declared artifact paths, and checksums. Artifact paths must stay
-inside the bundle and cannot resolve through filesystem links to an external
-file. Changing those bundle or runtime boundaries requires a custom
-provider/loader.
-
-The provider passes the selected contract a public `IGgufEmbeddingClient`.
-Register `IGgufEmbeddingClient` with
-`AddThemisGgufEmbeddingClient<TClient>()` to replace the default llama.cpp
-HTTP transport. This allows custom request and answer semantics without
-replacing the default provider lifecycle or embedding boundary.
-
-For an unprepared local folder, packing can be opted into during registration.
-The GGUF package requires the model, decision-head, tokenizer, and config
-filenames, so supply their defaults once through the registration overload
-rather than creating a `ModelPackRequest` for each run:
+If your folder has the GGUF backbone, safetensors head, tokenizer, and config files without a `manifest.json` yet, opt into packing explicitly and provide the filenames:
 
 ```csharp
 services.AddThemisRlcdGgufDecisionInference(
     options =>
     {
-        options.BundleDirectory = @"C:\models\laya-gguf";
+        options.BundleDirectory = @"C:\models\my-gguf-bundle";
         options.PackOnMissingManifest = true;
     },
     packer =>
     {
-        packer.DefaultModelFile = "laya-Q8_0.gguf";
-        packer.DefaultHeadFile = "laya-head.safetensors";
+        packer.DefaultModelFile = "model-Q8_0.gguf";
+        packer.DefaultHeadFile = "decision-head.safetensors";
         packer.DefaultTokenizerFile = "tokenizer.json";
         packer.DefaultConfigFile = "rl_agent_config.json";
     });
 ```
 
-Packing remains disabled unless `PackOnMissingManifest` is set. Remote model
-downloads additionally require `AllowModelDownloads = true`; downloads remain
-disabled by default.
+Packing is off by default (`PackOnMissingManifest = false`), and remote downloads stay disabled unless `AllowModelDownloads = true` is also set.
+
+## Customizing contracts or embedding transport
+
+- **Custom decision head/preprocessing**: implement `IRlcdGgufDecisionContractFactory` and `IRlcdGgufDecisionContract`, then register with `services.AddThemisRlcdGgufDecisionContractFactory<MyFactory>()`. Put contract-specific fields in `manifest.CustomMetadata` and validate them in `ValidateManifest`; the shared loader still checks schema v1, `llama.cpp-embeddings`, declared paths, symlinks/traversal, and checksums.
+- **Custom embedding client**: register `services.AddThemisGgufEmbeddingClient<MyClient>()` to replace the default `llama.cpp` HTTP transport while keeping the provider lifecycle intact.

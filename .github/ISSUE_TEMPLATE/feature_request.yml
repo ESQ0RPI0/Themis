@@ -1,0 +1,21 @@
+name: Feature request
+description: Propose a new capability, provider integration, or improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What are you trying to do with Themis, and where does the current API or tooling fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Share your preferred API, CLI command, or workflow (if you have one in mind).
+  - type: textarea
+    id: scope
+    attributes:
+      label: Compatibility and constraints
+      description: Note target frameworks, OS/hardware constraints, or provider/model requirements if relevant.

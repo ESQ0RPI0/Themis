@@ -9,7 +9,7 @@ manifest model ID:
 ```csharp
 services.AddThemis(options =>
 {
-    options.ModelBundleDirectory = @"E:\models\mattepiu-laya-onnx";
+    options.ModelBundleDirectory = @"C:\models\mattepiu-laya-onnx";
     options.Rlcd.PromptAndOptionsTokenBudget = 160;
     options.Rlcd.MaximumTokensPerOption = 40;
 });
@@ -509,7 +509,7 @@ valid ONNX distributions but are not Themis bundles because they do not contain
 `manifest.json`. Prepare one once with the C# tool:
 
 ```powershell
-$env:THEMIS_MODEL_PATH = 'E:\HuggingFaceModels'
+$env:THEMIS_MODEL_PATH = 'C:\models'
 dotnet run --project .\examples\Themis.ModelTools -- pack `
   --source https://huggingface.co/Mattepiu/laya-onnx/tree/a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44 `
   --model-file laya.onnx `

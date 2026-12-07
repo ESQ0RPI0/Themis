@@ -1,59 +1,26 @@
 # Themis.Inference.QNN
 
-`Themis.Inference.QNN` adds an optional Qualcomm QNN NPU selection policy for
-Themis ONNX inference. It reuses the Windows ML execution-provider catalog and
-the existing ONNX model and typed-answer contracts; it does not include QNN
-native binaries or model weights. The package is distributed through the
-NuGet prerelease channel with a `-preview` version suffix.
+> **Preview (`-preview`)**: This package has **not** been validated on Qualcomm NPU hardware yet. Package restore and provider registration are not a hardware support claim.
 
-Register the package with a Windows-targeted application:
+`Themis.Inference.QNN` adds Qualcomm QNN NPU selection on top of Windows ML for Themis ONNX inference. It contains only Themis registration and device-selection logic — no QNN native binaries or model weights.
+
+## Quick start
 
 ```csharp
-services.AddThemis(options => options.Model = "laya-production");
+services.AddThemis(options => options.Model = "your-model-id");
 services.AddThemisQNN();
 ```
 
-The default configuration requires `QNNExecutionProvider` on an NPU and fails
-instead of falling back to CPU or selecting the QNN GPU device. Pass an
-`InferenceRuntimeConfiguration` with a different required provider only when
-that behavior is intentional. When a custom configuration omits
-`RequiredExecutionProviderName`, the extension preserves its other settings
-and still requires QNN.
+By default, this requires `QNNExecutionProvider` on an NPU and fails rather than falling back to CPU or selecting a QNN GPU device. If you pass a custom `InferenceRuntimeConfiguration` without `RequiredExecutionProviderName`, QNN stays required while your other settings are preserved.
 
-The application must target `net10.0-windows10.0.18362.0` or later and run on
-a compatible Windows 11 24H2+ device. Microsoft's current Windows ML
-requirements list Snapdragon X Elite and X Plus devices with a Qualcomm
-Hexagon NPU driver version 30.0.140.0 or later. Windows ML dynamically
-installs and registers certified providers; actual availability depends on
-the OS, device, driver, and provider catalog. Verify the current requirements
-before deployment.
+## Requirements & validation status
 
-The package contains Themis registration and device-selection code only. QNN
-provider licensing and model/operator compatibility remain separate
-requirements. This repository has not validated QNN inference or NPU profile
-placement on Qualcomm hardware; registration and package restore are not a
-support claim. Review the current
-[Windows ML third-party notices](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/third-party-notices)
-and QNN license terms before deployment.
+- **Target**: `net10.0-windows10.0.18362.0` (or later), native `win-arm64`, Windows 11 24H2+ (build 26100+).
+- **Expected hardware (unvalidated)**: Snapdragon X Elite (`X1E`) or X Plus (`X1P`) with Qualcomm Hexagon NPU driver `30.0.140.0+`. Windows ML (`Microsoft.Windows.AI.MachineLearning` 2.4.89, ONNX Runtime 1.31.0) dynamically installs and registers certified providers depending on OS, device, driver, and catalog availability.
+- **Test baseline**: pinned `Mattepiu/laya-onnx` bundle (`a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`) with choice, score, and noul questions in a single request — not yet validated on QNN hardware.
+- **Licensing**: review [Windows ML third-party notices](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/third-party-notices) and QNN terms before deployment.
 
-## Initial hardware-validation target
-
-The first validation target is Windows 11 version 24H2 or later (minimum
-build 26100), using
-`net10.0-windows10.0.18362.0` and a native `win-arm64` consumer. The Themis
-package uses Windows ML `Microsoft.Windows.AI.MachineLearning` 2.4.89 and
-ONNX Runtime 1.31.0. The expected device is a Snapdragon X Elite (X1E) or
-X Plus (X1P) with a Qualcomm Hexagon NPU and driver 30.0.140.0 or later.
-Windows ML downloads and registers the certified provider; these are test
-assumptions, not a device-compatibility guarantee.
-
-The representative model is the pinned `Mattepiu/laya-onnx` test bundle at
-revision `a7f385bd51d35f5cbeb88e8bc4f0c7e7c0f24c44`. The request contains
-choice, score, and noul questions in one decision request; sequence length
-and question batching follow the bundle manifest. Neither this model/provider
-combination nor its NPU profile placement has been validated by Themis.
-
-References:
+## References
 
 - [Windows ML supported execution providers](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers)
 - [Register Windows ML execution providers](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/register-execution-providers)

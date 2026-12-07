@@ -1,15 +1,10 @@
 # Themis.Inference.Remote.Jev
 
-This optional package provides Jev/TypeSafe AI endpoint and API-key defaults
-for `Themis.Inference.Remote.SystemOne`. Standard System One request mapping,
-answer validation, and typed-answer semantics are implemented by the provider-
-neutral package; HTTP lifecycle and policy use the shared remote transport.
-The package does not depend on Jev.Net or another Jev client library.
+`Themis.Inference.Remote.Jev` wraps `Themis.Inference.Remote.SystemOne` with Jev / TypeSafe AI endpoint and API-key defaults (no external `Jev.Net` dependency required).
 
-## Registration
+## Quick start (environment variable auth)
 
 ```csharp
-using Microsoft.Extensions.DependencyInjection;
 using Themis.Core;
 using Themis.Core.Extensions;
 using Themis.Inference.Remote.Jev;
@@ -22,22 +17,15 @@ services.AddThemisDecisionRouter(new DecisionRouterOptions("jev-latest")
 });
 ```
 
-By default, the registration uses `https://api.typesafe.ai/` and reads the
-Bearer API key from `TYPESAFE_API_KEY`. Pass another environment-variable name
-to `AddThemisJevDefaultDecisionInference("MY_JEV_API_KEY")`. A missing or
-invalid key raises `ThemisConfigurationException` immediately when the
-registration method is called. `AddThemisJevDecisionInference` also checks
-`TYPESAFE_API_KEY` by default, before registering the shared HTTP provider.
+By default, this targets `https://api.typesafe.ai/` and eagerly reads `TYPESAFE_API_KEY` at registration time (throwing `ThemisConfigurationException` immediately if missing or invalid). Pass another env var name to `AddThemisJevDefaultDecisionInference("MY_JEV_API_KEY")` if needed.
 
-For host-managed secrets or complete control over client creation, use
-`AddThemisJevDecisionInference` and provide an `HttpClient` configuration
-callback. Pass `apiKeyEnvironmentVariableName: null` when the callback supplies
-authorization itself:
+## Host-managed secrets
+
+If your API key comes from `IConfiguration`, Key Vault, or a custom handler, pass `apiKeyEnvironmentVariableName: null` and configure `HttpClient` yourself:
 
 ```csharp
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Themis.Common.Exceptions;
 using Themis.Inference.Remote.Jev;
 
@@ -53,24 +41,8 @@ services.AddThemisJevDecisionInference((serviceProvider, client) =>
 }, apiKeyEnvironmentVariableName: null);
 ```
 
-This callback owns the HTTP client configuration; set the base address and
-authentication there. Both registration methods return an `IHttpClientBuilder`
-for additional configuration and message handlers.
+## Notes
 
-The shared adapter sends `POST /v1/systemone`; the selected router model is
-sent as the System One model value. For another System One service, use
-[`Themis.Inference.Remote.SystemOne`](../Themis.Inference.Remote.SystemOne/README.md)
-directly and configure its endpoint and authentication through the HTTP client.
-
-The returned `IHttpClientBuilder` can override the default base address and
-configure timeout, proxy, redirects, resilience, or host-managed caching and
-replay. Retries are not added by this adapter; configure them in the host's
-HTTP pipeline and account for their effect on duplicate requests. Cache policy,
-keys, TTL, and invalidation remain application-owned. Avoid logging request
-bodies where decision state is sensitive.
-
-The adapter preserves caller cancellation and transport exceptions. Non-2xx
-responses are raised as `HttpRequestException`; malformed successful response
-content is raised as `InvalidDataException`. The service requires a nonempty
-question set after mapping, choice criteria with at least two labels, and score
-criteria with at least two levels.
+- Sends `POST /v1/systemone` using the routed model ID. For any non-Jev System One server, use [`Themis.Inference.Remote.SystemOne`](https://github.com/ESQ0RPI0/Themis/blob/master/src/Themis.Inference.Remote.SystemOne/README.md) directly.
+- Retries, caching, timeouts, and logging belong on the returned `IHttpClientBuilder` (avoid logging raw request bodies when state contains sensitive data).
+- Non-2xx responses throw `HttpRequestException`; malformed 2xx payloads throw `InvalidDataException`; cancellation propagates unchanged. Choice criteria need at least 2 labels and score criteria need at least 2 levels.

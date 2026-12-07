@@ -1,30 +1,23 @@
+<p align="center">
+  <img src="assets/images/themis-icon.png" alt="Themis" width="112" />
+</p>
+
 # Themis
 
-An application often needs a decision it can act on—not another paragraph of
-model-generated text. It may need to route a support ticket, choose an option,
-or score a result, then pass that answer through ordinary .NET code.
+Most applications don't actually need another paragraph of model-generated text. They need a clear decision they can act on in ordinary C# code — route a support ticket, pick an option, score a candidate, or answer yes/no with confidence.
 
-Themis is a .NET 10 library for that boundary: your application sends context and
-typed questions to an inference provider, and receives structured answers
-instead of having to parse free-form text. Themis handles decision contracts,
-routing, and model execution; your application keeps control of its data,
-business rules, and next steps.
+**Themis** is a .NET 10 library for that boundary. You pass your application state and typed questions to an inference provider, and you get back strongly typed answers (`Choice`, `Score`, `Noul`) instead of regex-parsing free-form text. Your application stays in charge of its data, business rules, and what happens next.
 
-For decisions, Themis runs a prepared, compatible ONNX model by default. It also
-supports an optional RLCD GGUF bundle through an external llama.cpp embeddings
-server. `Themis.Inference.Gguf` provides RLCD decision inference and GGUF model
-packing; it does not provide conversational generation. Use a separate chat
-library when an application needs general text or tool generation. The optional
-`Themis.Inference.OpenVINO` package adds ONNX Runtime's OpenVINO plugin for Intel
-accelerators. Themis does not train models or include model weights in its NuGet
-packages; model files and their licenses remain separate.
+## What Themis runs (and what it doesn't)
 
-**RLCD** (Reinforcement Learning for Calibrated Decisions) is a model-training
-approach for calibrated decisions, separate from Themis. Themis provides
-inference and does not implement RLCD training. See the
-[RLCD paper](https://arxiv.org/abs/2609.29429) for the method.
+- **Local ONNX by default**: runs a prepared, compatible ONNX bundle in-process.
+- **Pluggable backends**: also works with Ollama's System One API, remote HTTP/gRPC/System One/Jev services, Foundry, RLCD GGUF (via an external `llama-server`), or your own `IDecisionInferenceProvider`.
+- **No conversational chat**: Themis is focused on typed decisions. If you need general chat or tool calling, use your preferred chat library alongside it.
+- **No bundled weights or training**: Themis does not train models or ship weights in its NuGet packages. Model files and their licenses stay under your control.
 
-## Get started
+> **Note on RLCD**: *Reinforcement Learning for Calibrated Decisions* (RLCD) is a model-training method ([arXiv:2609.29429](https://arxiv.org/abs/2609.29429)), separate from Themis. Themis runs inference; it does not implement RLCD training.
+
+## Quick start
 
 Install the main package:
 
@@ -32,7 +25,7 @@ Install the main package:
 dotnet add package Themis
 ```
 
-Then point the service registration at a prepared Themis-compatible ONNX bundle:
+Point it at a prepared Themis-compatible ONNX bundle:
 
 ```csharp
 services.AddThemis(options =>
@@ -41,31 +34,26 @@ services.AddThemis(options =>
 });
 ```
 
-The bundle must already contain the model, tokenizer, and Themis manifest;
-Themis does not download or prepare a model in this configuration. See the
-[model configuration guide](docs/configuration.md#configure-a-model) for local
-paths and download options, or the
-[ModelTools guide](examples/Themis.ModelTools/README.md) to prepare a supported
-bundle. Themis focuses on typed decisions rather than general chat generation;
-use the provider package of your choice for conversational tasks.
+That directory should already contain the model, tokenizer, and `manifest.json` — by default, Themis won't download or modify files behind your back.
+
+- Need to configure local paths, Hugging Face downloads, or non-ONNX providers? See [Model configuration and providers](docs/configuration.md#configure-a-model).
+- Need to prepare a bundle from source files? See [ModelTools](examples/Themis.ModelTools/README.md).
+- Want to evaluate a bundle against confirmed cases or run a quick smoke check? Install [`Themis Verdict`](tools/Themis.Verdict.Tool/README.md) (`dotnet tool install --global Themis.Verdict.Tool`).
+- Using Copilot CLI or Claude Code? Check out [`Themis.Ai.Skills`](supports/skills/Themis.Ai.Skills/README.md) for portable agent skills.
 
 ## Documentation
 
-See the [documentation index](docs/README.md) for a guide to the repository.
-The main guides cover package selection, setup, operations, and compatibility.
+Start with the [documentation index](docs/README.md) or jump straight to a guide:
 
-- [Package catalog and runtime support](docs/packages.md), including links to project guides.
-- [GPU and accelerator support](docs/gpu-accelerator-support.md).
-- [Model configuration and provider setup](docs/configuration.md).
-- [Decision inference integrations and batching](docs/inference.md).
-- [Tests and integrations](docs/testing.md).
-- [Framework support and migration](docs/versioning-and-compatibility.md).
-- [NuGet release process](docs/release-process.md).
-- [Logging and diagnostics](docs/logging-and-diagnostics.md).
-- [Agent skills](docs/agent-skills.md) and [licensing](docs/licensing.md).
+- [Package catalog and runtime support](docs/packages.md) — which package to install and what is stable vs. preview.
+- [Model configuration and providers](docs/configuration.md) — local bundles, remote HTTP/gRPC, Ollama, GGUF, and Foundry.
+- [Decision inference integrations](docs/inference.md) — typed schemas, batching, confidence escalation, lifecycle, and MAF.
+- [GPU and accelerator support](docs/gpu-accelerator-support.md) — Windows ML, OpenVINO, CUDA, TensorRT, MIGraphX, WebGPU, QNN, and Core ML.
+- [Offline evaluation (`Themis.Evaluation`)](src/Themis.Evaluation/README.md) and [Verdict CLI](tools/Themis.Verdict.Tool/README.md).
+- [Agent skills](docs/agent-skills.md) — portable `SKILL.md` guides for coding agents.
+- [Testing](docs/testing.md), [Logging and diagnostics](docs/logging-and-diagnostics.md), [Versioning and compatibility](docs/versioning-and-compatibility.md), [Release process](docs/release-process.md), and [Licensing](docs/licensing.md).
 
-## Support
+## Support and contributing
 
-Report issues in the [Themis issue tracker](https://github.com/ESQ0RPI0/Themis/issues).
-See [CONTRIBUTING.md](CONTRIBUTING.md) for build guidance; report security concerns
-through the private process in [SECURITY.md](SECURITY.md).
+Found a bug or have a question? Open an issue in the [Themis issue tracker](https://github.com/ESQ0RPI0/Themis/issues).
+For build instructions and PR expectations, read [CONTRIBUTING.md](CONTRIBUTING.md). Please report security issues privately using [SECURITY.md](SECURITY.md).

@@ -1,50 +1,49 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ESQ0RPI0/Themis/master/assets/images/themis-skills-icon.png" alt="Themis AI Skills" width="96" />
+</p>
+
 # Themis.Ai.Skills
 
-This content-only NuGet package provides Themis' portable agent skills:
+`Themis.Ai.Skills` is an optional, content-only NuGet package containing Themis' portable coding-agent skills for **Copilot CLI**, **Claude Code**, and other `SKILL.md`-compatible tools.
 
-- `implement-model-packer`
-- `implement-inference-provider`
-- `onnx-cpu-gpu-inference`
-- `solution-quality`
+It has **no runtime assemblies and no dependencies** — you don't need it to run Themis, and adding it won't touch your project or agent configuration automatically.
 
-It contains `SKILL.md` files and their accompanying READMEs. It has no runtime
-assemblies or package dependencies and is not required by the `Themis` runtime
-package. Adding the package to a project makes its content available through
-NuGet; it does not modify project or user agent configuration automatically.
+## Included skills
 
-## Install from NuGet
+| Skill | What it helps your agent do |
+| --- | --- |
+| `integrate-themis` | Wire Themis into a .NET 10 app (`AddThemis`, `IDecisionSchema`, providers, escalation, lifecycle, evaluation). |
+| `implement-inference-provider` | Build a custom `IDecisionInferenceProvider` or ONNX execution-provider integration. |
+| `implement-model-packer` | Implement a custom `IModelPacker` for a new model format or source. |
+| `onnx-cpu-gpu-inference` | Diagnose, implement, and validate .NET ONNX CPU/GPU inference. |
+| `solution-quality` | Keep C# file layout clean and write readable, business-focused tests. |
 
-Add the package to a .NET project to download it into the global NuGet package
-cache:
+## Install and activate
+
+Download the package into your global NuGet cache:
 
 ```powershell
 dotnet add package Themis.Ai.Skills
 ```
 
-The skills are under
-`%USERPROFILE%\.nuget\packages\themis.ai.skills\<version>\contentFiles\any\any\skills`
-on Windows, or
-`$HOME/.nuget/packages/themis.ai.skills/<version>/contentFiles/any/any/skills`
-on Linux and macOS. Select a folder containing `SKILL.md` and install or copy
-that complete folder to the agent's discovery location.
+The skill folders live at:
 
-For Copilot CLI, add a skill directly from its package-cache folder:
+- **Windows**: `%USERPROFILE%\.nuget\packages\themis.ai.skills\<version>\contentFiles\any\any\skills`
+- **Linux / macOS**: `$HOME/.nuget/packages/themis.ai.skills/<version>/contentFiles/any/any/skills`
+
+### Copilot CLI
+
+Add a skill directly from the NuGet cache (replace `<version>` with the installed version):
 
 ```powershell
 $skills = Join-Path $env:USERPROFILE ".nuget\packages\themis.ai.skills\<version>\contentFiles\any\any\skills"
-copilot skill add (Join-Path $skills "onnx-cpu-gpu-inference")
+copilot skill add (Join-Path $skills "integrate-themis")
 ```
 
-Replace `<version>` with the installed package version. Copilot CLI also
-supports project skills in `.github/skills`, `.claude/skills`, and
-`.agents/skills`, and user skills in `~/.copilot/skills` or `~/.agents/skills`.
-After copying a skill into a directory in an active session, reload skills
-using `/skills reload`.
+You can also copy any skill folder into `.github/skills`, `.claude/skills`, or `.agents/skills` (project-level), or `~/.copilot/skills` / `~/.agents/skills` (user-level). In an active session, run `/skills reload`.
 
-For Claude Code, copy the selected skill folder to `~/.claude/skills` for
-user-level use or `.claude/skills` in the project for project-level use. The
-portable `SKILL.md` format is shared; each agent still needs the skill in a
-directory it discovers.
+### Claude Code
 
-Do not copy only `SKILL.md` when its sibling files are useful: keep the skill's
-directory intact so its README and any future resources remain available.
+Copy the complete skill folder into `.claude/skills` (project-level) or `~/.claude/skills` (user-level).
+
+> Keep each skill folder intact (both `SKILL.md` and its sibling files) so nothing gets left behind. You can also copy the folders directly from `supports/skills/prompts/` in the [Themis repository](https://github.com/ESQ0RPI0/Themis/tree/master/supports/skills/prompts).

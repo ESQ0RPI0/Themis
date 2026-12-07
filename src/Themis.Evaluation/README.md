@@ -1,41 +1,35 @@
 # Themis.Evaluation
 
-`Themis.Evaluation` replays explicitly selected decision providers against
-confirmed, versioned JSONL cases. Evaluation is offline by default; the package
-does not upload state, retain cases, or select a live provider.
+Before trusting a model with real traffic, you want to know how often it gets your actual cases right — and whether its confidence scores mean anything. `Themis.Evaluation` replays versioned JSONL datasets of confirmed outcomes against any `IDecisionInferenceProvider`, offline by default. Nothing is uploaded, retained, or routed behind your back.
 
-Each non-empty JSONL line is a `DecisionEvaluationCase` with `version: 1`,
-`state`, `centralQuestion`, `questions`, `confirmedAnswers`, and optional
-`metadata`. Confirmed answers are the ground truth. Reports include per-question
-accuracy and confusion counts, probability-based Brier scores and expected
-calibration error where supported, configurable confidence coverage/review
-counts, latency percentiles, throughput, usage, and provider failures.
+## Dataset format
 
-Legacy `DecisionEvaluationRunner.EvaluateAsync` preserves `Coverage` as
-confidence-qualified response coverage: valid, confident wrong answers still
-count as covered, and correctness is reported separately by per-question
-accuracy. Use `EvaluateWithQualityAsync` when automation decisions require
-correctness-aware coverage. Its `CorrectnessAwareCoverage` excludes wrong,
-invalid, failed, or below-threshold answers without changing the legacy report
-or its serialized fields.
+Each non-empty line in a JSONL file is a `DecisionEvaluationCase` (`version: 1`) containing:
 
-Evaluation cases can include `task`, `lang`, and `extras`; those values are
-forwarded to the provider as part of the decision request. `metadata` is
-descriptive only. Use `DecisionEvaluationCase.Create<TState>` or the JSONL
-reader so application state does not need to be manually converted to a
-`JsonElement`. `Create<TState>` can use `JsonSerializerDefaults.General` or
-`.Web`, or an application-provided `IJsonWrapper`. The runner requires an
-explicit provider and model; provider keys are not part of a case because
-provider selection belongs to the caller.
-Missing or wrong-kind answers are counted as failures and review items.
+- `state`, `centralQuestion`, `questions`, and human-confirmed `confirmedAnswers`
+- Optional `task`, `lang`, and `extras` (forwarded with the request) plus descriptive `metadata`
 
-The installable `Themis.Verdict.Tool` command-line tool evaluates and diagnoses
-local ONNX bundles; install it with
-`dotnet tool install --global Themis.Verdict.Tool`. It requires the .NET 10
-runtime. See the [Verdict guide](../../tools/Themis.Verdict.Tool/README.md)
-for its `evaluate decision` command. Applications evaluating another provider
-can call `DecisionEvaluationRunner` directly with their registered provider.
-The ModelTools synthetic fixture includes multiple routing examples plus score
-and noul cases. Synthetic fixtures verify input formats and metric behavior;
-results from a dataset describe only that dataset and are not a general
-model-quality claim.
+Use `DecisionEvaluationCase.Create<TState>` or `DecisionEvaluationJsonl.ReadAsync` so you don't have to build `JsonElement` objects by hand. `Create<TState>` accepts `JsonSerializerDefaults.General`, `.Web`, or a custom `IJsonWrapper`.
+
+## Metrics and coverage
+
+Each report includes per-question accuracy, confusion counts, probability-based Brier score and expected calibration error (ECE) where supported, confidence coverage/review counts, latency percentiles (`p50`/`p95`), throughput, token usage, and failures.
+
+**Use `EvaluateWithQualityAsync` for automation decisions:**
+
+- `EvaluateAsync` (legacy) counts any *confident* answer as covered — even if it was wrong — and reports accuracy separately.
+- `EvaluateWithQualityAsync` adds `CorrectnessAwareCoverage` and `CorrectnessAwareReviewCount`, excluding wrong, invalid, failed, or below-threshold answers without breaking the legacy report shape.
+
+Missing or wrong-kind answers count as both failures and review items. Provider selection always belongs to the caller — pass the provider and model explicitly to `DecisionEvaluationRunner`.
+
+## Prefer a CLI for local ONNX bundles?
+
+Install [`Themis Verdict`](https://github.com/ESQ0RPI0/Themis/blob/master/tools/Themis.Verdict.Tool/README.md):
+
+```powershell
+dotnet tool install --global Themis.Verdict.Tool
+```
+
+Verdict wraps `Themis.Evaluation` for local ONNX bundles and adds CI quality-gate flags (`--min-accuracy`, `--min-coverage`, `--max-failures`). For non-ONNX providers, call `DecisionEvaluationRunner` directly from your app or test suite.
+
+> **Reality check**: Evaluation results only describe the dataset you ran. Synthetic fixtures are great for checking formats and metrics; they are not proof of real-world model quality.

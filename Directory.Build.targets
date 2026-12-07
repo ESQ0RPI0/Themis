@@ -15,6 +15,9 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ThemisPackageIconFile Condition="'$(ThemisPackageIconFile)' == ''">$(MSBuildThisFileDirectory)assets\images\themis-icon.png</ThemisPackageIconFile>
+    <ThemisPackageIconName Condition="'$(ThemisPackageIconName)' == ''">$([System.IO.Path]::GetFileName('$(ThemisPackageIconFile)'))</ThemisPackageIconName>
+    <PackageIcon Condition="Exists('$(ThemisPackageIconFile)')">$(ThemisPackageIconName)</PackageIcon>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ThemisNuGetPackage)' == 'true' and '$(ThemisPreviewPackage)' == 'true' and '$(ThemisPreviewVersion)' != ''">
     <PackageVersion>$(ThemisPreviewVersion)</PackageVersion>
@@ -22,5 +25,10 @@
   <ItemGroup Condition="'$(ThemisNuGetPackage)' == 'true'">
     <Content Include="README.md" Pack="true" PackagePath="\" />
     <Content Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" />
+    <None Include="$(ThemisPackageIconFile)"
+          Pack="true"
+          PackagePath="\"
+          Visible="false"
+          Condition="Exists('$(ThemisPackageIconFile)')" />
   </ItemGroup>
 </Project>

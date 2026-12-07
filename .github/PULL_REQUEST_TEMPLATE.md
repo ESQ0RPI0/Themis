@@ -20,5 +20,5 @@
 
 ## User impact
 
-- [ ] README, migration guidance, and `changelog.md` updated if consumer-visible behavior or support changed
+- [ ] README and migration guidance updated if consumer-visible behavior or support changed (`changelog.md` is managed by the release workflow)
 - Breaking changes or upgrade steps:

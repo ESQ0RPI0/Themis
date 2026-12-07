@@ -1,9 +1,9 @@
-# Themis performance benchmarks
+# Themis.Benchmarks
 
-Run the local GGUF decision-head allocation and latency benchmark with:
+BenchmarkDotNet microbenchmarks for Themis' hot paths — currently covering the local GGUF decision head (deterministic synthetic one-layer head across token sequence lengths) and ONNX tensor-to-row conversion.
 
 ```powershell
 dotnet run -c Release --project .\benchmarks\Themis.Benchmarks\Themis.Benchmarks.csproj -- --filter "*RlcdGgufDecisionHeadBenchmarks*"
 ```
 
-The benchmark suite includes a deterministic synthetic, one-layer GGUF head with the production hidden size and varying token sequence lengths, plus ONNX tensor-to-row conversion across representative shapes. BenchmarkDotNet reports time and managed allocations; model/provider setup is outside the measured methods. Compare results on the same machine and runtime. GPU integration timings remain in the opt-in `GpuPerformance` MSTest category and are diagnostic rather than pass/fail thresholds.
+Model and provider initialization happens outside the measured methods, and results include both execution time and managed allocations. Always compare numbers on the same machine and runtime. For GPU timings, use the opt-in `GpuPerformance` MSTest category instead.

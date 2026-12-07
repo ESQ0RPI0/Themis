@@ -1,18 +1,12 @@
 # Themis.Core
 
-`Themis.Core` provides provider and runtime-initialization contracts, model
-routing, and the keyed model-packing registry used by Themis.
+`Themis.Core` is the routing and orchestration layer of Themis — without ONNX Runtime or any specific model backend attached. Reach for it when you're wiring up Ollama, a remote HTTP/gRPC service, Foundry, GGUF, or your own custom `IDecisionInferenceProvider`.
 
-The package targets .NET 10 and depends on `Themis.Common`. Add
-`Themis.Inference` for the built-in ONNX provider and packer.
+Targets .NET 10 and depends only on `Themis.Common`. Add `Themis.Inference` (or the main `Themis` package) when you want the built-in ONNX runtime.
 
-## Hand-written typed decision schemas
+## Typed decision schemas
 
-For fixed question sets, implement `IDecisionSchema<TSelf, TInput>` with a
-central question, question definitions, and a response mapper. The generic
-input is serialized by Themis at the router boundary; application code does
-not need to construct a `JsonElement`. Dynamic callers can continue using
-`DecisionRequest` directly.
+When your questions are fixed ahead of time, define an `IDecisionSchema<TSelf, TInput>`. You pass a normal C# record, and Themis handles JSON serialization and maps the response back into a strongly typed result:
 
 ```csharp
 public sealed record TicketState(string Message);
@@ -36,80 +30,46 @@ var result = await router.PredictSchemaAsync<TicketTriage, TicketState>(
     new(new TicketState("The invoice appears duplicated."), Model: "triage-model"));
 ```
 
-`DecisionSchemaContext<TInput>` also accepts provider key, task, language, and
-object-valued extras. Missing answers and answer-kind mismatches reported by
-`GetRequiredAnswer<TAnswer>` use `ThemisMappingException`; custom mapping
-exceptions propagate unchanged.
+A few details worth knowing:
 
-`PredictSchemaAsync` uses web JSON defaults for state and extras. Set its
-`jsonSerializerDefaults` parameter to `JsonSerializerDefaults.General` or
-`.Web`, or pass an `IJsonWrapper` through `jsonWrapper` for host-specific
-settings; an explicit wrapper takes precedence. `QuestionDefinition.FromCriteria`
-and `DecisionEvaluationCase.Create<TState>` accept the same defaults and wrapper
-options, so criteria, evaluation state, and inference state can use consistent
-serialization rules.
+- `DecisionSchemaContext<TInput>` also accepts `ProviderKey`, `Task`, `Language`, and `Extras`.
+- `GetRequiredAnswer<TAnswer>` throws `ThemisMappingException` if an answer is missing or has the wrong kind; any exception you throw in `MapResponse` propagates unchanged.
+- `PredictSchemaAsync` uses web JSON defaults by default. Pass `JsonSerializerDefaults.General`, `.Web`, or your own `IJsonWrapper` if you need custom serialization rules (the same options work on `QuestionDefinition.FromCriteria` and `DecisionEvaluationCase.Create<TState>`).
+- For dynamic question sets built at runtime, you can still send `DecisionRequest` directly.
 
-The router keeps route selection behind an internal resolver and exposes
-`Route`/`RouteRouted` for inspecting the selected model and provider. Callers
-can explicitly select a model or keyed provider with the existing request
-contracts. There is not yet a public custom-route-selector API; the internal
-resolver can evolve without freezing an unsupported routing extension contract.
+## Confidence escalation
 
-## Optional confidence escalation
+Need a fast, cheap primary model with a fallback only when confidence drops? Register both providers under keys, then compose them with `AddThemisConfidenceEscalationProvider` and select that composed key in your request.
 
-Register the primary and escalation providers under keys, then register a
-composed key with `AddThemisConfidenceEscalationProvider`. Select that key
-through `DecisionSchemaContext<TInput>.ProviderKey` or `RouteRequest`. The
-internal provider forwards the same request to the primary provider and invokes
-the escalation provider only when a configured answer succeeds but falls below
-its measured per-question threshold. There are no default thresholds.
-Concurrency, timeout, and optional per-minute escalation limits are configured
-through `ConfidenceEscalationOptions`. Provider failures, invalid/missing
-answers, and cancellation are not treated as uncertainty; human review remains
-an application outcome.
+- Escalation runs only when the primary provider succeeds *and* a configured answer falls below its per-question threshold. There are no hidden default thresholds.
+- Concurrency, timeout, and per-minute rate limits live in `ConfidenceEscalationOptions`.
+- Provider errors, missing/invalid answers, and cancellations are never treated as low confidence; human review stays in your application's hands.
 
-## Local-provider lifecycle
+## Controlling local provider lifecycle
 
-Register a lifecycle-controlled default provider with
-`AddThemisDecisionProviderLifecycle`, or a keyed one with
-`AddThemisKeyedDecisionProviderLifecycle`. The host supplies a factory that
-creates a provider instance owned exclusively by the lifecycle; do not return
-another container-owned singleton. Use the default lifecycle registration in
-place of other default `IDecisionInferenceProvider` registrations. Resolve the public
-`IDecisionProviderLifecycle` to control it. `FirstUse` is the default mode;
-`Startup` requires the host to call `StartAsync` before serving traffic;
-`Explicit` requires `InitializeAsync`. `WarmupAsync` can initialize and run a
-host-owned warmup request. `RetireAsync` rejects new calls, drains active
-inference, disposes owned resources, and releases the underlying provider
-reference. A retired first-use provider may initialize again on its next call;
-startup/explicit modes require another explicit initialization.
+If your host needs explicit startup, warmup, or clean shutdown draining for a local provider, register it with `AddThemisDecisionProviderLifecycle` (or `AddThemisKeyedDecisionProviderLifecycle`):
 
 ```csharp
 services.AddThemisDecisionProviderLifecycle(
-    (serviceProvider, cancellationToken) => CreateLocalProviderAsync(serviceProvider, cancellationToken),
+    (sp, ct) => CreateLocalProviderAsync(sp, ct),
     DecisionProviderActivationMode.Startup);
 services.AddThemisDecisionRouter();
 
 var lifecycle = app.Services.GetRequiredService<IDecisionProviderLifecycle>();
 await lifecycle.StartAsync(hostStoppingToken);
-// Stop accepting new work before retiring during host shutdown.
+// Drain active work and release the provider during shutdown:
 await lifecycle.RetireAsync(hostStoppingToken);
 ```
 
-Disposal does not guarantee that the runtime immediately returns native model
-memory to the operating system. The router may continue to hold its lifecycle
-wrapper; retirement releases the owned provider/session reference behind that
-explicit boundary.
+- **Activation modes**: `FirstUse` (default), `Startup` (requires `StartAsync`), or `Explicit` (requires `InitializeAsync`).
+- **`WarmupAsync`** initializes and runs a host-provided warmup request.
+- **`RetireAsync`** stops new calls, drains active inference, and disposes the owned provider. (Note: disposing a native runtime does not guarantee the OS immediately reclaims native model memory.)
+- Your factory must return a fresh provider owned exclusively by the lifecycle — don't hand back a container-owned singleton.
 
-## Provider telemetry
+## Telemetry
 
-Provider calls through `ThemisDecisionAgent` are instrumented automatically.
-The `Themis.DecisionInference` activity source traces routing, provider calls,
-batches, and lifecycle operations. The meter records provider-call outcomes.
-Telemetry does not include request state, question keys, answer content, model
-IDs, provider registration keys, or credentials. Hosts configure exporters.
+Calls through `ThemisDecisionAgent` emit OpenTelemetry-friendly signals automatically under the `Themis.DecisionInference` activity source and meter (routing, provider calls, batches, lifecycle). Payloads, question keys, answers, model IDs, provider keys, and credentials are never recorded in telemetry. Wire up your preferred exporter in the host.
 
 ## License
 
-`Themis.Core` is licensed under MIT. The package includes the Themis license text;
-its dependency has its own package metadata and terms.
+Licensed under MIT. The license text is included in the NuGet package.

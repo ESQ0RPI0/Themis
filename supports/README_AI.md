@@ -1,38 +1,23 @@
 # AI support assets
 
-This folder contains reusable prompts and agent skills that help maintainers
-and end users perform specialized work in Themis. Read the matching
-`SKILL.md` before acting on a task it covers; the skill defines the workflow,
-contract checks, implementation rules, and expected validation.
+This folder holds reusable, portable agent skills (`SKILL.md` + README) for coding agents working with Themis. You don't need to memorize Themis interfaces, tensor shapes, or package names — install the relevant skill and describe what you want in plain language.
 
-Portable skills live below `skills\prompts`. Copy an individual skill folder
-to a Copilot user-level `.copilot\skills` directory or a repository-level
-`.github\skills` directory to make it available in that scope. Preserve the
-folder name and `SKILL.md`; the bundled `README.md` explains the skill's
-purpose and transfer steps.
+## Available skills
 
-## Quick start
+| Skill | Use it when you want an agent to... |
+| --- | --- |
+| `integrate-themis` | Wire Themis into a .NET 10 app (`AddThemis`, `IDecisionSchema`, Ollama/remote/ONNX providers, escalation, lifecycle, evaluation). |
+| `implement-inference-provider` | Build a custom `IDecisionInferenceProvider` or ONNX execution-provider integration. |
+| `implement-model-packer` | Add a custom `IModelPacker` for a new model format or source. |
+| `onnx-cpu-gpu-inference` | Diagnose, fix, and validate .NET ONNX inference across CPU and GPU providers. |
+| `solution-quality` | Keep C# file layout clean and write readable, business-focused tests. |
 
-After installing a skill, describe the result you want in ordinary language;
-you do not need to know Themis APIs, model formats, tensor shapes, or test
-project names. The agent should inspect the current workspace and use its code,
-configuration, and model files to discover those details. For provider or
-packer work, a local model/bundle path and desired output location are useful
-when they are not already clear from the workspace. The agent should ask only
-for information it cannot discover and explain why it is needed.
+## How to use them
 
-Examples:
+Copy any skill folder under `supports/skills/prompts/` (keep the folder name and `SKILL.md` intact) into your agent's skill directory — for example `.github/skills/` or `~/.copilot/skills/` for Copilot CLI, or `.claude/skills/` / `~/.claude/skills/` for Claude Code. They are also shipped in the content-only `Themis.Ai.Skills` NuGet package.
 
-- “Add a provider for the model in `C:\models\support-agent`; keep CPU fallback
-  available.”
-- “Prepare the model files in `C:\models\support-agent` for this application
-  and save the bundle under `C:\models\prepared`.”
-- “This model runs on CPU but not GPU. Find out why and verify whether the
-  model actually uses the GPU.”
+Example prompts once installed:
 
-Available skills:
-
-- `implement-model-packer` guides format-specific `IModelPacker` implementation.
-- `implement-inference-provider` guides custom Themis inference providers, runtime registration, packaging, and validation.
-- `onnx-cpu-gpu-inference` guides .NET ONNX provider/session work, including vendor execution-provider integration and CPU/GPU validation.
-- `solution-quality` guides maintainable C# file layout and readable, business-focused tests.
+- "Wire Themis into this API to route support tickets with a typed schema and add unit tests."
+- "Add a provider for the model in `C:\models\support-agent` with CPU fallback."
+- "This model runs on CPU but fails on GPU. Find out why and verify whether nodes actually run on the GPU."

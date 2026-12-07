@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a bug, build/restore issue, or runtime error in Themis
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen instead.
+    validations:
+      required: true
+  - type: input
+    id: package
+    attributes:
+      label: Package ID and version
+      placeholder: "e.g., Themis 4.7.2, Themis.Verdict.Tool 4.7.2, Themis.Inference.Cuda 4.7.2-preview"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Target framework, OS, and runtime
+      placeholder: "e.g., net10.0 on Windows 11 x64 / Ubuntu 24.04 x64"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction and error output
+      description: Include the smallest code/command snippet and full exception or error message. Do not include secrets, credentials, or private model data.
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Accelerator details (if applicable)
+      description: Execution provider, ONNX Runtime package, GPU/NPU model, and driver version.

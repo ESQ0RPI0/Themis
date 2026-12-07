@@ -1,28 +1,13 @@
 # Themis.ModelTools.WinML
 
-`Themis.ModelTools.WinML` is the Windows-targeted companion to the regular
-ModelTools CLI. It shares the same command implementation and adds explicit
-Windows ML GPU quick tests for typed ONNX decisions.
-
-Set `THEMIS_MODEL_PATH` to an absolute model-data root containing the prepared
-bundle, then select the bundle directory under that root:
+`Themis.ModelTools.WinML` is the Windows-targeted companion to `Themis.ModelTools` (repository-only, not a NuGet package). It adds Windows ML GPU quick tests for typed ONNX decisions.
 
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
 dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
-  --bundle laya-production --scenario decision --device gpu
+  --bundle my-onnx-bundle --scenario decision --device gpu
 ```
 
-Use `--device both` to run the decision check on CPU and GPU. The GPU path
-requires Windows ML to register a GPU provider and checks the ONNX Runtime
-profile for actual GPU node execution. If no GPU is available, the command
-reports the GPU run as skipped; it never counts CPU fallback as a GPU pass.
+Pass `--device both` to compare CPU and GPU side by side. The GPU check inspects the ONNX Runtime profile to confirm nodes actually ran on a GPU — if no GPU is available, it reports skipped rather than counting CPU fallback as a pass.
 
-The tool is for local diagnostics and is not a NuGet package.
-
-## Model licenses
-
-This tool runs the model bundle you provide; it does not own or relicense
-those model assets. Before sharing a bundle, check its upstream license and
-notices. The [ModelTools guide](../Themis.ModelTools/README.md#model-licenses-and-notices)
-explains which root-level notice files the packers preserve.
+See the [ModelTools guide](../Themis.ModelTools/README.md#model-licenses-and-notices) for details on model license/notice preservation.

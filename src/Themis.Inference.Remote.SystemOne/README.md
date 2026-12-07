@@ -1,18 +1,11 @@
 # Themis.Inference.Remote.SystemOne
 
-`Themis.Inference.Remote.SystemOne` maps the System One decision request and
-response contract to Themis typed decisions, using
-`Themis.Inference.Remote.Http` for HTTP transport. It has no provider endpoint,
-API-key, or vendor-specific defaults.
+`Themis.Inference.Remote.SystemOne` maps the System One wire contract to Themis typed decisions over `Themis.Inference.Remote.Http`. It ships with no hardcoded endpoint, API key, or vendor defaults — you point it at whichever System One server you run.
 
-## Registration
-
-Configure the provider's base address and authentication through the returned
-`IHttpClientBuilder`, then route requests to a model available at that endpoint:
+## Quick start
 
 ```csharp
 using System.Net.Http.Headers;
-using System.Text.Json.Nodes;
 using Themis.Core;
 using Themis.Core.Extensions;
 using Themis.Inference.Remote.SystemOne;
@@ -30,20 +23,15 @@ services.AddThemisDecisionRouter(new DecisionRouterOptions("model-v1")
 });
 ```
 
-The package maps `noul`, `choice`, and `score` questions, validates answer
-identities and probability distributions, and maps usage data. Keyed
-registrations are available when applications need multiple System One
-providers.
+Handles `noul`, `choice`, and `score` questions, validates answer identities and probability distributions, and maps token usage. Use the keyed overload when you need multiple System One providers.
 
-## Mapping customization
+## Customizing vendor fields
 
-Request callbacks run after the standard System One body is created and before
-it is sent. Response callbacks run after standard response validation and
-mapping, and receive a cloned copy of the raw response JSON. Use these hooks
-for compatible vendor-specific fields while keeping endpoint, authentication,
-timeouts, retries, and other HTTP policy in host configuration.
+Need to add vendor-specific request fields or inspect extra response properties? Register request/response callbacks per registration (keyed registrations stay isolated):
 
 ```csharp
+using System.Text.Json.Nodes;
+
 services.AddThemisSystemOneDecisionInference(protocol =>
 {
     protocol.AddRequestCustomizer((request, model, body) =>
@@ -52,7 +40,7 @@ services.AddThemisSystemOneDecisionInference(protocol =>
     });
     protocol.AddResponseCustomizer((request, model, rawResponse, mapped) =>
     {
-        // Inspect vendor response fields or customize the mapped Themis result.
+        // Inspect vendor fields in rawResponse or adjust mapped.
         return mapped;
     });
 })
@@ -62,9 +50,4 @@ services.AddThemisSystemOneDecisionInference(protocol =>
     });
 ```
 
-Callbacks are applied in registration order. A response callback must return a
-valid `DecisionResponse`; returning `null` fails the inference operation.
-System One extensions that cannot be represented by Themis' response contract
-can be inspected in the raw response, but are not added to that contract by
-this package. Customizers belong to the registration call; keyed registrations
-can therefore provide distinct mapping behavior.
+Callbacks run in registration order. Response customizers receive a cloned copy of the raw response JSON and must return a non-null `DecisionResponse`. Keep endpoints, auth, timeouts, and retries on `IHttpClientBuilder`.

@@ -1,32 +1,14 @@
 # Implement a custom `IModelPacker`
 
-This transferable Copilot skill guides an agent through implementing a model
-packer for Themis' `IModelPacker` contract. Use it when adding a new model
-format, source repository adapter, or custom bundle preparation flow.
+Use this skill when adding a new model format, source adapter, or bundle preparation workflow behind Themis' `IModelPacker` contract.
 
-The skill is intentionally stored as a self-contained folder. Before
-implementing a packer in this repository, read `SKILL.md`; it directs the
-agent to inspect the actual packing interfaces, the existing ONNX packer,
-registry, CLI, tests, and bundle contract before choosing an implementation.
-It avoids assuming that a new packer should use the RLCD format or Hugging
-Face as its source.
-For the built-in RLCD ONNX packer, it also documents constrained manifest
-template overrides, typed tensor-name defaults, and when different model
-semantics require a custom adapter.
+`SKILL.md` tells the agent to read the actual packing contracts, registry, existing packers, and tests first — without assuming your new format uses RLCD or Hugging Face. For the built-in RLCD ONNX packer, it also covers constrained manifest-template overrides and typed tensor-name defaults.
 
-## Transfer
+## How to install
 
-Copy this entire folder, keeping the directory name `implement-model-packer`,
-to either:
+Copy the entire `implement-model-packer` folder (keeping its name and `SKILL.md` intact) into:
 
-- `%USERPROFILE%\.copilot\skills\implement-model-packer` for user-level use.
-- `<target-repository>\.github\skills\implement-model-packer` for
-  repository-level use.
-- `%USERPROFILE%\.claude\skills\implement-model-packer` for Claude Code
-  user-level use, or `<target-repository>\.claude\skills\implement-model-packer`
-  for repository-level use.
+- **Copilot CLI**: `.github/skills/implement-model-packer` (project) or `~/.copilot/skills/implement-model-packer` (user)
+- **Claude Code**: `.claude/skills/implement-model-packer` (project) or `~/.claude/skills/implement-model-packer` (user)
 
-The `SKILL.md` front-matter name matches the folder name. This README is
-orientation; `SKILL.md` contains the actionable instructions the agent should
-follow. The same folder is also distributed in the optional
-`Themis.Ai.Skills` NuGet package.
+Also bundled in the `Themis.Ai.Skills` NuGet package.

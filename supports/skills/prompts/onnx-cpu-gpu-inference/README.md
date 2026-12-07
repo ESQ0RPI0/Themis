@@ -1,27 +1,14 @@
 # ONNX CPU/GPU inference
 
-This transferable Copilot skill guides diagnosis, implementation, and validation
-of .NET ONNX inference on CPU and GPU execution providers, including
-provider-specific policies and vendor-package checks. It describes the current
-Themis runtime/session boundaries and test strategy as a repository reference,
-including the RLCD ONNX packer's constrained manifest-template path, while
-requiring every model-specific detail to be verified before reuse. It also
-covers matching output semantics to typed response contracts and keeping
-one-model proof-of-concept adapters test-only until production support is
-explicitly designed and validated.
+Use this skill when diagnosing, fixing, or validating .NET ONNX inference across CPU and GPU/NPU execution providers.
 
-## Transfer
+`SKILL.md` walks the agent through tracing the request end-to-end, establishing CPU vs. accelerator baselines, checking actual ONNX Runtime profiles (so CPU fallback isn't mistaken for GPU execution), and preserving session lifecycle and typed-answer contracts.
 
-Copy this entire folder, keeping the directory name
-`onnx-cpu-gpu-inference`, to either:
+## How to install
 
-- `%USERPROFILE%\.copilot\skills\onnx-cpu-gpu-inference` for user-level use.
-- `<target-repository>\.github\skills\onnx-cpu-gpu-inference` for
-  repository-level use.
-- `%USERPROFILE%\.claude\skills\onnx-cpu-gpu-inference` for Claude Code
-  user-level use, or `<target-repository>\.claude\skills\onnx-cpu-gpu-inference`
-  for repository-level use.
+Copy the entire `onnx-cpu-gpu-inference` folder (keeping its name and `SKILL.md` intact) into:
 
-The `SKILL.md` front-matter name matches the folder name. `SKILL.md` contains
-the actionable workflow and provider-validation requirements. The same folder
-is also distributed in the optional `Themis.Ai.Skills` NuGet package.
+- **Copilot CLI**: `.github/skills/onnx-cpu-gpu-inference` (project) or `~/.copilot/skills/onnx-cpu-gpu-inference` (user)
+- **Claude Code**: `.claude/skills/onnx-cpu-gpu-inference` (project) or `~/.claude/skills/onnx-cpu-gpu-inference` (user)
+
+Also bundled in the `Themis.Ai.Skills` NuGet package.

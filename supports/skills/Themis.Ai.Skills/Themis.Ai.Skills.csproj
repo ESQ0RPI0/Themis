@@ -9,6 +9,7 @@
     <IncludeSymbols>false</IncludeSymbols>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <Description>Portable Themis AI skills for Copilot CLI, Claude Code, and compatible coding agents. Content only; no runtime assemblies or dependencies.</Description>
+    <ThemisPackageIconFile>$(MSBuildThisFileDirectory)..\..\..\assets\images\themis-skills-icon.png</ThemisPackageIconFile>
   </PropertyGroup>
 
   <ItemGroup>

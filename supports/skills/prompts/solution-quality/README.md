@@ -1,7 +1,12 @@
-# Solution Quality Skill
+# Solution Quality
 
-This skill captures repository-wide expectations for focused design, one class per C# file, sensible folder placement, and readable business-scenario tests with explicit Arrange/Act/Assert sections.
+Use this skill to keep C# code straightforward to navigate and tests easy to read: focused SOLID/KISS/DRY design, one top-level class per file, clear folder placement, and realistic business-scenario tests with explicit Arrange / Act / Assert sections.
 
-To enable it for Copilot, copy the `solution-quality` folder to either the repository's `.github/skills` directory or your user-level `.copilot/skills` directory. Keep the folder name and `SKILL.md` unchanged.
+## How to install
 
-For Claude Code, copy it to the repository's `.claude/skills` directory or your user-level `.claude/skills` directory. The skill is also included in the optional `Themis.Ai.Skills` NuGet package.
+Copy the entire `solution-quality` folder (keeping its name and `SKILL.md` intact) into:
+
+- **Copilot CLI**: `.github/skills/solution-quality` (project) or `~/.copilot/skills/solution-quality` (user)
+- **Claude Code**: `.claude/skills/solution-quality` (project) or `~/.claude/skills/solution-quality` (user)
+
+Also bundled in the `Themis.Ai.Skills` NuGet package.

@@ -1,31 +1,19 @@
 # Themis.Inference.OpenVINO
 
-`Themis.Inference.OpenVINO` adds the Intel OpenVINO ONNX Runtime execution
-provider as an optional package published with a `-preview` NuGet version. It
-uses Themis' existing ONNX model bundles and decision contracts; it does not
-add a new model format or model-output mapping.
+> **Preview (`-preview`)**: Validate your exact OS, RID, Intel device, driver, and model before relying on accelerator placement. A successful call alone does not prove nodes executed on the GPU/NPU.
 
-Install the package and register it alongside the normal Themis services:
+`Themis.Inference.OpenVINO` adds the Intel OpenVINO ONNX Runtime execution provider (`Intel.ML.OnnxRuntime.EP.OpenVINO`, MIT) for existing Themis ONNX bundles.
+
+## Quick start
 
 ```csharp
-services.AddThemis(options => options.Model = "laya-production");
+services.AddThemis(options => options.Model = "your-model-id");
 services.AddThemisOpenVINO();
 ```
 
-The default configuration requires an available GPU or NPU and reports an
-error rather than silently falling back to CPU. Pass an
-`InferenceRuntimeConfiguration` with `PreferAccelerator` to use the OpenVINO
-accelerator when available and otherwise allow ONNX Runtime's default path.
-`RequireGpu` requires a GPU rather than an NPU.
+## Device selection & deployment
 
-The upstream plugin package currently includes native assets for Windows x64
-and Linux x64. This Themis integration targets `net10.0`; validate the exact
-operating system, runtime identifier, Intel device, driver, and model before
-relying on accelerator execution. A registered provider or successful
-inference call alone does not prove that model nodes ran on the requested
-device. Publish consumers with the matching `win-x64` or `linux-x64` runtime
-identifier so the native plugin assets are included. The OpenVINO hardware
-integration test is inconclusive when its required GPU/NPU is unavailable.
-
-The plugin is supplied by `Intel.ML.OnnxRuntime.EP.OpenVINO` (MIT). Review its
-license and the device-specific OpenVINO requirements for your deployment.
+- **Default behavior**: requires an OpenVINO GPU or NPU and fails instead of silently falling back to CPU.
+- **Optional fallback / GPU-only**: pass `InferenceRuntimeConfiguration` with `PreferAccelerator` to allow CPU fallback when unavailable, or `RequireGpu` to require a GPU rather than an NPU.
+- **Publishing**: targets `net10.0` with upstream native assets for `win-x64` and `linux-x64`. Publish with the matching RID so the native plugin is included.
+- The OpenVINO hardware integration test reports inconclusive when no compatible GPU/NPU is present.

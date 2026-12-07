@@ -1,25 +1,15 @@
 # Themis.Common
 
-`Themis.Common` contains the shared public contracts for the Themis typed-decision
-SDK: decision requests and responses, typed answers, attributes, and
-serialization-ready value types.
+`Themis.Common` holds the shared building blocks of the Themis SDK: decision requests and responses, typed answers (`ChoiceAnswer`, `ScoreAnswer`, `NoulAnswer`), attributes, and JSON-ready value types.
 
-The package targets .NET 10. It has no inference-provider or model-runtime
-dependency.
+It targets .NET 10 and has zero inference-provider or model-runtime dependencies — handy when you want to share decision contracts across domain libraries without pulling in ONNX or HTTP clients.
 
-## Exceptions
+## Exception contract
 
-The package exposes `ThemisException`, derived from
-`InvalidOperationException`, for invalid-operation failures raised by Themis.
-`ThemisConfigurationException` and `ThemisMappingException` identify
-configuration and mapping failures while remaining catchable as either
-`ThemisException` or `InvalidOperationException`.
-
-Argument validation, cancellation, transport, serialization, and provider
-errors retain their standard .NET exception types. When Themis adds context to
-an originating exception, it remains available through `InnerException`.
+- `ThemisException` (derives from `InvalidOperationException`) represents invalid-operation failures raised by Themis.
+- `ThemisConfigurationException` and `ThemisMappingException` give you caller-actionable subtypes for configuration and answer-mapping errors, while still being catchable as `ThemisException` or `InvalidOperationException`.
+- Standard .NET exceptions (argument validation, cancellation, serialization, HTTP/transport, and provider errors) keep their original types. When Themis adds context, the original exception stays on `InnerException`.
 
 ## License
 
-`Themis.Common` is licensed under MIT. The package includes the Themis license
-text; this does not change the terms of packages that depend on it.
+Licensed under MIT. The license text is bundled inside the NuGet package.

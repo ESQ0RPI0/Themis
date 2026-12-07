@@ -1,42 +1,23 @@
 # Themis.Inference.CoreML
 
-`Themis.Inference.CoreML` is an optional prototype that selects ONNX Runtime's
-Core ML execution provider for local typed-decision inference. It targets
-`net10.0`; the initial deployment assumption is a macOS 12+ Apple Silicon
-consumer published for `osx-arm64`. Neural Engine device selection requires
-macOS 13+; ONNX Runtime may expose only the GPU on earlier systems. No Apple
-framework is referenced by this managed package, and no Core ML native runtime
-is bundled.
+> **Preview prototype (`-preview`)**: CI validates build and packing only. No Apple-hosted consumer, signing/notarization, native Core ML runtime asset, model-shape, or hardware-profile validation has been performed yet.
 
-Register it alongside `AddThemis`:
+`Themis.Inference.CoreML` selects ONNX Runtime's `CoreMLExecutionProvider` for local typed-decision inference on Apple Silicon (`net10.0`, target assumption: macOS 12+ `osx-arm64`; macOS 13+ for Neural Engine). This package contains managed selection logic only — no Apple frameworks or native Core ML runtime binaries are bundled.
+
+## Quick start
 
 ```csharp
-services.AddThemis(options => options.Model = "apple-model");
+services.AddThemis(options => options.Model = "your-model-id");
 services.AddThemisCoreML();
 ```
 
-The default configuration requires `CoreMLExecutionProvider` and an
-accelerator. When ONNX Runtime exposes a Neural Engine device, the selection
-policy prefers it; otherwise it selects the GPU. Session options match
-`MLComputeUnits` to the selected device (`CPUAndNeuralEngine` or `CPUAndGPU`).
-This does not guarantee that any particular model node runs on the accelerator;
-ONNX Runtime may partition unsupported nodes to CPU.
+## How it behaves
 
-The host must load an ONNX Runtime native library built with Core ML support
-(`--use_coreml`) and compatible with the managed ONNX Runtime version resolved
-by Themis. The stock .NET package's Core ML availability is not assumed, and
-the prototype does not replace or redistribute the host's native runtime.
-When Core ML is explicitly required, initialization rejects non-macOS or
-non-arm64 hosts and reports when the loaded runtime does not expose the Core ML
-provider. A caller-provided `InferenceRuntimeConfiguration` is preserved.
+- Requires `CoreMLExecutionProvider` and an accelerator by default; prefers Neural Engine when exposed (`MLComputeUnits = CPUAndNeuralEngine`), otherwise falls back to GPU (`CPUAndGPU`). Unsupported nodes may still be partitioned to CPU by ONNX Runtime.
+- Rejects non-macOS or non-arm64 hosts when Core ML is required, and fails clearly if the loaded ONNX Runtime native library does not expose Core ML.
+- Your host must supply a compatible ONNX Runtime native library built with `--use_coreml` matching Themis' managed ONNX Runtime version.
 
-Package restore, build, and package creation are validated in CI. The package
-is published with a `-preview` NuGet version as a prototype. There is no
-Apple-hosted consumer, signing/notarization, native-runtime asset, model-shape,
-or hardware-profile validation yet, and preview publication does not establish
-Apple platform or model support.
-
-References:
+## References
 
 - [ONNX Runtime Core ML execution provider](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html)
 - [ONNX Runtime macOS build guidance](https://onnxruntime.ai/docs/build/inferencing.html#macos)
