@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/themis-icon.png" alt="Themis" width="112" />
+  <img src="assets/images/themis-icon.png" alt="Themis" width="256" />
 </p>
 
 # Themis
