@@ -44,6 +44,18 @@ Successful `[RELEASE]` processing publishes both package groups and creates a
 matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 
+## Release metadata pull request
+
+The release workflow does not push generated version and changelog changes
+directly to `master`. If processing a push changes `Directory.Build.targets`
+or `changelog.md`, the workflow opens or updates a pull request from
+`automation/release-metadata`. CI validates that pull request; merge it through
+the normal branch rules. The resulting push to `master` runs the release
+workflow again. Processed commit hashes prevent another version bump, while
+the original `[RELEASE]` directive remains effective until the release is
+tagged. Publishing therefore happens only after the metadata pull request is
+merged.
+
 Release validation packs every stable and preview package, then builds
 representative `net10.0` and `net10.0-windows10.0.18362.0` consumers against
 the generated packages. This catches package metadata, transitive dependency,
