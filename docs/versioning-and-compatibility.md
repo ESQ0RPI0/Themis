@@ -73,6 +73,9 @@ Use a dedicated chat package for generation. Keep typed RLCD decisions on
 `IDecisionInferenceProvider`; use `AddThemisDecisionMaf` for decision requests
 through `IChatClient`, or `AddThemisDecisionMafProxy` to constrain a host chat
 client to Themis' typed decision contract.
+Use `AddThemisDecisionAIAgent` when the host requires the native Microsoft
+Agent Framework `AIAgent` abstraction. It adds that keyed contract without
+replacing the existing `IChatClient` or `AIFunction` integrations.
 
 The framework-owned decision context moves to the `extras.themis` namespace;
 update consumers that inspect this context. Default GGUF bundle and test-model
@@ -91,3 +94,10 @@ published package IDs remain separate NuGet packages. See the
 compatibility APIs and data formats. The framework-owned decision context is
 serialized under `extras.themis`; consumers that inspect the framework
 namespace must use this key.
+
+The native `Themis.Maf` `AIAgent` adapter adds `Microsoft.Agents.AI.Abstractions`
+1.29.0 and upgrades `Microsoft.Extensions.AI.Abstractions` from 10.11.0 to
+11.1.0 without changing the `net10.0` target. Microsoft.Extensions.AI 11 adds
+its own `DecisionRequest` and `DecisionResponse` names; consumers importing
+both Microsoft.Extensions.AI and Themis request/response namespaces should
+alias or fully qualify the Themis types.

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Agents.AI;
 using Themis;
 using Themis.Common.Interfaces;
 using Themis.Core;
@@ -167,7 +168,7 @@ public static class ServiceCollectionExtensions
         services.TryAddKeyedSingleton<IChatClient>(serviceKey, (provider, _) =>
             new ThemisDecisionMafProxy(
                 provider.GetRequiredKeyedService<IChatClient>(innerServiceKey),
-                provider.GetRequiredService<Themis.Common.Interfaces.IJsonWrapper>(),
+                provider.GetRequiredService<IJsonWrapper>(),
                 options));
         return services;
     }
@@ -192,6 +193,33 @@ public static class ServiceCollectionExtensions
         services.AddThemis(configureThemis, configureServices);
         services.TryAddKeyedSingleton<IThemisDecisionAgent>(serviceKey, (provider, _) =>
             new ThemisMafDecisionAgent(provider.GetRequiredService<ThemisDecisionRouter>(), model));
+        return services;
+    }
+
+    /// <summary>Registers a native MAF agent backed by typed Themis decision inference.</summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="serviceKey">Key used to resolve the agent.</param>
+    /// <param name="model">Model identifier pinned to the agent.</param>
+    /// <param name="configureThemis">Optional Themis options configuration callback.</param>
+    /// <param name="configureServices">Optional callback for registering or replacing Themis services.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddThemisDecisionAIAgent(
+        this IServiceCollection services,
+        string serviceKey,
+        string model,
+        Action<ThemisOptions>? configureThemis = null,
+        Action<IServiceCollection>? configureServices = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+
+        services.AddThemisDecisionAgent(serviceKey, model, configureThemis, configureServices);
+        services.TryAddKeyedSingleton<AIAgent>(serviceKey, (provider, _) =>
+            new ThemisDecisionAIAgent(
+                provider.GetRequiredKeyedService<IThemisDecisionAgent>(serviceKey),
+                provider.GetRequiredService<IJsonWrapper>(),
+                serviceKey));
         return services;
     }
 

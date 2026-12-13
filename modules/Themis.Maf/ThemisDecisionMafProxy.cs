@@ -4,6 +4,7 @@ using System.Text.Json;
 using Themis.Common;
 using Themis.Common.Interfaces;
 using Themis.Common.Responses;
+using ThemisDecisionResponse = Themis.Common.Responses.DecisionResponse;
 using MafChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
 namespace Themis.Maf;
@@ -142,7 +143,7 @@ internal sealed class ThemisDecisionMafProxy(
                 "The decision chat client did not report a model identifier and none was requested.");
 
         var usage = response.Usage;
-        var decision = new DecisionResponse(
+        var decision = new ThemisDecisionResponse(
             answers,
             responseModel,
             new DecisionUsage(

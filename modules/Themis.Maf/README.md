@@ -1,6 +1,10 @@
 # Themis.Maf
 
-`Themis.Maf` bridges Themis' typed decision inference into **Microsoft.Extensions.AI** (`IChatClient`, `AIFunction`) and **Microsoft Agent Framework (MAF)** workflows on .NET 10. It does not provide general chat generation — use a separate chat provider for conversational text.
+`Themis.Maf` exposes Themis' typed decision inference through **Microsoft.Extensions.AI** (`IChatClient`, `AIFunction`) and the native **Microsoft Agent Framework (MAF)** `AIAgent` contract on .NET 10. 
+Remember: It is a RLCD does not provide general chat generation — use a separate chat provider for conversational text.
+
+The native integration uses `Microsoft.Agents.AI.Abstractions` 1.29.0 and `Microsoft.Extensions.AI.Abstractions` 11.1.0. The .NET target remains `net10.0`; the Microsoft.Extensions.AI dependency is upgraded from 10.11.0 to 11.1.0 to satisfy the Agent Framework contract. 
+Microsoft.Extensions.AI 11 defines its own `DecisionRequest` and `DecisionResponse` types, so use an alias or fully qualified Themis request/response names in code that imports both namespaces.
 
 ## Exposing a decision provider as an `IChatClient`
 
@@ -33,6 +37,34 @@ services.AddThemisDecisionMafWithProvider(
             options => options.Endpoint = new Uri("http://localhost:11434/")));
 ```
 
+## Exposing typed decisions as a native `AIAgent`
+
+Use the native MAF contract when the host expects an `AIAgent` rather than an `IChatClient`. The agent reuses Themis' existing typed decision registration and accepts the same single-message JSON `DecisionRequest`:
+
+```csharp
+using Microsoft.Agents.AI;
+using Themis.Maf.Extensions;
+
+services.AddThemisDecisionAIAgent(
+    "decision-agent",
+    model: "decision-model",
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+
+var agent = serviceProvider.GetRequiredKeyedService<AIAgent>("decision-agent");
+var response = await agent.RunAsync(requestJson);
+```
+
+The response text uses the same `{ "request": ..., "decision": ... }` JSON shape as the keyed `IChatClient`. This adapter does not generate conversational text, accept system messages or conversation history, select tools, or support `AgentRunOptions`. Streaming performs the decision once and emits one complete result; it does not stream partial inference output.
+
+This registration is additive and uses a keyed `AIAgent`; it does not replace the `IChatClient`, `AIFunction`, or proxy registrations. Use `RegisterThemisAsTool` when a separate generative agent should call typed decision inference as a function. Foundry hosting remains a host responsibility; use `Themis.Inference.Foundry` as the typed provider when decisions should run in Foundry.
+
+### Future decision-client interoperability
+
+As of 2026-12-13, Microsoft.Extensions.AI 11.1.0 includes Microsoft's provider-neutral `IDecisionClient` and typed Decisions APIs, introduced by [dotnet/extensions#7795](https://github.com/dotnet/extensions/pull/7795) and [dotnet/extensions#7796](https://github.com/dotnet/extensions/pull/7796). These APIs are experimental (`MEAI001`) so support will depends on whether Microsoft stabilizes it.
+
+`Themis.Maf` currently exposes its Themis-owned typed decision path through `AIAgent`, `IChatClient`, and `AIFunction`; it does not implement Microsoft's `IDecisionClient`.
+
 ## Exposing Themis as an `AIFunction` tool
 
 Want a generative MAF agent to call Themis as a structured tool?
@@ -52,7 +84,7 @@ The tool accepts a `requestJson` string matching `DecisionRequest` and returns t
 
 ## Constraining an existing `IChatClient`
 
-If you already have a host-registered `IChatClient` and want to constrain it to validated Themis decision outputs, wrap it under a new key with `AddThemisDecisionMafProxySecure`:
+If you already have a host-registered `IChatClient`, you sure that it works with 'decisions' and want to constrain it to validated Themis-supported decision outputs, wrap it under a new key with `AddThemisDecisionMafProxySecure`:
 
 ```csharp
 services.AddKeyedSingleton<IChatClient>("remote", (_, _) => remoteChatClient);
@@ -66,7 +98,7 @@ var decisionClient = serviceProvider.GetRequiredKeyedService<IChatClient>("remot
 ```
 
 - **`AddThemisDecisionMafProxySecure` (recommended)**: strips `extras.maf.systemMessages`, rejects caller-supplied system messages, and forwards only `TrustedSystemInstructions`. Use this whenever inputs come from users, tools, or retrieved data.
-- **`AddThemisDecisionMafProxy` (legacy)**: keeps request-owned `extras.maf.systemMessages` as instructions; do not expose to untrusted callers.
+- **`AddThemisDecisionMafProxy` (if you are edgy)**: keeps request-owned `extras.maf.systemMessages` as instructions; do not expose to untrusted callers.
 - The underlying `IChatClient` must support structured JSON output; Themis still validates every returned probability and answer regardless.
 
 ## License

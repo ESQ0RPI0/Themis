@@ -8,15 +8,19 @@ updates the shared package version and root `changelog.md` as needed. Changelog
 entries use the marked commits' subjects; version and changelog changes are
 committed by the Actions bot.
 
-Use one of `#patch`, `#minor`, or `#major` to update the shared package version
-without publishing a release. The change is written to `Directory.Build.targets`
-and the commit subject is added to `changelog.md`. For example:
+The release workflow recognizes three package-version bump types:
+`#patch`, `#minor`, and `#major`. Use one to update the shared package version
+without publishing a release. Conventional Commit prefixes such as `feat:`,
+`fix:`, or `docs:` are not release bump types. The change is written to
+`Directory.Build.targets` and the commit subject is added to `changelog.md`.
+For example:
 
 ```text
 Add provider capability #minor
 ```
 
-Add `[RELEASE]` to publish all packages at the version currently stored in
+`[RELEASE]` is a separate publication directive, not a fourth bump type. Add
+it to publish all packages at the version currently stored in
 `Directory.Build.targets`, without changing that version:
 
 ```text

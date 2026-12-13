@@ -6,6 +6,42 @@
 Agent Framework consumers. It does not implement general chat generation; use
 the chat library of your choice for that operation.
 
+Register a native `AIAgent` when the MAF host expects an agent object rather
+than an `IChatClient`:
+
+```csharp
+using Microsoft.Agents.AI;
+using Themis.Maf.Extensions;
+
+services.AddThemisDecisionAIAgent(
+    "decision-agent",
+    model: "decision-model",
+    configureServices: registrations =>
+        registrations.AddSingleton<IDecisionInferenceProvider, MyDecisionProvider>());
+
+var agent = serviceProvider.GetRequiredKeyedService<AIAgent>("decision-agent");
+var response = await agent.RunAsync(requestJson);
+```
+
+The agent accepts one user message containing a JSON `DecisionRequest` and
+returns the same `{ "request": ..., "decision": ... }` JSON result as the
+keyed decision client. It uses the existing typed Themis agent/provider path;
+it does not add a provider, generate conversational text, accept system
+messages or history, execute tools, or support `AgentRunOptions`. Streaming
+executes one decision and emits the complete result in a single update. This
+registration is keyed separately by service type, so the `AIAgent`,
+`IChatClient`, and `AIFunction` integrations can coexist under the same key.
+
+Microsoft.Extensions.AI 11.1.0 also introduced an experimental
+(`MEAI001`) `IDecisionClient` and typed Decisions APIs
+([dotnet/extensions#7795](https://github.com/dotnet/extensions/pull/7795),
+[dotnet/extensions#7796](https://github.com/dotnet/extensions/pull/7796)).
+This is a distinct MEAI contract, not the MAF `AIAgent` interface. `Themis.Maf`
+does not currently implement it. Re-check the official API status and provider
+support before proposing an opt-in adapter; preserve the existing registration
+choices and explicitly map differences in request, extras, answer, and
+validation semantics.
+
 Register a keyed decision client when a caller already has a typed
 `DecisionRequest` serialized as one user message:
 

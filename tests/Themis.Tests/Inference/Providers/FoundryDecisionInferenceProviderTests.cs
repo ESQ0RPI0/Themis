@@ -11,6 +11,7 @@ using Themis.Core.Interfaces;
 using Themis.Inference.Foundry;
 using Themis.Inference.Foundry.Providers;
 using Themis.Maf.Extensions;
+using DecisionRequest = Themis.Common.Requests.DecisionRequest;
 
 namespace Themis.Tests;
 
