@@ -285,6 +285,33 @@ class ReleasePlanTests(unittest.TestCase):
         self.assertEqual("1.2.4", plan.version)
         self.assertEqual([], changelog_commits)
 
+    def test_release_metadata_pr_merge_does_not_reapply_bump_and_keeps_release_intent(self) -> None:
+        commit = Commit(
+            "f" * 40,
+            "[RELEASE] update provider #minor",
+            "[RELEASE] update provider #minor",
+        )
+        initial_plan, changelog_commits = _plan_unprocessed_commits(
+            "1.2.3",
+            [commit],
+            set(),
+        )
+
+        self.assertEqual("1.3.0", initial_plan.version)
+        self.assertTrue(initial_plan.has_release)
+        self.assertEqual([commit], changelog_commits)
+
+        merged_plan, merged_changelog_commits = _plan_unprocessed_commits(
+            initial_plan.version,
+            [commit],
+            {commit.hash},
+        )
+
+        self.assertTrue(merged_plan.has_release)
+        self.assertIsNone(merged_plan.bump)
+        self.assertEqual("1.3.0", merged_plan.version)
+        self.assertEqual([], merged_changelog_commits)
+
 
 class VersionAndChangelogTests(unittest.TestCase):
     def test_preview_version_matches_stable_version_with_suffix(self) -> None:
