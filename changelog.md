@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch: Preserve release metadata commit rule <!-- commit:a4558d0363ff34028b0014e2024666692ce67546 -->
+
 - #patch: Release workflow staged <!-- commit:c0cdd6acc487e7aec42af4b4b473d3848f472bfd -->
 - #patch: Small fix for release workflow <!-- commit:6c94fa8347ac113e882b181ad8c9a905fbc89762 -->
 - [RELEASE] #minor: Pipeline updated for automated releases via PR <!-- commit:91643bf41cbff835458aee47bb841e550f7de180 -->
