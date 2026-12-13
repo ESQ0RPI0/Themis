@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- #patch: Release workflow staged <!-- commit:c0cdd6acc487e7aec42af4b4b473d3848f472bfd -->
+- #patch: Small fix for release workflow <!-- commit:6c94fa8347ac113e882b181ad8c9a905fbc89762 -->
+- [RELEASE] #minor: Pipeline updated for automated releases via PR <!-- commit:91643bf41cbff835458aee47bb841e550f7de180 -->
+- [RELEASE] #minor: AiAgent for decision operations added; Notes for future MAF-supported decision client added <!-- commit:b269eb1937942e0a6e064c0bb89ec23448b9cf38 -->
+
 - #patch: Increase Themis icon width to 256px <!-- commit:cfcd061339adf4c07b31641a99c5023fa8a7a2ab -->
 
 - [RELEASE] #minor: Icons for projects added; README prepared for release; Verdict and SKILLs updated <!-- commit:3829b16ad46a941c8e75b0ebe18066db4f3e9d00 -->
