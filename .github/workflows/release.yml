@@ -18,17 +18,18 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     outputs:
       release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      target: ${{ steps.persist.outputs.target }}
+      metadata_changed: ${{ steps.metadata.outputs.changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ github.ref }}
+          persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
@@ -42,17 +43,13 @@ jobs:
       - name: Process version and changelog directives
         id: version
         run: python .ci/release.py process
-      - name: Commit version and changelog updates
-        id: persist
+      - name: Detect generated metadata changes
+        id: metadata
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Directory.Build.targets changelog.md
-          if git diff --cached --quiet; then
-            echo "No version or changelog updates to commit."
+          if git diff --quiet -- Directory.Build.targets changelog.md; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "ci: update package version and changelog"
-            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Create release metadata GitHub App token
         if: steps.metadata.outputs.changed == 'true'
@@ -104,7 +101,7 @@ jobs:
 
   publish:
     needs: plan
-    if: needs.plan.outputs.release == 'true'
+    if: needs.plan.outputs.release == 'true' && needs.plan.outputs.metadata_changed != 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     environment:
@@ -115,7 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.plan.outputs.target }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
@@ -183,5 +180,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.plan.outputs.tag }}
-          RELEASE_TARGET: ${{ needs.plan.outputs.target }}
+          RELEASE_TARGET: ${{ github.sha }}
         run: python .ci/release.py create-release

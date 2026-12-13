@@ -44,6 +44,8 @@ Successful `[RELEASE]` processing publishes both package groups and creates a
 matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.
 
+## Release metadata pull request
+
 Release validation packs every stable and preview package, then builds
 representative `net10.0` and `net10.0-windows10.0.18362.0` consumers against
 the generated packages. This catches package metadata, transitive dependency,
