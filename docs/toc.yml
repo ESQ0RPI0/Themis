@@ -1,0 +1,74 @@
+- name: Getting started
+  items:
+    - name: Documentation index
+      href: README.md
+    - name: Project overview
+      href: ../README.md
+    - name: Package catalog
+      href: packages.md
+    - name: Configuration and providers
+      href: configuration.md
+    - name: Try support triage
+      href: support-triage.md
+- name: Decision inference
+  items:
+    - name: Schemas, batching, and escalation
+      href: inference.md
+    - name: Offline evaluation
+      href: ../src/Themis.Evaluation/README.md
+    - name: Themis Verdict CLI
+      href: ../tools/Themis.Verdict.Tool/README.md
+    - name: Logging and diagnostics
+      href: logging-and-diagnostics.md
+    - name: Agent skills
+      href: agent-skills.md
+- name: Packages
+  items:
+    - name: Themis (default ONNX)
+      href: ../src/Themis/README.md
+    - name: Themis.Core
+      href: ../src/Themis.Core/README.md
+    - name: Themis.Common
+      href: ../src/Themis.Common/README.md
+    - name: Themis.Inference
+      href: ../src/Themis.Inference/README.md
+    - name: Themis.Inference.Ollama
+      href: ../src/Themis.Inference.Ollama/README.md
+    - name: Themis.Inference.Remote.SystemOne
+      href: ../src/Themis.Inference.Remote.SystemOne/README.md
+    - name: Themis.Inference.Remote.Jev
+      href: ../src/Themis.Inference.Remote.Jev/README.md
+    - name: Themis.Inference.Remote.Http
+      href: ../src/Themis.Inference.Remote.Http/README.md
+    - name: Themis.Inference.Remote.Grpc
+      href: ../src/Themis.Inference.Remote.Grpc/README.md
+    - name: Themis.Inference.Remote.Rpc
+      href: ../src/Themis.Inference.Remote.Rpc/README.md
+    - name: Themis.Inference.Foundry
+      href: ../src/Themis.Inference.Foundry/README.md
+    - name: Themis.Inference.Gguf
+      href: ../src/Themis.Inference.Gguf/README.md
+    - name: Themis.Maf
+      href: ../modules/Themis.Maf/README.md
+    - name: Themis.Ai.Skills
+      href: ../supports/skills/Themis.Ai.Skills/README.md
+    - name: Themis.Inference.WinML
+      href: ../src/Themis.Inference.WinML/README.md
+- name: Runtime and deployment
+  items:
+    - name: GPU and accelerator support
+      href: gpu-accelerator-support.md
+    - name: Versioning and compatibility
+      href: versioning-and-compatibility.md
+    - name: Release process
+      href: release-process.md
+    - name: Licensing
+      href: licensing.md
+- name: Testing and contributing
+  items:
+    - name: Testing
+      href: testing.md
+    - name: Contributing
+      href: ../CONTRIBUTING.md
+    - name: Usability recommendations
+      href: usability-roadmap.md

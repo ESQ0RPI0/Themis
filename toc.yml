@@ -1,0 +1,10 @@
+- name: Docs
+  href: docs/
+- name: Packages
+  href: docs/packages.md
+- name: Try Sample
+  href: docs/support-triage.md
+- name: Verdict CLI
+  href: tools/Themis.Verdict.Tool/README.md
+- name: GitHub
+  href: https://github.com/ESQ0RPI0/Themis

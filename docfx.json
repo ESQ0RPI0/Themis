@@ -1,0 +1,56 @@
+{
+  "metadata": [],
+  "build": {
+    "content": [
+      {
+        "files": [
+          "toc.yml",
+          "docs/toc.yml",
+          "index.md",
+          "README.md",
+          "CONTRIBUTING.md",
+          "docs/**/*.md",
+          "examples/Themis.SupportTriage/README.md",
+          "src/**/README.md",
+          "modules/**/README.md",
+          "tools/**/README.md",
+          "supports/skills/**/README.md",
+          "examples/Themis.ModelTools/README.md"
+        ],
+        "exclude": [
+          "docs/plans/**",
+          "**/bin/**",
+          "**/obj/**"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "files": [
+          "assets/images/**"
+        ]
+      }
+    ],
+    "dest": "_site",
+    "template": [
+      "default",
+      "modern"
+    ],
+    "globalMetadata": {
+      "_appTitle": "Themis",
+      "_appName": "Themis",
+      "_appLogoPath": "assets/images/themis-icon.png",
+      "_appFaviconPath": "assets/images/themis-icon.png",
+      "_appFooter": "Themis documentation — MIT License",
+      "_enableSearch": true,
+      "_enableNewTab": true,
+      "_gitContribute": {
+        "repo": "https://github.com/ESQ0RPI0/Themis",
+        "branch": "master"
+      }
+    },
+    "sitemap": {
+      "baseUrl": "https://esq0rpi0.github.io/Themis/"
+    }
+  }
+}

@@ -2,6 +2,9 @@
 
 New to Themis? Start with the [main README](../README.md) for the quick overview. Everything deeper lives here.
 
+For a searchable site with navigation, browse the
+[Themis documentation website](https://esq0rpi0.github.io/Themis/).
+
 ## Guides
 
 | What you're looking for | Guide |
@@ -9,6 +12,7 @@ New to Themis? Start with the [main README](../README.md) for the quick overview
 | Which NuGet package to install and what's stable vs. preview | [Package catalog and runtime support](packages.md) |
 | Model paths, Hugging Face downloads, and provider setup | [Model configuration and providers](configuration.md) |
 | Typed schemas, batching, confidence escalation, lifecycle, and MAF | [Decision inference integrations](inference.md) |
+| A runnable support triage sample (offline demo or remote Jev) | [Themis.SupportTriage sample](support-triage.md) |
 | GPU/NPU providers and what has actually been validated on hardware | [GPU and accelerator support](gpu-accelerator-support.md) |
 | Offline JSONL evaluation in code | [Themis.Evaluation](../src/Themis.Evaluation/README.md) |
 | CLI evaluation, CI quality gates, and bundle diagnostics | [Themis Verdict](../tools/Themis.Verdict.Tool/README.md) |
@@ -18,6 +22,7 @@ New to Themis? Start with the [main README](../README.md) for the quick overview
 | Commit directives and NuGet publishing | [Release process](release-process.md) |
 | Structured logging and OpenTelemetry | [Logging and diagnostics](logging-and-diagnostics.md) |
 | License terms and third-party model assets | [Licensing](licensing.md) |
+| User experience improvement backlog | [Usability recommendations](usability-roadmap.md) |
 
 ## Repository layout
 

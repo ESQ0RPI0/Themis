@@ -1,7 +1,7 @@
 # Licensing
 
 Themis' original source code and documentation are licensed under MIT; see
-[`LICENSE`](../LICENSE). Each Themis NuGet package declares the `MIT` SPDX license
+[`LICENSE`](https://github.com/ESQ0RPI0/Themis/blob/master/LICENSE). Each Themis NuGet package declares the `MIT` SPDX license
 expression and includes that license text. MIT allows use, modification,
 redistribution, and sale, provided the copyright and permission notice remain
 with copies or substantial portions. It is provided without warranty or

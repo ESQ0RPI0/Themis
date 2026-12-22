@@ -29,7 +29,7 @@ that affect package contents, target assets, dependencies, registration, or
 documented setup.
 
 Provider and hardware integration coverage is also defined in
-[CI](.github/workflows/ci.yml). Tests that require a model, accelerator, or
+[CI](https://github.com/ESQ0RPI0/Themis/blob/master/.github/workflows/ci.yml). Tests that require a model, accelerator, or
 platform-specific runtime may not be meaningful on every development machine;
 report any exclusions and do not treat a successful build or provider
 registration as hardware support evidence.
@@ -37,11 +37,11 @@ registration as hardware support evidence.
 ## Compatibility and release notes
 
 The approved target frameworks and SDKs are listed in
-[`.ci/support-policy.json`](.ci/support-policy.json). Keep that policy, project
+[`.ci/support-policy.json`](https://github.com/ESQ0RPI0/Themis/blob/master/.ci/support-policy.json). Keep that policy, project
 targets, CI, and consumer documentation aligned when an approved support line
 changes. Do not raise a package's minimum target framework as an incidental
 dependency upgrade.
 
 The release workflow manages `changelog.md`; do not edit it manually. Release
 versioning and package publication are driven by commit directives and the
-workflow in [`.github/workflows/release.yml`](.github/workflows/release.yml).
+workflow in [`.github/workflows/release.yml`](https://github.com/ESQ0RPI0/Themis/blob/master/.github/workflows/release.yml).

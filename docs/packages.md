@@ -65,8 +65,9 @@ maintainer's [GitHub profile](https://github.com/ESQ0RPI0) is linked from every
 NuGet package's project metadata.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for build and test guidance. Report
-security concerns using the private process in [SECURITY.md](../SECURITY.md), not
-in a public issue.
+security concerns using the private process in the
+[repository security policy](https://github.com/ESQ0RPI0/Themis/blob/master/SECURITY.md),
+not in a public issue.
 
 Runtime packages target .NET 10; `Themis.Inference.WinML` and
 `Themis.Inference.QNN` target Windows.
