@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/examples/">
+    <Project Path="examples/Themis.SupportTriage/Themis.SupportTriage.csproj" />
     <Project Path="examples/Themis.ModelTools/Themis.ModelTools.csproj" />
     <Project Path="examples/Themis.ModelTools.WinML/Themis.ModelTools.WinML.csproj" />
   </Folder>
