@@ -15,6 +15,7 @@
     <PackageReference Include="Grpc.Tools" Version="2.85.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.12" />
     <PackageReference Include="MSTest" Version="4.5.1" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
@@ -48,6 +49,9 @@
     <ProjectReference Include="..\..\tools\Themis.Verdict.Tool\Themis.Verdict.Tool.csproj" />
     <ProjectReference Include="..\Themis.TestSupport\Themis.TestSupport.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Content Include="..\..\examples\Themis.ModelTools\evaluation.synthetic.jsonl"
+             Link="evaluation.synthetic.jsonl"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

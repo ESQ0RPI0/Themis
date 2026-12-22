@@ -37,7 +37,10 @@ This is a fast sanity check for bundle structure and inference wiring — not a 
 
 Prepare a JSONL dataset (one version 1 case per line with `state`, `centralQuestion`, `questions`, and `confirmedAnswers`). See the
 [synthetic example dataset](https://github.com/ESQ0RPI0/Themis/blob/master/examples/Themis.ModelTools/evaluation.synthetic.jsonl)
-for the exact shape, then replace it with real reviewed cases from your own workload.
+for the exact shape. It contains 100 privacy-safe synthetic cases across support
+routing, incident severity, and security review. Use it to try the workflow and
+validate data plumbing, then replace it with reviewed outcomes from your own
+workload; synthetic results are not evidence of real-world model quality.
 
 ```powershell
 themis-verdict evaluate decision `

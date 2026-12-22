@@ -21,7 +21,9 @@ dotnet run --project .\examples\Themis.ModelTools.WinML -- quick-test `
   --bundle my-onnx-bundle --scenario decision --device both
 ```
 
-To run the repository's example offline evaluation against the included synthetic fixture (replace with your own ground-truth JSONL for real benchmarks):
+To run the repository's example offline evaluation against the included
+100-case synthetic fixture (replace it with your own reviewed JSONL for real
+quality evaluation; synthetic results validate plumbing, not model quality):
 
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'

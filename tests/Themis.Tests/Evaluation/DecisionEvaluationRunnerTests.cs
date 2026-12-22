@@ -390,6 +390,101 @@ public sealed class DecisionEvaluationRunnerTests
         Assert.IsInstanceOfType<NoulAnswer>(cases[2].ConfirmedAnswers["escalate"]);
     }
 
+    [TestMethod]
+    public async Task EvaluateWithQualityAsync_WhenSingleCaseHasChoiceScoreAndNoul_AggregatesAllThreeQuestionMetrics()
+    {
+        // Arrange
+        var legend = new[] { "low", "moderate", "high", "critical" };
+        var evaluationCase = DecisionEvaluationCase.Create(
+            new
+            {
+                incidentId = "INC-900",
+                summary = "Checkout API returning 502 for 18 percent of requests across two regions.",
+                affectedUsers = 1850
+            },
+            "How should this service incident be routed, rated, and escalated?",
+            new Dictionary<string, QuestionDefinition>
+            {
+                ["owner"] = QuestionDefinition.FromCriteria(
+                    QuestionType.Choice,
+                    "Choose the owning engineering team.",
+                    new Dictionary<string, string>
+                    {
+                        ["payments"] = "checkout and payment gateway",
+                        ["identity"] = "sign-in and session tokens",
+                        ["platform"] = "compute and networking",
+                        ["support"] = "customer communications"
+                    }),
+                ["severity"] = QuestionDefinition.FromCriteria(
+                    QuestionType.Score,
+                    "Rate customer impact on a four-level scale.",
+                    legend),
+                ["pageOnCall"] = new(QuestionType.Noul, "Should the on-call commander be paged immediately?")
+            },
+            new Dictionary<string, DecisionAnswer>
+            {
+                ["owner"] = new ChoiceAnswer("payments", new Dictionary<string, double> { ["payments"] = 0.85, ["identity"] = 0.05, ["platform"] = 0.05, ["support"] = 0.05 }, 0.85),
+                ["severity"] = new ScoreAnswer(3, 2.8, new Dictionary<string, double> { ["low"] = 0.02, ["moderate"] = 0.03, ["high"] = 0.15, ["critical"] = 0.80 }, legend, 0.80),
+                ["pageOnCall"] = new NoulAnswer(1, 0.92, 0.92)
+            },
+            task: "incident-triage",
+            language: "en");
+        var provider = new MultiAnswerEvaluationTestProvider(new Dictionary<string, DecisionAnswer>
+        {
+            ["owner"] = new ChoiceAnswer("payments", new Dictionary<string, double> { ["payments"] = 0.90, ["identity"] = 0.03, ["platform"] = 0.05, ["support"] = 0.02 }, 0.90),
+            ["severity"] = new ScoreAnswer(2, 2.1, new Dictionary<string, double> { ["low"] = 0.05, ["moderate"] = 0.10, ["high"] = 0.65, ["critical"] = 0.20 }, legend, 0.65),
+            ["pageOnCall"] = new NoulAnswer(1, 0.88, 0.88)
+        });
+
+        // Act
+        var qualityReport = await new DecisionEvaluationRunner().EvaluateWithQualityAsync(
+            [evaluationCase],
+            provider,
+            "incident-model",
+            confidenceThreshold: 0.75,
+            CancellationToken.None);
+
+        // Assert
+        Assert.AreEqual(1, qualityReport.Report.CaseCount);
+        Assert.AreEqual(0, qualityReport.Report.FailureCount);
+        Assert.AreEqual(3, qualityReport.Report.Questions.Count);
+        Assert.AreEqual(1, qualityReport.Report.ReviewCount);
+        Assert.AreEqual(1, qualityReport.CorrectnessAwareReviewCount);
+        Assert.AreEqual(2.0 / 3.0, qualityReport.CorrectnessAwareCoverage, 0.000001);
+    }
+
+    [TestMethod]
+    public async Task EvaluateWithQualityAsync_WhenCancelled_PropagatesOperationCanceledException()
+    {
+        // Arrange
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var evaluationCase = CreateCase(
+            new ChoiceAnswer("billing", new Dictionary<string, double> { ["billing"] = 1 }, 1));
+        var provider = new EvaluationTestProvider(new ChoiceAnswer(
+            "billing",
+            new Dictionary<string, double> { ["billing"] = 1 },
+            1));
+
+        // Act & Assert
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            new DecisionEvaluationRunner().EvaluateWithQualityAsync(
+                [evaluationCase],
+                provider,
+                "offline-model",
+                cancellationToken: cancellation.Token));
+    }
+
+    private sealed class MultiAnswerEvaluationTestProvider(
+        IReadOnlyDictionary<string, DecisionAnswer> answers) : IDecisionInferenceProvider
+    {
+        public Task<DecisionResponse> InferAsync(
+            DecisionRequest request,
+            string model,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new DecisionResponse(answers, model, new(12, answers.Count)));
+    }
+
     private static DecisionEvaluationCase CreateCase(DecisionAnswer expected) =>
         DecisionEvaluationCase.Create(
             new { ticket = "T-1" },
