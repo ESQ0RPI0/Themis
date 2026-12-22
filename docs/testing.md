@@ -9,6 +9,24 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
 ```
 
+To collect local line and branch coverage in Cobertura format, install the
+test project's restored dependencies and add the VSTest collector options:
+
+```powershell
+dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
+  --artifacts-path .\artifacts `
+  --results-directory .\coverage-results `
+  --collect:"XPlat Code Coverage" `
+  --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
+```
+
+CI uploads coverage reports to Codecov. The public README badge reports
+measured coverage, not a fixed target; generated synthetic scenarios and
+excluded integration categories do not establish production-model quality.
+The repository must be enabled in Codecov, with `CODECOV_TOKEN` configured or
+public tokenless uploads allowed by the Codecov account. Upload errors are
+visible in the CI log but do not fail the test workflow.
+
 `Themis.TestSupport.DecisionProviderConformance` provides offline reusable
 assertions for provider answer correspondence and kinds, probability ranges
 and sums, usage/routing metadata, cancellation, and exception preservation.

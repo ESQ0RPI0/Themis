@@ -370,6 +370,8 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /Directory.Build.props
+/_site/
+/coverage-results/
 
 # Local research and implementation plans
 /docs/plans/
