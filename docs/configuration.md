@@ -124,6 +124,11 @@ retain the existing branch-based compatibility behavior. A strict request uses
 a fresh trust-scoped cache directory on each resolution and does not reuse
 writable bundle receipts as a security boundary.
 
+If model setup, bundle preparation, or provider configuration fails, use the
+[bug-report form](https://github.com/ESQ0RPI0/Themis/issues/new?template=bug_report.yml).
+See the [package support guidance](packages.md#package-support) for the details
+to include.
+
 ## Shared provider and artifact settings
 
 The default ONNX provider uses manifest paths by default. Applications can

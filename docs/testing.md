@@ -23,6 +23,9 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
 CI uploads coverage reports to Codecov. The public README badge reports
 measured coverage, not a fixed target; generated synthetic scenarios and
 excluded integration categories do not establish production-model quality.
+The Codecov configuration excludes generated build output and test-support
+sources so the measured percentage reflects code exercised by the tests rather
+than the test harness itself.
 The repository must be enabled in Codecov, with `CODECOV_TOKEN` configured or
 public tokenless uploads allowed by the Codecov account. Upload errors are
 visible in the CI log but do not fail the test workflow.

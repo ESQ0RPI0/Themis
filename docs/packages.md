@@ -56,8 +56,8 @@ The default NuGet listing may continue to show an older stable version (such
 as `2.0.1`) even when a newer prerelease (such as `4.0.0-preview`) is available;
 enable prerelease versions to see and install it.
 
-If a Themis NuGet package has a restore, build, or runtime problem, please open
-an issue in the [Themis issue tracker](https://github.com/ESQ0RPI0/Themis/issues).
+If a Themis NuGet package has a restore, build, or runtime problem, please use
+the [bug-report form](https://github.com/ESQ0RPI0/Themis/issues/new?template=bug_report.yml).
 Include the package ID and version, target framework, operating system, and the
 relevant error message. For accelerator issues, also include the execution
 provider, ONNX Runtime package, GPU/NPU model, and driver version. The
