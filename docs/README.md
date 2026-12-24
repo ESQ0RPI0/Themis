@@ -10,6 +10,7 @@ For a searchable site with navigation, browse the
 | What you're looking for | Guide |
 | --- | --- |
 | Which NuGet package to install and what's stable vs. preview | [Package catalog and runtime support](packages.md) |
+| Quickly run a compatible local ONNX decision bundle | [Local ONNX quickstart](local-onnx-quickstart.md) |
 | Model paths, Hugging Face downloads, and provider setup | [Model configuration and providers](configuration.md) |
 | Typed schemas, batching, confidence escalation, lifecycle, and MAF | [Decision inference integrations](inference.md) |
 | A runnable support triage sample (offline demo or remote Jev) | [Themis.SupportTriage sample](support-triage.md) |
@@ -21,8 +22,8 @@ For a searchable site with navigation, browse the
 | Supported .NET targets, dependencies, and upgrades | [Versioning and compatibility](versioning-and-compatibility.md) |
 | Commit directives and NuGet publishing | [Release process](release-process.md) |
 | Structured logging and OpenTelemetry | [Logging and diagnostics](logging-and-diagnostics.md) |
+| Troubleshooting steps and what to include in a package report | [Support reporting](support-reporting.md) |
 | License terms and third-party model assets | [Licensing](licensing.md) |
-| User experience improvement backlog | [Usability recommendations](usability-roadmap.md) |
 
 ## Repository layout
 

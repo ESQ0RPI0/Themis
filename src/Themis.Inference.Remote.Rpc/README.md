@@ -30,3 +30,7 @@ services.AddThemisRemoteRpcDecisionInference<MySecondaryDecisionRpcProtocol>("se
 - **Your protocol & host**: RPC client registration, auth, metadata, deadlines, retries, and mapping to/from typed Themis decisions.
 
 If you want a ready-made gRPC contract and server instead of rolling your own, use `Themis.Inference.Remote.Grpc`.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

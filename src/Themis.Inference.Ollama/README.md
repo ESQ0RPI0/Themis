@@ -30,3 +30,7 @@ If your app already uses `AddThemis(...)`, you can also register the Ollama prov
 - **Security**: automatic HTTP redirects are disabled. Keep the Ollama endpoint in host configuration, never in user or tenant input.
 
 Result probabilities are mapped to Themis answer confidence semantics (rather than reusing System One's concentration score), and input/output token counts are preserved in `DecisionUsage`.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

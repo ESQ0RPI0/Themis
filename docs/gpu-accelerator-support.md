@@ -23,6 +23,11 @@ nodes executed on the requested device.
 | AMD Vitis AI | No standalone Themis integration. | Vitis AI is an NPU path, not GPU coverage. Windows ML may expose it on compatible devices, but Themis has no Vitis AI-specific selection package or hardware validation. |
 | Native ONNX Runtime WebGPU | Implemented as the preview `Themis.Inference.WebGpu` Linux x64 prototype with `-preview` package versions. | Uses `Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.4.0, whose package README declares ONNX Runtime 1.24.4 as the minimum compatible core runtime; Themis uses 1.31.0. Requires the system Vulkan loader. No WebGPU hardware/model combination has been validated, so this is not a support claim. Windows ML WebGPU remains a separate experimental provider. |
 
+When an accelerator path fails, the
+[support-report checklist](support-reporting.md) identifies the provider,
+runtime, device, driver, and model evidence needed to distinguish a Themis
+integration issue from an external native-runtime or hardware condition.
+
 DirectML remains available and broadly targets DirectX 12-capable GPUs, but
 ONNX Runtime describes it as being in sustained engineering and points new
 Windows execution-provider work toward Windows ML. Windows ML's dynamic

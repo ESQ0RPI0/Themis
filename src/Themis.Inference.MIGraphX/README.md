@@ -28,3 +28,7 @@ services.AddThemisMIGraphX(pluginPath);
 - [ONNX Runtime plugin execution-provider usage](https://onnxruntime.ai/docs/execution-providers/plugin-ep-libraries/usage.html)
 - [AMD ONNX Runtime plugin execution providers](https://github.com/onnxruntime/onnxruntime-ep-amdgpu)
 - [ONNX Runtime MIGraphX requirements](https://onnxruntime.ai/docs/execution-providers/MIGraphX-ExecutionProvider.html)
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

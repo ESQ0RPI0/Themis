@@ -68,3 +68,4 @@ dotnet add package Themis.Inference.Remote.Jev
 - [Themis.Inference.Remote.Jev package guide](../src/Themis.Inference.Remote.Jev/README.md)
 - [Themis.Core guide](../src/Themis.Core/README.md)
 - [Model configuration and providers](configuration.md)
+- [Troubleshooting and support reports](support-reporting.md)

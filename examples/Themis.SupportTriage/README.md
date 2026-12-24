@@ -68,3 +68,6 @@ For package installation and provider configuration, see the
 [Themis.Inference.Remote.Jev guide](../../src/Themis.Inference.Remote.Jev/README.md),
 [Themis.Core guide](../../src/Themis.Core/README.md), or the
 [documentation site walkthrough](../../docs/support-triage.md).
+
+For setup or provider failures, follow the
+[support-report checklist](../../docs/support-reporting.md).

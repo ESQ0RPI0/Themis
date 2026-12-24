@@ -20,3 +20,7 @@ services.AddThemisWinML();
 ## License
 
 Themis adapter code is MIT-licensed (included in the NuGet package). `Microsoft.Windows.AI.MachineLearning` keeps Microsoft's own license terms; review them before redistributing its runtime components.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

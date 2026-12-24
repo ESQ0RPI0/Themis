@@ -104,3 +104,7 @@ var decisionClient = serviceProvider.GetRequiredKeyedService<IChatClient>("remot
 ## License
 
 Themis adapter code is licensed under MIT (included in the NuGet package). `Microsoft.Extensions.AI` and external providers keep their own license terms.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

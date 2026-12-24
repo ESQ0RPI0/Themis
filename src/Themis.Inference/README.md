@@ -77,3 +77,7 @@ Pick the narrowest seam that fits what you're adding:
 ## License and model notices
 
 Themis code is licensed under MIT (included in the NuGet package). Model weights and tokenizers keep their own licenses and are never included in Themis NuGet packages. Built-in packers copy root-level `LICENSE`, `LICENCE`, `NOTICE`, `COPYING`, and `COPYRIGHT` files from source repositories when present — still check upstream terms yourself before redistributing a bundle.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

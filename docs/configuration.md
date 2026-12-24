@@ -124,10 +124,9 @@ retain the existing branch-based compatibility behavior. A strict request uses
 a fresh trust-scoped cache directory on each resolution and does not reuse
 writable bundle receipts as a security boundary.
 
-If model setup, bundle preparation, or provider configuration fails, use the
-[bug-report form](https://github.com/ESQ0RPI0/Themis/issues/new?template=bug_report.yml).
-See the [package support guidance](packages.md#package-support) for the details
-to include.
+If model setup, bundle preparation, or provider configuration fails, follow
+the [support-report checklist](support-reporting.md). Package-specific
+requirements and status remain in the [package selector](packages.md).
 
 ## Shared provider and artifact settings
 
@@ -511,7 +510,15 @@ fails with a `KeyNotFoundException` rather than selecting an implicit default.
 
 The upstream `receptron/laya-onnx` and `Mattepiu/laya-onnx` repositories are
 valid ONNX distributions but are not Themis bundles because they do not contain
-`manifest.json`. Prepare one once with the C# tool:
+`manifest.json`. Consumer applications can prepare compatible artifacts with
+the public `AddThemisOnnxModelPackers` registration and
+`IModelPackerRegistry`; the
+[local ONNX quickstart](local-onnx-quickstart.md#2-obtain-or-prepare-a-compatible-bundle)
+shows the complete API shape.
+
+The following repository-maintenance command is evidence for the maintained
+Mattepiu fixture. `Themis.ModelTools` is not distributed as a consumer CLI and
+this command is not a supported product workflow:
 
 ```powershell
 $env:THEMIS_MODEL_PATH = 'C:\models'
@@ -554,7 +561,7 @@ signal under `extras.laya.actionProbability`; without that output, the Laya
 namespace is omitted. Answer-level `extras` is an arbitrary JSON extension
 point for provider-specific metadata.
 
-Validate a prepared bundle and run choice, score, and noul fixtures:
+Repository maintenance can validate the prepared fixture with:
 
 ```powershell
 dotnet run --project .\examples\Themis.ModelTools -- validate `

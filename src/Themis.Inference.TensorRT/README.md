@@ -26,3 +26,7 @@ Built on `Microsoft.ML.OnnxRuntime.Gpu.Linux` 1.31.0 (`linux-x64`), whose Tensor
 - [ONNX Runtime TensorRT requirements and provider options](https://onnxruntime.ai/docs/execution-providers/TensorRT-ExecutionProvider.html)
 - [ONNX Runtime CUDA requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
 - [ONNX Runtime Linux installation requirements](https://onnxruntime.ai/docs/install/)
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

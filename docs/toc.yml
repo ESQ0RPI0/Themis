@@ -6,6 +6,8 @@
       href: ../README.md
     - name: Package catalog
       href: packages.md
+    - name: Local ONNX quickstart
+      href: local-onnx-quickstart.md
     - name: Configuration and providers
       href: configuration.md
     - name: Try support triage
@@ -68,7 +70,7 @@
   items:
     - name: Testing
       href: testing.md
+    - name: Troubleshooting and support reports
+      href: support-reporting.md
     - name: Contributing
       href: ../CONTRIBUTING.md
-    - name: Usability recommendations
-      href: usability-roadmap.md

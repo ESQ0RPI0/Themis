@@ -9,6 +9,11 @@ dotnet test .\tests\Themis.Tests\Themis.Tests.csproj `
   --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
 ```
 
+When reproducing a package problem, record which applicable command or
+hardware integration ran and include the result with the
+[support-report checklist](support-reporting.md). Missing hardware makes a
+hardware test inconclusive; it is not passing evidence.
+
 To collect local line and branch coverage in Cobertura format, install the
 test project's restored dependencies and add the VSTest collector options:
 
@@ -29,6 +34,15 @@ than the test harness itself.
 The repository must be enabled in Codecov, with `CODECOV_TOKEN` configured or
 public tokenless uploads allowed by the Codecov account. Upload errors are
 visible in the CI log but do not fail the test workflow.
+
+Before a model-dependent evaluation, run the offline dataset preflight:
+
+```powershell
+themis-verdict evaluate preflight --dataset .\examples\Themis.ModelTools\evaluation.synthetic.jsonl
+```
+
+It validates JSONL cases and reports privacy-safe aggregate counts without
+loading a model. Its result checks dataset shape and balance, not model quality.
 
 `Themis.TestSupport.DecisionProviderConformance` provides offline reusable
 assertions for provider answer correspondence and kinds, probability ranges

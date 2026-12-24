@@ -31,3 +31,7 @@ low-cardinality `outcome` dimension. Instrumentation excludes request state,
 question keys, answer contents, credentials, provider keys, and model IDs.
 Hosts remain responsible for registering exporters and sinks. Filter `Debug`
 events to control the volume of per-request diagnostics.
+
+Use the [support-report checklist](support-reporting.md) to attach relevant
+log entries and environment details without exposing credentials or private
+request data.

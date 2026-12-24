@@ -58,7 +58,8 @@ That directory should already contain the model, tokenizer, and `manifest.json` 
 
 - Need to configure local paths, Hugging Face downloads, or non-ONNX providers? See [Model configuration and providers](docs/configuration.md#configure-a-model).
 - Need to prepare a local model bundle? See the [bundle requirements](docs/configuration.md#configure-a-model); repository-only ModelTools commands are not shipped as a consumer CLI.
-- Want to try a runnable typed decision? See the [support-triage example](examples/Themis.SupportTriage/README.md) — run offline with `--demo`, or against TypeSafe AI with your own API key.
+- Want a bundle-first local decision? Follow the [local ONNX quickstart](docs/local-onnx-quickstart.md) and run the [local ONNX sample](examples/Themis.LocalOnnx) with an existing absolute bundle path; no model is downloaded or bundled.
+- Want a remote-hosted decision paired with the local path? Try the [support-triage example](examples/Themis.SupportTriage/README.md) — run offline with `--demo`, or against TypeSafe AI with your own API key.
 - Want to evaluate a bundle against confirmed cases or run a quick smoke check? Install [`Themis Verdict`](tools/Themis.Verdict.Tool/README.md) (`dotnet tool install --global Themis.Verdict.Tool`).
 - Using Copilot CLI or Claude Code? Check out [`Themis.Ai.Skills`](supports/skills/Themis.Ai.Skills/README.md) for portable agent skills.
 
@@ -76,5 +77,7 @@ Browse the [Themis documentation site](https://esq0rpi0.github.io/Themis/) or st
 
 ## Support and contributing
 
-Found a bug or have a question? Open an issue in the [Themis issue tracker](https://github.com/ESQ0RPI0/Themis/issues).
+Found a bug or have a question? Follow the
+[support-report checklist](docs/support-reporting.md) and then use the
+[Themis issue tracker](https://github.com/ESQ0RPI0/Themis/issues).
 For build instructions and PR expectations, read [CONTRIBUTING.md](CONTRIBUTING.md). Please report security issues privately using [SECURITY.md](https://github.com/ESQ0RPI0/Themis/blob/master/SECURITY.md).

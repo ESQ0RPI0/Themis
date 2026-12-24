@@ -76,3 +76,7 @@ For custom `IDecisionInferenceProvider` implementations, use `DecisionRequestSta
 ## License
 
 Themis is licensed under MIT, and the license text is included in the NuGet package. Dependencies and model assets keep their own licenses — review them separately before redistributing.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

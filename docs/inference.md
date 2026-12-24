@@ -200,3 +200,7 @@ reference. Hosts must stop accepting work before retirement and dispose the
 lifecycle during shutdown. This does not guarantee immediate release of native
 model memory; that depends on the runtime and should be measured on the target
 provider.
+
+For provider lifecycle, routing, or inference failures, include the
+package/provider and the relevant logs described in the
+[support-report checklist](support-reporting.md).

@@ -13,3 +13,7 @@ It targets .NET 10 and has zero inference-provider or model-runtime dependencies
 ## License
 
 Licensed under MIT. The license text is bundled inside the NuGet package.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

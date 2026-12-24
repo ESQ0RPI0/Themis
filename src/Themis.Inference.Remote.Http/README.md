@@ -30,3 +30,7 @@ services.AddThemisDecisionRouter(new DecisionRouterOptions("model-v1")
 > **Redirects**: Automatic HTTP redirects are disabled by default (`AllowAutoRedirect = false`) so a 307/308 response can't replay sensitive state or credentials to another origin. Preserve that setting if you swap out the primary HTTP message handler.
 
 For RPC/gRPC transports, use `Themis.Inference.Remote.Rpc` or `Themis.Inference.Remote.Grpc` instead.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

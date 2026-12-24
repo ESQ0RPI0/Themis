@@ -21,3 +21,7 @@ services.AddThemisCoreML();
 
 - [ONNX Runtime Core ML execution provider](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html)
 - [ONNX Runtime macOS build guidance](https://onnxruntime.ai/docs/build/inferencing.html#macos)
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

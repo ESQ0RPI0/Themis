@@ -56,3 +56,7 @@ Packing is off by default (`PackOnMissingManifest = false`), and remote download
 
 - **Custom decision head/preprocessing**: implement `IRlcdGgufDecisionContractFactory` and `IRlcdGgufDecisionContract`, then register with `services.AddThemisRlcdGgufDecisionContractFactory<MyFactory>()`. Put contract-specific fields in `manifest.CustomMetadata` and validate them in `ValidateManifest`; the shared loader still checks schema v1, `llama.cpp-embeddings`, declared paths, symlinks/traversal, and checksums.
 - **Custom embedding client**: register `services.AddThemisGgufEmbeddingClient<MyClient>()` to replace the default `llama.cpp` HTTP transport while keeping the provider lifecycle intact.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

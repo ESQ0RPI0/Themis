@@ -51,3 +51,7 @@ services.AddThemisSystemOneDecisionInference(protocol =>
 ```
 
 Callbacks run in registration order. Response customizers receive a cloned copy of the raw response JSON and must return a non-null `DecisionResponse`. Keep endpoints, auth, timeouts, and retries on `IHttpClientBuilder`.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

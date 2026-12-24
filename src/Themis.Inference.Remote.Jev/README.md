@@ -46,3 +46,7 @@ services.AddThemisJevDecisionInference((serviceProvider, client) =>
 - Sends `POST /v1/systemone` using the routed model ID. For any non-Jev System One server, use [`Themis.Inference.Remote.SystemOne`](https://github.com/ESQ0RPI0/Themis/blob/master/src/Themis.Inference.Remote.SystemOne/README.md) directly.
 - Retries, caching, timeouts, and logging belong on the returned `IHttpClientBuilder` (avoid logging raw request bodies when state contains sensitive data).
 - Non-2xx responses throw `HttpRequestException`; malformed 2xx payloads throw `InvalidDataException`; cancellation propagates unchanged. Choice criteria need at least 2 labels and score criteria need at least 2 levels.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

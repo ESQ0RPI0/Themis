@@ -5,6 +5,36 @@
 Most applications can start with `Themis`; its dependencies are resolved
 transitively. Add another package only when you need that integration:
 
+## Scenario and provider selector
+
+| Deployment goal | Platform / runtime | Prerequisites | Stable / preview | Guide |
+| --- | --- | --- | --- | --- |
+| Default local typed-decision inference | .NET 10; local ONNX on supported host platforms | Prepared compatible ONNX bundle; tokenizer/artifact requirements in the guide | Stable package | [`Themis`](../src/Themis/README.md) / [local ONNX quickstart](local-onnx-quickstart.md) |
+| Local GGUF decision inference without ONNX Runtime | .NET 10; host-managed `llama.cpp` embeddings server | Prepared GGUF bundle and compatible external embeddings endpoint | Stable package | [`Themis.Inference.Gguf`](../src/Themis.Inference.Gguf/README.md) |
+| Local Ollama System One inference | .NET 10; Ollama server | Ollama 0.35.0+ and a model trained for `/v1/systemone` | Stable package | [`Themis.Inference.Ollama`](../src/Themis.Inference.Ollama/README.md) |
+| A host-defined HTTP decision protocol | .NET 10; remote HTTP service | Host-provided protocol mapper, endpoint, and transport configuration | Stable package | [`Themis.Inference.Remote.Http`](../src/Themis.Inference.Remote.Http/README.md) |
+| The built-in gRPC decision protocol | .NET 10; gRPC client/server | Matching gRPC host and generated contract | Stable package | [`Themis.Inference.Remote.Grpc`](../src/Themis.Inference.Remote.Grpc/README.md) |
+| A System One-compatible HTTP endpoint | .NET 10; remote HTTP service | Compatible endpoint and host-managed auth/transport configuration | Stable package | [`Themis.Inference.Remote.SystemOne`](../src/Themis.Inference.Remote.SystemOne/README.md) |
+| TypeSafe AI Jev endpoint | .NET 10; remote TypeSafe AI | Jev endpoint, deployment/model, and `TYPESAFE_API_KEY` | Stable package | [`Themis.Inference.Remote.Jev`](../src/Themis.Inference.Remote.Jev/README.md) |
+| Host-supplied RPC client | .NET 10; custom RPC transport | Host protocol and typed request/response adapter | Stable package | [`Themis.Inference.Remote.Rpc`](../src/Themis.Inference.Remote.Rpc/README.md) |
+| Microsoft Agent Framework integration | .NET 10; MAF / Microsoft.Extensions.AI host | A registered decision provider or compatible structured-output chat client | Stable package | [`Themis.Maf`](../modules/Themis.Maf/README.md) |
+| Foundry structured-output inference | .NET 10; remote Foundry Responses API | Foundry project endpoint and a deployment supporting strict JSON Schema output | Stable package | [`Themis.Inference.Foundry`](../src/Themis.Inference.Foundry/README.md) |
+| Windows GPU/NPU discovery for ONNX | `net10.0-windows10.0.18362.0` and Windows ML | Windows 11 24H2+ for dynamic hardware providers; compatible device/provider; see guide for evidence limits | Stable package | [`Themis.Inference.WinML`](../src/Themis.Inference.WinML/README.md) |
+| Intel OpenVINO GPU/NPU for ONNX | .NET 10; `win-x64` or `linux-x64` | Matching RID, Intel device/driver, and model/operator coverage | `-preview` only; Intel accelerator hardware not repository-validated | [`Themis.Inference.OpenVINO`](../src/Themis.Inference.OpenVINO/README.md) |
+| Qualcomm QNN NPU for ONNX | `net10.0-windows10.0.18362.0`; `win-arm64`; Windows 11 24H2+ | Supported Snapdragon X NPU and compatible driver; Windows ML provider catalog | `-preview` only; QNN hardware not validated | [`Themis.Inference.QNN`](../src/Themis.Inference.QNN/README.md) |
+| NVIDIA CUDA for ONNX | .NET 10; `linux-x64` | Compatible NVIDIA driver, CUDA 13.x, and cuDNN 9.x | `-preview` only; Linux CUDA hardware not validated | [`Themis.Inference.Cuda`](../src/Themis.Inference.Cuda/README.md) |
+| NVIDIA TensorRT for ONNX | .NET 10; `linux-x64` | Compatible NVIDIA driver, CUDA 13, cuDNN 9, and TensorRT 10 libraries | Experimental `-preview` only; no target deployment validated | [`Themis.Inference.TensorRT`](../src/Themis.Inference.TensorRT/README.md) |
+| AMD MIGraphX for ONNX | .NET 10; `linux-x64` | Externally supplied plugin matching ONNX Runtime 1.31.0 plus ROCm/MIGraphX libraries | `-preview` only; AMD hardware not validated | [`Themis.Inference.MIGraphX`](../src/Themis.Inference.MIGraphX/README.md) |
+| Native WebGPU for ONNX | .NET 10; `linux-x64` | System Vulkan loader and compatible GPU | `-preview` only; hardware and licensing validation outstanding | [`Themis.Inference.WebGpu`](../src/Themis.Inference.WebGpu/README.md) |
+| Apple Core ML for ONNX | .NET 10; macOS 12+ `osx-arm64` | Host-supplied Core ML-enabled ONNX Runtime native library; macOS 13+ for Neural Engine | `-preview` only; Apple package/runtime/hardware validation outstanding | [`Themis.Inference.CoreML`](../src/Themis.Inference.CoreML/README.md) |
+| Offline evaluation or package diagnostics | .NET 10 | JSONL cases and, for Verdict local diagnostics, a prepared ONNX bundle | Stable packages | [`Themis.Evaluation`](../src/Themis.Evaluation/README.md) / [`Themis.Verdict.Tool`](../tools/Themis.Verdict.Tool/README.md) |
+
+The table is a selector, not a compatibility expansion. Use the linked guide
+and the [GPU and accelerator evidence matrix](gpu-accelerator-support.md) for
+the full model, native-runtime, and validation limits.
+
+## Package catalog
+
 | Package | Add it when you need |
 | --- | --- |
 | [`Themis`](../src/Themis/README.md) | The usual starting point: dependency-injection registration and default runtime configuration. |
@@ -56,18 +86,16 @@ The default NuGet listing may continue to show an older stable version (such
 as `2.0.1`) even when a newer prerelease (such as `4.0.0-preview`) is available;
 enable prerelease versions to see and install it.
 
-If a Themis NuGet package has a restore, build, or runtime problem, please use
-the [bug-report form](https://github.com/ESQ0RPI0/Themis/issues/new?template=bug_report.yml).
-Include the package ID and version, target framework, operating system, and the
-relevant error message. For accelerator issues, also include the execution
-provider, ONNX Runtime package, GPU/NPU model, and driver version. The
-maintainer's [GitHub profile](https://github.com/ESQ0RPI0) is linked from every
-NuGet package's project metadata.
+If a Themis NuGet package has a restore, build, or runtime problem, use the
+[support-report checklist](support-reporting.md) before filing the
+[bug-report form](https://github.com/ESQ0RPI0/Themis/issues/new?template=bug_report.yml).
+The maintainer's
+[GitHub profile](https://github.com/ESQ0RPI0) is linked from every NuGet
+package's project metadata.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for build and test guidance. Report
 security concerns using the private process in the
-[repository security policy](https://github.com/ESQ0RPI0/Themis/blob/master/SECURITY.md),
-not in a public issue.
+[repository security policy](../SECURITY.md), not in a public issue.
 
 Runtime packages target .NET 10; `Themis.Inference.WinML` and
 `Themis.Inference.QNN` target Windows.

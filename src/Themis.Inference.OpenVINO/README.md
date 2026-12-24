@@ -17,3 +17,7 @@ services.AddThemisOpenVINO();
 - **Optional fallback / GPU-only**: pass `InferenceRuntimeConfiguration` with `PreferAccelerator` to allow CPU fallback when unavailable, or `RequireGpu` to require a GPU rather than an NPU.
 - **Publishing**: targets `net10.0` with upstream native assets for `win-x64` and `linux-x64`. Publish with the matching RID so the native plugin is included.
 - The OpenVINO hardware integration test reports inconclusive when no compatible GPU/NPU is present.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

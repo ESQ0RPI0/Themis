@@ -47,3 +47,7 @@ You can also copy any skill folder into `.github/skills`, `.claude/skills`, or `
 Copy the complete skill folder into `.claude/skills` (project-level) or `~/.claude/skills` (user-level).
 
 > Keep each skill folder intact (both `SKILL.md` and its sibling files) so nothing gets left behind. You can also copy the folders directly from `supports/skills/prompts/` in the [Themis repository](https://github.com/ESQ0RPI0/Themis/tree/master/supports/skills/prompts).
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

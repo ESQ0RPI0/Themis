@@ -62,3 +62,7 @@ services.AddThemisDecisionMaf(
 ```
 
 This package does not turn `ProjectResponsesClient` into an `IChatClient`; use the typed provider path above unless your host supplies a separately verified `IChatClient`.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).
