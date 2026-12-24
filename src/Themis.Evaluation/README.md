@@ -10,6 +10,11 @@ Each non-empty line in a JSONL file is a `DecisionEvaluationCase` (`version: 1`)
 - Optional `task`, `lang`, and `extras` (forwarded with the request) plus descriptive `metadata`
 
 Use `DecisionEvaluationCase.Create<TState>` or `DecisionEvaluationJsonl.ReadAsync` so you don't have to build `JsonElement` objects by hand. `Create<TState>` accepts `JsonSerializerDefaults.General`, `.Web`, or a custom `IJsonWrapper`.
+Use `DecisionEvaluationJsonl.PreflightAsync` to validate every non-empty line
+and receive a privacy-safe aggregate report before selecting or loading an
+inference provider. It summarizes valid/invalid records, question kinds,
+missing required values, and class frequencies without exposing state,
+question identifiers, or confirmed-label contents.
 
 ## Metrics and coverage
 
@@ -31,5 +36,11 @@ dotnet tool install --global Themis.Verdict.Tool
 ```
 
 Verdict wraps `Themis.Evaluation` for local ONNX bundles and adds CI quality-gate flags (`--min-accuracy`, `--min-coverage`, `--max-failures`). For non-ONNX providers, call `DecisionEvaluationRunner` directly from your app or test suite.
+`themis-verdict evaluate preflight --dataset <path>` runs the dataset checks
+without a bundle or provider.
 
 > **Reality check**: Evaluation results only describe the dataset you ran. Synthetic fixtures are great for checking formats and metrics; they are not proof of real-world model quality.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

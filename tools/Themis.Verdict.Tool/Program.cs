@@ -9,6 +9,7 @@ Console.CancelKeyPress += (_, eventArgs) =>
 
 var commands = new IVerdictCommand[]
 {
+    new EvaluatePreflightCommand(),
     new EvaluateDecisionCommand(),
     new DiagnoseBundleCommand()
 };

@@ -32,6 +32,24 @@ themis-verdict diagnose bundle --bundle .\models\support-triage
 ```
 
 This is a fast sanity check for bundle structure and inference wiring — not a model-quality benchmark.
+When a bundle directory, manifest artifact, explicit model ID, or required
+execution provider is unavailable, the command prints the next corrective
+check while retaining the original failure for diagnostics.
+
+## Preflight a dataset (`evaluate preflight`)
+
+Validate and summarize a JSONL dataset before loading a model:
+
+```powershell
+themis-verdict evaluate preflight --dataset .\data\confirmed-cases.jsonl
+```
+
+The JSON report includes non-empty record totals, line-numbered sanitized
+errors, question-kind counts, missing required-value counts, and anonymized
+per-question class frequencies. Question keys and class labels are replaced
+with stable anonymous identifiers; state, confirmed labels, and raw record
+values are not printed. This command never opens an ONNX bundle or creates a
+provider.
 
 ## Evaluate against confirmed cases (`evaluate decision`)
 
@@ -75,7 +93,7 @@ themis-verdict evaluate decision `
 | Code | Meaning |
 | --- | --- |
 | `0` | Success (all configured gates passed) |
-| `1` | Runtime, bundle, dataset, or inference error |
+| `1` | Runtime, bundle, dataset, preflight, or inference error |
 | `2` | Invalid command or CLI usage |
 | `3` | Evaluation completed, but one or more CI quality gates failed |
 | `130` | Cancelled (`Ctrl+C`) |
@@ -83,5 +101,10 @@ themis-verdict evaluate decision `
 ## Scope and limits
 
 - Requires the .NET 10 runtime and a prepared Themis ONNX bundle (`--model` optionally overrides the manifest `modelId`; default `--threshold` is `0.5`).
+- `evaluate preflight` does not require a bundle, model path, or ONNX runtime.
 - Built-in commands run local ONNX only and never send data over the network. To evaluate Ollama, remote HTTP/gRPC, or custom providers, use `Themis.Evaluation` directly in code.
 - Evaluation metrics only describe the dataset you supplied — synthetic fixtures validate format and plumbing, not real-world accuracy.
+
+## Troubleshooting and support
+
+For restore, setup, or provider failures, follow the [support-report checklist](https://github.com/ESQ0RPI0/Themis/blob/master/docs/support-reporting.md).

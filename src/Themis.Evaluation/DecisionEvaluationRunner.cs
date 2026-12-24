@@ -117,7 +117,7 @@ public sealed class DecisionEvaluationRunner
                 if (!response.Answers.TryGetValue(questionId, out var actual) ||
                     actual is null ||
                     GetAnswerKind(actual) != GetAnswerKind(expected) ||
-                    !IsValidAnswer(actual))
+                    !DecisionEvaluationAnswerValidator.IsValid(actual))
                 {
                     accumulator.AddFailure(
                         expected,
@@ -223,32 +223,6 @@ public sealed class DecisionEvaluationRunner
             _ => answer.GetType().Name
         };
 
-    private static bool IsValidAnswer(DecisionAnswer answer) =>
-        answer switch
-        {
-            ChoiceAnswer choice =>
-                !string.IsNullOrWhiteSpace(choice.Choice) &&
-                IsValidProbability(choice.Confidence) &&
-                choice.Probabilities is not null &&
-                IsValidDistribution(choice.Probabilities) &&
-                choice.Probabilities.ContainsKey(choice.Choice),
-            ScoreAnswer score =>
-                double.IsFinite(score.Score) &&
-                score.Score >= 0 &&
-                score.Legend is not null &&
-                score.Score < score.Legend.Count &&
-                score.Score == Math.Truncate(score.Score) &&
-                double.IsFinite(score.ExpectedScore) &&
-                IsValidProbability(score.Confidence) &&
-                score.Probabilities is not null &&
-                IsValidDistribution(score.Probabilities),
-            NoulAnswer noul =>
-                IsValidProbability(noul.Noul) &&
-                IsValidProbability(noul.Probability) &&
-                IsValidProbability(noul.Confidence),
-            _ => false
-        };
-
     private static string GetFailureLabel(
         DecisionAnswer expected,
         DecisionAnswer? actual,
@@ -258,14 +232,6 @@ public sealed class DecisionEvaluationRunner
             : GetAnswerKind(expected) != GetAnswerKind(actual)
                 ? $"<wrong-kind:{GetAnswerKind(actual)}>"
                 : $"<invalid:{GetAnswerKind(actual)}>";
-
-    private static bool IsValidDistribution(IReadOnlyDictionary<string, double> probabilities) =>
-        probabilities.Count > 0 &&
-        probabilities.Values.All(IsValidProbability) &&
-        Math.Abs(probabilities.Values.Sum() - 1) <= 1e-6;
-
-    private static bool IsValidProbability(double probability) =>
-        double.IsFinite(probability) && probability is >= 0 and <= 1;
 
     private static double Percentile(IReadOnlyList<double> values, double percentile)
     {
@@ -316,7 +282,7 @@ public sealed class DecisionEvaluationRunner
             AddConfusion(expectedLabel, actualLabel);
             if (expected is ChoiceAnswer expectedChoice &&
                 actual is ChoiceAnswer actualChoice &&
-                IsValidDistribution(actualChoice.Probabilities))
+                DecisionEvaluationAnswerValidator.IsValidDistribution(actualChoice.Probabilities))
             {
                 var categories = actualChoice.Probabilities.Keys.Append(expectedChoice.Choice)
                     .Distinct(StringComparer.Ordinal)
@@ -333,7 +299,7 @@ public sealed class DecisionEvaluationRunner
             }
             else if (expected is ScoreAnswer expectedScore &&
                      actual is ScoreAnswer actualScore &&
-                     IsValidDistribution(actualScore.Probabilities) &&
+                     DecisionEvaluationAnswerValidator.IsValidDistribution(actualScore.Probabilities) &&
                      expectedScore.Score >= 0 &&
                      expectedScore.Score < expectedScore.Legend.Count &&
                      expectedScore.Score == Math.Truncate(expectedScore.Score))
@@ -354,7 +320,8 @@ public sealed class DecisionEvaluationRunner
             else if (expected is NoulAnswer expectedNoul &&
                      actual is NoulAnswer actualNoul)
             {
-                if (expectedNoul.Noul is 0 or 1 && IsValidProbability(actualNoul.Probability))
+                if (expectedNoul.Noul is 0 or 1 &&
+                    DecisionEvaluationAnswerValidator.IsValidProbability(actualNoul.Probability))
                 {
                     _brierTotal += Math.Pow(actualNoul.Probability - expectedNoul.Noul, 2);
                     _probabilityCount++;
@@ -394,7 +361,7 @@ public sealed class DecisionEvaluationRunner
 
         private void AddReliability(double confidence, bool correct)
         {
-            if (!IsValidProbability(confidence))
+            if (!DecisionEvaluationAnswerValidator.IsValidProbability(confidence))
                 return;
             var bin = Math.Clamp((int)(confidence * 10), 0, 9);
             _reliabilityCounts[bin]++;

@@ -126,8 +126,11 @@ public sealed record DecisionEvaluationCase
             if (!ConfirmedAnswers.ContainsKey(questionId))
                 throw new InvalidDataException(
                     $"Evaluation case is missing the confirmed answer for question '{questionId}'.");
+            var question = Questions[questionId]
+                ?? throw new InvalidDataException(
+                    $"Evaluation case contains a null definition for question '{questionId}'.");
             var answer = ConfirmedAnswers[questionId];
-            var validAnswerType = Questions[questionId].Type switch
+            var validAnswerType = question.Type switch
             {
                 QuestionType.Choice => answer is ChoiceAnswer,
                 QuestionType.Score => answer is ScoreAnswer,
@@ -141,7 +144,13 @@ public sealed record DecisionEvaluationCase
 
         try
         {
-            _ = new DecisionRequest(State, CentralQuestion, Questions, task: Task, lang: Language, extras: Extras);
+            _ = new DecisionRequest(
+                State,
+                CentralQuestion,
+                Questions,
+                task: Task,
+                lang: Language,
+                extras: Extras);
         }
         catch (ArgumentException exception)
         {
