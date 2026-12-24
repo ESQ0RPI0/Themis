@@ -52,6 +52,12 @@ the generated packages. This catches package metadata, transitive dependency,
 target asset, and setup problems that a solution project build cannot expose.
 Hardware inference remains a separate, explicitly reported integration.
 
+Generated version and changelog changes are placed on
+`automation/release-metadata`. The workflow updates an existing open metadata
+pull request, or creates a new one when the previous pull request was closed or
+merged. Publishing remains gated until that metadata pull request reaches
+`master`.
+
 Before enabling publishing, configure NuGet.org Trusted Publishing for owner
 `ESQ0RPI0`, repository `Themis`, workflow file `release.yml`, and GitHub
 environment `release`. Add the NuGet.org profile username as the repository

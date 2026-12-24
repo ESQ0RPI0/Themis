@@ -93,7 +93,15 @@ jobs:
             git push origin "HEAD:refs/heads/${branch}"
           fi
 
-          if pull_request_number="$(gh pr view "$branch" --json number --jq .number 2>/dev/null)"; then
+          pull_request_number="$(gh pr list \
+            --repo "$GITHUB_REPOSITORY" \
+            --base master \
+            --head "$branch" \
+            --state open \
+            --limit 1 \
+            --json number \
+            --jq '.[0].number // empty')"
+          if [[ -n "$pull_request_number" ]]; then
             gh pr edit "$pull_request_number" --title "$title" --body "$body"
           else
             gh pr create --base master --head "$branch" --title "$title" --body "$body"
