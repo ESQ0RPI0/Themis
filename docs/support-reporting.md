@@ -38,4 +38,4 @@ evidence and provider-specific caveats, use the
 ## Security reports
 
 Do not report a suspected vulnerability in a public issue or pull request.
-Follow the private process in the [repository security policy](../SECURITY.md).
+Follow the private process in the [repository security policy](https://github.com/ESQ0RPI0/Themis/blob/master/SECURITY.md).
