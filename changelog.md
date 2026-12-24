@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: Add Verdict dataset preflight; Add new diagnostics <!-- commit:730fdc486680524534c18aef656c06c896713a75 -->
+
 - [RELEASE] #patch: Maintenance work for docs and expansion of tests to reach coverage threshold <!-- commit:3557bc054895d2e5c5df5250b89fe143f0118a6b -->
 - #patch: DocFX page added; README badges <!-- commit:fbc86706daec13eda9ffca558e2f1f0d8f2f4473 -->
 - #patch: Add SupportTriage example <!-- commit:b34433c3d5e53edd19fbb993e63c8642a58ee4e0 -->
