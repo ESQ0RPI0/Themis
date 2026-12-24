@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- [RELEASE] #patch: Maintenance work for docs and expansion of tests to reach coverage threshold <!-- commit:3557bc054895d2e5c5df5250b89fe143f0118a6b -->
+- #patch: DocFX page added; README badges <!-- commit:fbc86706daec13eda9ffca558e2f1f0d8f2f4473 -->
+- #patch: Add SupportTriage example <!-- commit:b34433c3d5e53edd19fbb993e63c8642a58ee4e0 -->
+- #patch: Expand Verdict cases and evaluation tests <!-- commit:a4fcdc4bfc6217602b8050a524e3fceca993b56e -->
+- #patch: Add Coverlet code coverage and Codecov upload in CI <!-- commit:6be6083fe8c02096a9d4f648db0d70d775af23b3 -->
+- #patch: Preserve release metadata commit rule <!-- commit:a4558d0363ff34028b0014e2024666692ce67546 -->
+
 - #patch: Release workflow staged <!-- commit:c0cdd6acc487e7aec42af4b4b473d3848f472bfd -->
 - #patch: Small fix for release workflow <!-- commit:6c94fa8347ac113e882b181ad8c9a905fbc89762 -->
 - [RELEASE] #minor: Pipeline updated for automated releases via PR <!-- commit:91643bf41cbff835458aee47bb841e550f7de180 -->
