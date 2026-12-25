@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [RELEASE] #minor: Preview packages released <!-- commit:c3f9e29600680a21022d1aabc19ea22509a0cbbe -->
+
 - #patch: Usability and support guidance, docs update <!-- commit:6fbb7afd49408e4327789047b0373165585b90db -->
 
 - [RELEASE] #minor: Add Verdict dataset preflight; Add new diagnostics <!-- commit:730fdc486680524534c18aef656c06c896713a75 -->
