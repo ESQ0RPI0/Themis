@@ -113,16 +113,18 @@ internal sealed class RlcdGgufBundle : IDisposable
         RlcdGgufModelManifest manifest,
         IEnumerable<IRlcdGgufDecisionContractFactory>? contractFactories)
     {
-        if (manifest.SchemaVersion != 1 ||
-            !string.Equals(manifest.Runtime, "llama.cpp-embeddings", StringComparison.Ordinal))
+        if (manifest.SchemaVersion != 1 || string.IsNullOrWhiteSpace(manifest.Runtime))
             throw new InvalidDataException("RLCD GGUF manifest schema or runtime is unsupported.");
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ModelId);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ModelFile);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ContractType);
         if (manifest.Files is null || manifest.Files.Count == 0)
             throw new InvalidDataException("RLCD GGUF manifest must declare its artifact files.");
-        if (IsBuiltInContract(manifest))
+        var isBuiltInContract = IsBuiltInContract(manifest);
+        if (isBuiltInContract)
         {
+            if (!string.Equals(manifest.Runtime, "llama.cpp-embeddings", StringComparison.Ordinal))
+                throw new InvalidDataException("RLCD GGUF manifest schema or runtime is unsupported.");
             ArgumentException.ThrowIfNullOrWhiteSpace(manifest.HeadFile);
             ArgumentException.ThrowIfNullOrWhiteSpace(manifest.TokenizerFile);
             ArgumentException.ThrowIfNullOrWhiteSpace(manifest.ConfigFile);
@@ -146,7 +148,7 @@ internal sealed class RlcdGgufBundle : IDisposable
         if (matchingFactories.Length > 1)
             throw new InvalidDataException(
                 $"More than one registered GGUF decision contract factory supports model '{manifest.ModelId}'.");
-        if (!IsBuiltInContract(manifest) && matchingFactories.Length == 0)
+        if (!isBuiltInContract && matchingFactories.Length == 0)
             throw new InvalidDataException(
                 $"Unsupported GGUF decision contract '{manifest.ContractType}'.");
         return matchingFactories.SingleOrDefault();

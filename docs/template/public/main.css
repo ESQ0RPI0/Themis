@@ -1,0 +1,240 @@
+/* Themis DocFX Modern Theme Overlay */
+
+:root,
+[data-bs-theme="light"] {
+  --themis-accent: #4f46e5;
+  --themis-accent-strong: #3730a3;
+  --themis-gold: #d97706;
+  --themis-surface: #ffffff;
+  --themis-surface-subtle: #f8fafc;
+  --themis-border: #e2e8f0;
+  --themis-text-muted: #475569;
+  --themis-hero-bg: radial-gradient(circle at top right, rgba(79, 70, 229, 0.12), transparent 55%),
+    radial-gradient(circle at bottom left, rgba(217, 119, 6, 0.10), transparent 50%),
+    linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+  --themis-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+}
+
+[data-bs-theme="dark"] {
+  --themis-accent: #818cf8;
+  --themis-accent-strong: #a5b4fc;
+  --themis-gold: #f59e0b;
+  --themis-surface: #111827;
+  --themis-surface-subtle: #1e293b;
+  --themis-border: #334155;
+  --themis-text-muted: #94a3b8;
+  --themis-hero-bg: radial-gradient(circle at top right, rgba(129, 140, 248, 0.18), transparent 55%),
+    radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.14), transparent 50%),
+    linear-gradient(180deg, #0f172a 0%, #111827 100%);
+  --themis-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* Navbar polish */
+header .navbar {
+  border-bottom: 1px solid var(--themis-border);
+  backdrop-filter: blur(8px);
+}
+
+/* Hero Banner */
+.themis-hero {
+  background: var(--themis-hero-bg);
+  border: 1px solid var(--themis-border);
+  border-radius: 16px;
+  padding: 2.75rem 2rem;
+  margin: 0.5rem 0 2.25rem 0;
+  text-align: center;
+  box-shadow: var(--themis-shadow);
+}
+
+.themis-hero-logo {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  margin-bottom: 1rem;
+  filter: drop-shadow(0 8px 18px rgba(79, 70, 229, 0.22));
+}
+
+.themis-hero h1 {
+  font-size: clamp(2rem, 4vw, 2.9rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.75rem 0;
+  border-bottom: none;
+}
+
+.themis-hero-tagline {
+  font-size: 1.15rem;
+  color: var(--themis-text-muted);
+  max-width: 680px;
+  margin: 0 auto 1.5rem auto;
+  line-height: 1.6;
+}
+
+.themis-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.themis-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--themis-surface);
+  border: 1px solid var(--themis-border);
+  color: var(--themis-text-muted);
+}
+
+.themis-badge-accent {
+  border-color: var(--themis-accent);
+  color: var(--themis-accent);
+}
+
+.themis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.themis-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1.35rem;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.themis-btn:hover {
+  transform: translateY(-1px);
+}
+
+.themis-btn-primary {
+  background: var(--themis-accent);
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.55);
+}
+
+.themis-btn-primary:hover {
+  background: var(--themis-accent-strong);
+  color: #ffffff !important;
+}
+
+.themis-btn-secondary {
+  background: var(--themis-surface);
+  border: 1px solid var(--themis-border);
+  color: inherit !important;
+}
+
+.themis-btn-secondary:hover {
+  border-color: var(--themis-accent);
+}
+
+/* Responsive Card Grids */
+.themis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 2rem 0;
+}
+
+.themis-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 2rem 0;
+}
+
+.themis-card {
+  background: var(--themis-surface);
+  border: 1px solid var(--themis-border);
+  border-radius: 12px;
+  padding: 1.25rem 1.35rem;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.themis-card:hover {
+  border-color: var(--themis-accent);
+  transform: translateY(-2px);
+}
+
+.themis-card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0 0 0.45rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.themis-card-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: var(--themis-surface-subtle);
+  border: 1px solid var(--themis-border);
+  color: var(--themis-accent);
+}
+
+.themis-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--themis-text-muted);
+  line-height: 1.55;
+}
+
+.themis-card a.themis-card-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+/* Architecture Diagram Container */
+.themis-diagram {
+  background: var(--themis-surface-subtle);
+  border: 1px solid var(--themis-border);
+  border-radius: 14px;
+  padding: 1.25rem;
+  margin: 1.25rem 0 2rem 0;
+  overflow-x: auto;
+}
+
+.themis-diagram svg {
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* General docs polish */
+article pre {
+  border-radius: 10px;
+  border: 1px solid var(--themis-border);
+}
+
+article table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+article blockquote {
+  border-left: 4px solid var(--themis-gold);
+  background: var(--themis-surface-subtle);
+  padding: 0.85rem 1.15rem;
+  border-radius: 0 10px 10px 0;
+}

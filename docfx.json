@@ -20,6 +20,7 @@
         ],
         "exclude": [
           "docs/plans/**",
+          "docs/template/**",
           "**/bin/**",
           "**/obj/**"
         ]
@@ -35,7 +36,8 @@
     "dest": "_site",
     "template": [
       "default",
-      "modern"
+      "modern",
+      "docs/template"
     ],
     "globalMetadata": {
       "_appTitle": "Themis",

@@ -16,6 +16,8 @@
   items:
     - name: Schemas, batching, and escalation
       href: inference.md
+    - name: Self-hosting and model adaptation
+      href: self-hosting.md
     - name: Offline evaluation
       href: ../src/Themis.Evaluation/README.md
     - name: Themis Verdict CLI

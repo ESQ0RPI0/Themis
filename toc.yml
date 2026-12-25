@@ -2,6 +2,8 @@
   href: docs/
 - name: Packages
   href: docs/packages.md
+- name: Self-Hosting
+  href: docs/self-hosting.md
 - name: Try Sample
   href: docs/support-triage.md
 - name: Verdict CLI
