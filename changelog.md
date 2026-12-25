@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- #patch: Usability and support guidance, docs update <!-- commit:6fbb7afd49408e4327789047b0373165585b90db -->
+
 - [RELEASE] #minor: Add Verdict dataset preflight; Add new diagnostics <!-- commit:730fdc486680524534c18aef656c06c896713a75 -->
 
 - [RELEASE] #patch: Maintenance work for docs and expansion of tests to reach coverage threshold <!-- commit:3557bc054895d2e5c5df5250b89fe143f0118a6b -->
