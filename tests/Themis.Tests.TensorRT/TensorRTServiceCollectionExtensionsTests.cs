@@ -76,4 +76,77 @@ public sealed class TensorRTServiceCollectionExtensionsTests
             new[] { "trt_engine_cache_enable=0", "trt_timing_cache_enable=0" },
             options.Select(static option => $"{option.Key}={option.Value}").ToArray());
     }
+
+    /// <summary>Checks that enabled TensorRT caches and FP16 precision emit the expected ONNX Runtime options.</summary>
+    [TestMethod]
+    public void GetExecutionProviderOptions_WhenCachesAndFp16Enabled_EmitsConfiguredOptions()
+    {
+        var engineCachePath = Path.Combine(Path.GetTempPath(), "themis-trt-engine");
+        var timingCachePath = Path.Combine(Path.GetTempPath(), "themis-trt-timing");
+        var services = new ServiceCollection();
+        services.AddThemisTensorRT(
+            providerOptions: new TensorRTProviderOptions
+            {
+                EnableEngineCache = true,
+                EngineCachePath = engineCachePath,
+                EnableTimingCache = true,
+                TimingCachePath = timingCachePath,
+                EnableFp16 = true
+            });
+        using var serviceProvider = services.BuildServiceProvider();
+        var tensorRtPolicy = serviceProvider.GetServices<IOnnxExecutionProviderPolicy>()
+            .Single(policy =>
+                policy.ExecutionProviderName.Equals("TensorrtExecutionProvider", StringComparison.OrdinalIgnoreCase));
+
+        var device = OrtEnv.Instance().GetEpDevices().First();
+        var options = tensorRtPolicy.GetExecutionProviderOptions(device);
+
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                "trt_engine_cache_enable=1",
+                $"trt_engine_cache_path={Path.GetFullPath(engineCachePath)}",
+                "trt_timing_cache_enable=1",
+                $"trt_timing_cache_path={Path.GetFullPath(timingCachePath)}",
+                "trt_fp16_enable=1"
+            },
+            options.Select(static option => $"{option.Key}={option.Value}").ToArray());
+    }
+
+    /// <summary>Checks that enabling engine caching without an absolute path is rejected.</summary>
+    [TestMethod]
+    public void AddThemisTensorRT_WhenEngineCacheEnabledWithoutPath_ThrowsArgumentException()
+    {
+        var services = new ServiceCollection();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            services.AddThemisTensorRT(
+                providerOptions: new TensorRTProviderOptions { EnableEngineCache = true }));
+    }
+
+    /// <summary>Checks that relative TensorRT cache paths are rejected.</summary>
+    [TestMethod]
+    public void AddThemisTensorRT_WhenCachePathIsRelative_ThrowsArgumentException()
+    {
+        var services = new ServiceCollection();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            services.AddThemisTensorRT(
+                providerOptions: new TensorRTProviderOptions
+                {
+                    EnableEngineCache = true,
+                    EngineCachePath = "relative-cache"
+                }));
+    }
+
+    /// <summary>Checks that enabling timing caching without any cache path is rejected.</summary>
+    [TestMethod]
+    public void AddThemisTensorRT_WhenTimingCacheEnabledWithoutPath_ThrowsArgumentException()
+    {
+        var services = new ServiceCollection();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            services.AddThemisTensorRT(
+                providerOptions: new TensorRTProviderOptions { EnableTimingCache = true }));
+    }
 }

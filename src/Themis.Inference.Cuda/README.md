@@ -1,6 +1,6 @@
 # Themis.Inference.Cuda
 
-> **Preview (`-preview`)**: This package has **not** been validated on Linux GPU hardware yet. Verify CUDA node placement in ONNX Runtime profiles before relying on GPU execution.
+> **Hardware validation note**: This package has **not** been validated on Linux GPU hardware yet. Verify CUDA node placement in ONNX Runtime profiles before relying on GPU execution.
 
 `Themis.Inference.Cuda` wires ONNX Runtime's `CUDAExecutionProvider` into Themis on **Linux x64**.
 

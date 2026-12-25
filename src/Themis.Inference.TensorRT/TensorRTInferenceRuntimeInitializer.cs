@@ -3,7 +3,7 @@ using Themis.Core.Interfaces;
 
 namespace Themis.Inference.Extensions;
 
-/// <summary>Validates the operating-system boundary for the TensorRT prototype.</summary>
+/// <summary>Validates the operating-system boundary for the TensorRT execution provider.</summary>
 internal sealed class TensorRTInferenceRuntimeInitializer : IInferenceRuntimeInitializer
 {
     /// <summary>Initializes the TensorRT runtime initializer.</summary>
@@ -23,7 +23,7 @@ internal sealed class TensorRTInferenceRuntimeInitializer : IInferenceRuntimeIni
         if (!OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture is not Architecture.X64)
         {
             throw new PlatformNotSupportedException(
-                "The TensorRT provider prototype currently targets Linux x64.");
+                "The TensorRT execution provider currently targets Linux x64.");
         }
 
         return Task.CompletedTask;

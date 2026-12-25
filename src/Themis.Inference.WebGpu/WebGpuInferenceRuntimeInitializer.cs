@@ -30,7 +30,7 @@ internal sealed class WebGpuInferenceRuntimeInitializer : IInferenceRuntimeIniti
         if (!OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture is not Architecture.X64)
         {
             throw new PlatformNotSupportedException(
-                "The WebGPU provider prototype currently targets Linux x64 with a Vulkan loader.");
+                "The WebGPU execution provider currently targets Linux x64 with a Vulkan loader.");
         }
 
         await RegistrationGate.WaitAsync(cancellationToken).ConfigureAwait(false);

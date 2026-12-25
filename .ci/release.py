@@ -44,9 +44,6 @@ PACKAGES = (
     ("src/Themis/Themis.csproj", "Themis"),
     ("modules/Themis.Maf/Themis.Maf.csproj", "Themis.Maf"),
     ("src/Themis.Inference.WinML/Themis.Inference.WinML.csproj", "Themis.Inference.WinML"),
-    ("supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj", "Themis.Ai.Skills"),
-)
-PREVIEW_PACKAGES = (
     ("src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj", "Themis.Inference.CoreML"),
     ("src/Themis.Inference.Cuda/Themis.Inference.Cuda.csproj", "Themis.Inference.Cuda"),
     ("src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj", "Themis.Inference.MIGraphX"),
@@ -54,7 +51,9 @@ PREVIEW_PACKAGES = (
     ("src/Themis.Inference.QNN/Themis.Inference.QNN.csproj", "Themis.Inference.QNN"),
     ("src/Themis.Inference.TensorRT/Themis.Inference.TensorRT.csproj", "Themis.Inference.TensorRT"),
     ("src/Themis.Inference.WebGpu/Themis.Inference.WebGpu.csproj", "Themis.Inference.WebGpu"),
+    ("supports/skills/Themis.Ai.Skills/Themis.Ai.Skills.csproj", "Themis.Ai.Skills"),
 )
+PREVIEW_PACKAGES: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -459,15 +458,16 @@ def pack_command() -> None:
     for pattern in ("*.nupkg", "*.snupkg"):
         for package in package_directory.glob(pattern):
             package.unlink()
-    _validate_preview_version(f"{version}-preview", version)
     _pack_packages(repository_root, package_directory, PACKAGES, "Version", version)
-    _pack_packages(
-        repository_root,
-        package_directory,
-        PREVIEW_PACKAGES,
-        "ThemisPreviewVersion",
-        f"{version}-preview",
-    )
+    if PREVIEW_PACKAGES:
+        _validate_preview_version(f"{version}-preview", version)
+        _pack_packages(
+            repository_root,
+            package_directory,
+            PREVIEW_PACKAGES,
+            "ThemisPreviewVersion",
+            f"{version}-preview",
+        )
 
 
 def publish_command() -> None:
@@ -490,15 +490,16 @@ def publish_command() -> None:
         repository_root / "artifacts" / "packages" / f"{package_id}.{version}.nupkg"
         for _, package_id in PACKAGES
     ]
-    preview_version = f"{version}-preview"
-    _validate_preview_version(preview_version, version)
-    packages.extend(
-        repository_root
-        / "artifacts"
-        / "packages"
-        / f"{package_id}.{preview_version}.nupkg"
-        for _, package_id in PREVIEW_PACKAGES
-    )
+    if PREVIEW_PACKAGES:
+        preview_version = f"{version}-preview"
+        _validate_preview_version(preview_version, version)
+        packages.extend(
+            repository_root
+            / "artifacts"
+            / "packages"
+            / f"{package_id}.{preview_version}.nupkg"
+            for _, package_id in PREVIEW_PACKAGES
+        )
     missing = [package for package in packages if not package.is_file()]
     if missing:
         raise FileNotFoundError(f"Package not found: {missing[0]}")

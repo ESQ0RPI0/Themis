@@ -1,6 +1,6 @@
 # Themis.Inference.QNN
 
-> **Preview (`-preview`)**: This package has **not** been validated on Qualcomm NPU hardware yet. Package restore and provider registration are not a hardware support claim.
+> **Hardware validation note**: This package has **not** been validated on Qualcomm NPU hardware yet. Package restore and provider registration are not a hardware support claim.
 
 `Themis.Inference.QNN` adds Qualcomm QNN NPU selection on top of Windows ML for Themis ONNX inference. It contains only Themis registration and device-selection logic — no QNN native binaries or model weights.
 

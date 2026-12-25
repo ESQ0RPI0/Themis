@@ -20,13 +20,13 @@ transitively. Add another package only when you need that integration:
 | Microsoft Agent Framework integration | .NET 10; MAF / Microsoft.Extensions.AI host | A registered decision provider or compatible structured-output chat client | Stable package | [`Themis.Maf`](../modules/Themis.Maf/README.md) |
 | Foundry structured-output inference | .NET 10; remote Foundry Responses API | Foundry project endpoint and a deployment supporting strict JSON Schema output | Stable package | [`Themis.Inference.Foundry`](../src/Themis.Inference.Foundry/README.md) |
 | Windows GPU/NPU discovery for ONNX | `net10.0-windows10.0.18362.0` and Windows ML | Windows 11 24H2+ for dynamic hardware providers; compatible device/provider; see guide for evidence limits | Stable package | [`Themis.Inference.WinML`](../src/Themis.Inference.WinML/README.md) |
-| Intel OpenVINO GPU/NPU for ONNX | .NET 10; `win-x64` or `linux-x64` | Matching RID, Intel device/driver, and model/operator coverage | `-preview` only; Intel accelerator hardware not repository-validated | [`Themis.Inference.OpenVINO`](../src/Themis.Inference.OpenVINO/README.md) |
-| Qualcomm QNN NPU for ONNX | `net10.0-windows10.0.18362.0`; `win-arm64`; Windows 11 24H2+ | Supported Snapdragon X NPU and compatible driver; Windows ML provider catalog | `-preview` only; QNN hardware not validated | [`Themis.Inference.QNN`](../src/Themis.Inference.QNN/README.md) |
-| NVIDIA CUDA for ONNX | .NET 10; `linux-x64` | Compatible NVIDIA driver, CUDA 13.x, and cuDNN 9.x | `-preview` only; Linux CUDA hardware not validated | [`Themis.Inference.Cuda`](../src/Themis.Inference.Cuda/README.md) |
-| NVIDIA TensorRT for ONNX | .NET 10; `linux-x64` | Compatible NVIDIA driver, CUDA 13, cuDNN 9, and TensorRT 10 libraries | Experimental `-preview` only; no target deployment validated | [`Themis.Inference.TensorRT`](../src/Themis.Inference.TensorRT/README.md) |
-| AMD MIGraphX for ONNX | .NET 10; `linux-x64` | Externally supplied plugin matching ONNX Runtime 1.31.0 plus ROCm/MIGraphX libraries | `-preview` only; AMD hardware not validated | [`Themis.Inference.MIGraphX`](../src/Themis.Inference.MIGraphX/README.md) |
-| Native WebGPU for ONNX | .NET 10; `linux-x64` | System Vulkan loader and compatible GPU | `-preview` only; hardware and licensing validation outstanding | [`Themis.Inference.WebGpu`](../src/Themis.Inference.WebGpu/README.md) |
-| Apple Core ML for ONNX | .NET 10; macOS 12+ `osx-arm64` | Host-supplied Core ML-enabled ONNX Runtime native library; macOS 13+ for Neural Engine | `-preview` only; Apple package/runtime/hardware validation outstanding | [`Themis.Inference.CoreML`](../src/Themis.Inference.CoreML/README.md) |
+| Intel OpenVINO GPU/NPU for ONNX | .NET 10; `win-x64` or `linux-x64` | Matching RID, Intel device/driver, and model/operator coverage | Stable package; Intel accelerator hardware not repository-validated | [`Themis.Inference.OpenVINO`](../src/Themis.Inference.OpenVINO/README.md) |
+| Qualcomm QNN NPU for ONNX | `net10.0-windows10.0.18362.0`; `win-arm64`; Windows 11 24H2+ | Supported Snapdragon X NPU and compatible driver; Windows ML provider catalog | Stable package; QNN hardware not validated | [`Themis.Inference.QNN`](../src/Themis.Inference.QNN/README.md) |
+| NVIDIA CUDA for ONNX | .NET 10; `linux-x64` | Compatible NVIDIA driver, CUDA 13.x, and cuDNN 9.x | Stable package; Linux CUDA hardware not validated | [`Themis.Inference.Cuda`](../src/Themis.Inference.Cuda/README.md) |
+| NVIDIA TensorRT for ONNX | .NET 10; `linux-x64` | Compatible NVIDIA driver, CUDA 13, cuDNN 9, and TensorRT 10 libraries | Stable package; no target deployment validated | [`Themis.Inference.TensorRT`](../src/Themis.Inference.TensorRT/README.md) |
+| AMD MIGraphX for ONNX | .NET 10; `linux-x64` | Externally supplied plugin matching ONNX Runtime 1.31.0 plus ROCm/MIGraphX libraries | Stable package; AMD hardware not validated | [`Themis.Inference.MIGraphX`](../src/Themis.Inference.MIGraphX/README.md) |
+| Native WebGPU for ONNX | .NET 10; `linux-x64` | System Vulkan loader and compatible GPU | Stable package; hardware and licensing validation outstanding | [`Themis.Inference.WebGpu`](../src/Themis.Inference.WebGpu/README.md) |
+| Apple Core ML for ONNX | .NET 10; macOS 12+ `osx-arm64` | Host-supplied Core ML-enabled ONNX Runtime native library; macOS 13+ for Neural Engine | Stable package; Apple package/runtime/hardware validation outstanding | [`Themis.Inference.CoreML`](../src/Themis.Inference.CoreML/README.md) |
 | Offline evaluation or package diagnostics | .NET 10 | JSONL cases and, for Verdict local diagnostics, a prepared ONNX bundle | Stable packages | [`Themis.Evaluation`](../src/Themis.Evaluation/README.md) / [`Themis.Verdict.Tool`](../tools/Themis.Verdict.Tool/README.md) |
 
 The table is a selector, not a compatibility expansion. Use the linked guide
@@ -48,13 +48,13 @@ the full model, native-runtime, and validation limits.
 | [`Themis.Inference.Gguf`](../src/Themis.Inference.Gguf/README.md) | RLCD GGUF decision inference and GGUF packing without ONNX Runtime. |
 | [`Themis.Inference.Foundry`](../src/Themis.Inference.Foundry/README.md) | Typed decisions from a remote Foundry model that supports strict structured JSON output. |
 | [`Themis.Inference.WinML`](../src/Themis.Inference.WinML/README.md) | Optional Windows ML execution-provider discovery in a Windows-targeted app. |
-| [`Themis.Inference.QNN`](../src/Themis.Inference.QNN/README.md) | Preview Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
-| [`Themis.Inference.OpenVINO`](../src/Themis.Inference.OpenVINO/README.md) | Preview OpenVINO execution-provider integration for Intel GPU/NPU inference. |
-| [`Themis.Inference.Cuda`](../src/Themis.Inference.Cuda/README.md) | Preview NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
-| [`Themis.Inference.TensorRT`](../src/Themis.Inference.TensorRT/README.md) | Experimental preview NVIDIA TensorRT provider for ONNX inference on Linux x64. |
-| [`Themis.Inference.MIGraphX`](../src/Themis.Inference.MIGraphX/README.md) | Preview AMD MIGraphX plugin integration for ONNX inference on Linux. |
-| [`Themis.Inference.WebGpu`](../src/Themis.Inference.WebGpu/README.md) | Preview native WebGPU plugin integration for ONNX inference on Linux x64. |
-| [`Themis.Inference.CoreML`](../src/Themis.Inference.CoreML/README.md) | Preview Core ML execution-provider integration for Apple Silicon. |
+| [`Themis.Inference.QNN`](../src/Themis.Inference.QNN/README.md) | Optional Qualcomm QNN NPU selection through Windows ML in a Windows-targeted app. |
+| [`Themis.Inference.OpenVINO`](../src/Themis.Inference.OpenVINO/README.md) | Optional OpenVINO execution-provider integration for Intel GPU/NPU inference. |
+| [`Themis.Inference.Cuda`](../src/Themis.Inference.Cuda/README.md) | Optional NVIDIA CUDA execution-provider integration for ONNX inference on Linux x64. |
+| [`Themis.Inference.TensorRT`](../src/Themis.Inference.TensorRT/README.md) | Optional NVIDIA TensorRT provider for ONNX inference on Linux x64. |
+| [`Themis.Inference.MIGraphX`](../src/Themis.Inference.MIGraphX/README.md) | Optional AMD MIGraphX plugin integration for ONNX inference on Linux. |
+| [`Themis.Inference.WebGpu`](../src/Themis.Inference.WebGpu/README.md) | Optional native WebGPU plugin integration for ONNX inference on Linux x64. |
+| [`Themis.Inference.CoreML`](../src/Themis.Inference.CoreML/README.md) | Optional Core ML execution-provider integration for Apple Silicon. |
 | [`Themis.Inference`](../src/Themis.Inference/README.md) | Direct access to typed decision providers, artifact handling, and model packers. |
 | [`Themis.Inference.Shared`](../src/Themis.Inference.Shared/README.md) | Shared implementation utilities, published as a transitive dependency of inference packages. |
 | [`Themis.Core`](../src/Themis.Core/README.md) | Lower-level typed-decision routing, provider abstractions, and model-packing contracts. |
@@ -75,16 +75,11 @@ that package.
 
 ## Package support
 
-CoreML, CUDA, MIGraphX, OpenVINO, QNN, TensorRT, and WebGPU are published
-with a `-preview` suffix alongside stable package releases, for example
-`2.2.2-preview`. Their stable package versions remain excluded until promotion.
-Consumers must explicitly request or enable a prerelease version; the suffix
-communicates validation status and is not a hardware or model support claim.
-NuGet versions are immutable, so another preview build requires a normal
-package-version bump.
-The default NuGet listing may continue to show an older stable version (such
-as `2.0.1`) even when a newer prerelease (such as `4.0.0-preview`) is available;
-enable prerelease versions to see and install it.
+All currently published Themis packages use the shared stable release version.
+When future packages are designated as preview, they are published with a
+`-preview` suffix alongside stable package releases (for example
+`2.2.2-preview`), and consumers must opt into prereleases to install them.
+NuGet package publication alone does not establish hardware or model support.
 
 If a Themis NuGet package has a restore, build, or runtime problem, use the
 [support-report checklist](support-reporting.md) before filing the
@@ -114,33 +109,33 @@ Runtime packages target .NET 10; `Themis.Inference.WinML` and
   ONNX Runtime's CUDA provider and requires a compatible NVIDIA driver, CUDA,
   and cuDNN installation. Linux GPU execution has not been validated on target
   hardware. See the [CUDA package guide](../src/Themis.Inference.Cuda/README.md).
-- **TensorRT:** An experimental `net10.0` Linux x64 prototype. It selects
+- **TensorRT:** An optional `net10.0` Linux x64 integration. It selects
   classic ONNX Runtime TensorRT first, then CUDA for unsupported graph
   partitions. The ONNX Runtime 1.31.0 Linux GPU package links CUDA 13, cuDNN 9,
   and TensorRT 10 shared-library ABIs; the host must provide compatible native
-  runtimes and a driver. Engine and timing caches are disabled by default. This
-  NuGet prerelease has no validated TensorRT hardware, model, native deployment,
-  or performance combination. See the
+  runtimes and a driver. Engine and timing caches are disabled by default. No
+  TensorRT hardware, model, native deployment, or performance combination has
+  been validated yet. See the
   [TensorRT guide](../src/Themis.Inference.TensorRT/README.md).
 - **MIGraphX:** Registers an externally supplied ONNX Runtime plugin built for
   Themis' managed runtime version. It targets Linux; ROCm/MIGraphX binaries and
   dependencies are not bundled. The AMD hardware path has not been validated
   in this repository, and the plugin remains loaded for the process lifetime.
   See the [MIGraphX guide](../src/Themis.Inference.MIGraphX/README.md).
-- **WebGPU:** An optional Linux x64 prototype using
+- **WebGPU:** An optional Linux x64 integration using
   `Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.4.0. That package declares ONNX Runtime
   1.24.4 as its minimum compatible core version; Themis uses 1.31.0. The target
-  system must provide a Vulkan loader. The NuGet prerelease still needs hardware
-  and licensing validation. See the
+  system must provide a Vulkan loader. Hardware and licensing validation remain
+  outstanding. See the
   [WebGPU guide](../src/Themis.Inference.WebGpu/README.md).
-- **Core ML:** An optional `net10.0` prototype for macOS 12+ arm64; Neural Engine
+- **Core ML:** An optional `net10.0` integration for macOS 12+ arm64; Neural Engine
   selection requires macOS 13+. The host must provide a matching ONNX Runtime
   native library built with Core ML support; this package does not bundle native
   assets. Apple-hosted, signing, package, and hardware validation remain
-  outstanding for this NuGet prerelease. See the
+  outstanding. See the
   [Core ML guide](../src/Themis.Inference.CoreML/README.md).
 
-Preview publication does not establish hardware support. See the
+NuGet publication does not establish hardware support. See the
 [GPU and accelerator support matrix](gpu-accelerator-support.md) for
 provider coverage, unvalidated candidates, and hardware evidence.
 

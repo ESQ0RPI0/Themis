@@ -91,15 +91,18 @@ def validate(package_directory: Path, version: str) -> None:
                 ("Themis.Evaluation", version),
             ],
         )
-        preview = root / "preview"
+        accelerators = root / "accelerators"
         _write_project(
-            preview,
+            accelerators,
             "net10.0",
             [
                 ("Themis", version),
-                ("Themis.Inference.Cuda", f"{version}-preview"),
-                ("Themis.Inference.TensorRT", f"{version}-preview"),
-                ("Themis.Inference.WebGpu", f"{version}-preview"),
+                ("Themis.Inference.CoreML", version),
+                ("Themis.Inference.Cuda", version),
+                ("Themis.Inference.MIGraphX", version),
+                ("Themis.Inference.OpenVINO", version),
+                ("Themis.Inference.TensorRT", version),
+                ("Themis.Inference.WebGpu", version),
             ],
         )
         windows = root / "windows"
@@ -108,11 +111,11 @@ def validate(package_directory: Path, version: str) -> None:
             "net10.0-windows10.0.18362.0",
             [
                 ("Themis.Inference.WinML", version),
-                ("Themis.Inference.QNN", f"{version}-preview"),
+                ("Themis.Inference.QNN", version),
             ],
         )
 
-        for consumer in (stable, preview, windows):
+        for consumer in (stable, accelerators, windows):
             _run(
                 ["dotnet", "build", "--configuration", "Release", "--no-incremental"],
                 consumer,

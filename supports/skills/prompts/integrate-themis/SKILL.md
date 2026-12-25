@@ -46,9 +46,10 @@ Choose the smallest set of packages that fits the target backend:
   (`dotnet tool install --global Themis.Verdict.Tool` or repository-local tool
   manifest).
 
-Do not add preview accelerator packages (`Themis.Inference.Cuda`, `OpenVINO`,
-`QNN`, `TensorRT`, `MIGraphX`, `WebGpu`, `CoreML`) unless the user explicitly
-targets that hardware and understands its preview validation status.
+Do not add optional hardware accelerator packages (`Themis.Inference.Cuda`,
+`OpenVINO`, `QNN`, `TensorRT`, `MIGraphX`, `WebGpu`, `CoreML`) unless the user
+explicitly targets that hardware and understands their hardware-validation
+status.
 
 ## Required workflow
 

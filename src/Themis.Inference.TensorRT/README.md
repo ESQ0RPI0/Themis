@@ -1,8 +1,8 @@
 # Themis.Inference.TensorRT
 
-> **Experimental (`-preview`)**: No target GPU, operator coverage, native deployment, concurrency/cancellation behavior, or performance gain has been validated yet. Inspect ONNX Runtime profiles to verify TensorRT node assignment before relying on this package.
+> **Hardware validation note**: No target GPU, operator coverage, native deployment, concurrency/cancellation behavior, or performance gain has been validated yet. Inspect ONNX Runtime profiles to verify TensorRT node assignment before relying on this package.
 
-`Themis.Inference.TensorRT` is an experimental ONNX Runtime integration for classic `TensorrtExecutionProvider` on **Linux x64** (`net10.0`). (Windows ML's `NvTensorRtRtxExecutionProvider` is separate and not covered here.)
+`Themis.Inference.TensorRT` is an optional ONNX Runtime integration for classic `TensorrtExecutionProvider` on **Linux x64** (`net10.0`). (Windows ML's `NvTensorRtRtxExecutionProvider` is separate and not covered here.)
 
 ## Quick start
 
@@ -11,11 +11,24 @@ services.AddThemis(options => options.Model = "your-model-id");
 services.AddThemisTensorRT();
 ```
 
+To opt into persistent TensorRT engine/timing caches or FP16 precision:
+
+```csharp
+services.AddThemisTensorRT(
+    providerOptions: new TensorRTProviderOptions
+    {
+        EnableEngineCache = true,
+        EngineCachePath = "/var/cache/themis/trt-engines",
+        EnableTimingCache = true,
+        EnableFp16 = true
+    });
+```
+
 ## How it behaves
 
 - **Fallback chain**: requires a TensorRT GPU by default and appends `TensorrtExecutionProvider` ahead of `CUDAExecutionProvider` (with ONNX Runtime's CPU EP still available for unclaimed nodes).
 - **Strict GPU matching**: CUDA fallback must match a single GPU with the same vendor and device IDs as the selected TensorRT device; ambiguous multi-GPU setups are rejected rather than splitting across GPUs.
-- **No persistent caches**: engine and timing caches are explicitly disabled to avoid cross-model/runtime/GPU cache corruption.
+- **Persistent caches disabled by default**: engine and timing caches default to disabled to avoid cross-model/runtime/GPU cache corruption. Pass `TensorRTProviderOptions` with an explicit absolute cache directory path to opt in.
 
 ## Host runtime requirements (unvalidated baseline)
 

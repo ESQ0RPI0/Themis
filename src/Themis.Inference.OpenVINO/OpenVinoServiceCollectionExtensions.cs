@@ -1,3 +1,4 @@
+using Intel.ML.OnnxRuntime.EP.OpenVINO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Themis.Core.Interfaces;
@@ -19,7 +20,8 @@ public static class OpenVinoServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         var runtimeConfiguration = configuration ?? new InferenceRuntimeConfiguration
         {
-            ExecutionPreference = InferenceExecutionPreference.RequireAccelerator
+            ExecutionPreference = InferenceExecutionPreference.RequireAccelerator,
+            RequiredExecutionProviderName = OpenVINOEp.GetEpName()
         };
         services.Replace(ServiceDescriptor.Singleton<IInferenceRuntimeInitializer>(
             _ => new OpenVinoInferenceRuntimeInitializer(runtimeConfiguration)));

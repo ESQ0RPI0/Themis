@@ -31,7 +31,7 @@ internal sealed class CoreMlInferenceRuntimeInitializer : IInferenceRuntimeIniti
         if (!OperatingSystem.IsMacOS() || RuntimeInformation.ProcessArchitecture is not Architecture.Arm64)
         {
             throw new PlatformNotSupportedException(
-                "The Core ML provider prototype currently targets macOS arm64.");
+                "The Core ML execution provider currently targets macOS arm64.");
         }
 
         var devices = OrtEnv.Instance().GetEpDevices();

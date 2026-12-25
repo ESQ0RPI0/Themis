@@ -24,4 +24,28 @@
                                        '%(AssetType)' == 'native'" />
     </ItemGroup>
   </Target>
+
+  <Target Name="ThemisTensorRTPreferLinuxGpuRuntimePortable" AfterTargets="ResolvePackageAssets"
+          Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <_ThemisTensorRTPortableOnnxRuntime Include="@(RuntimeTargetsCopyLocalItems)"
+                                          Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                                     '%(RuntimeIdentifier)' == 'linux-x64' and
+                                                     '%(Filename)%(Extension)' == 'libonnxruntime.so'" />
+      <_ThemisTensorRTPortableProvider Include="@(RuntimeTargetsCopyLocalItems)"
+                                       Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                                  '%(RuntimeIdentifier)' == 'linux-x64' and
+                                                  '%(Filename)%(Extension)' == 'libonnxruntime_providers_tensorrt.so'" />
+      <_ThemisTensorRTPortableCudaProvider Include="@(RuntimeTargetsCopyLocalItems)"
+                                           Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                                      '%(RuntimeIdentifier)' == 'linux-x64' and
+                                                      '%(Filename)%(Extension)' == 'libonnxruntime_providers_cuda.so'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_ThemisTensorRTPortableOnnxRuntime)' != '' and '@(_ThemisTensorRTPortableProvider)' != '' and '@(_ThemisTensorRTPortableCudaProvider)' != ''">
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime' and
+                                               '%(AssetType)' == 'native' and
+                                               '%(RuntimeIdentifier)' == 'linux-x64'" />
+    </ItemGroup>
+  </Target>
 </Project>

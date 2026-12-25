@@ -1,6 +1,6 @@
 # Themis.Inference.WebGpu
 
-> **Preview prototype (`-preview`)**: This package has **not** been validated on WebGPU hardware yet, and licensing validation remains outstanding. Verify WebGPU node placement in ONNX Runtime profiles before relying on it.
+> **Hardware validation note**: This package has **not** been validated on WebGPU hardware yet, and licensing validation remains outstanding. Verify WebGPU node placement in ONNX Runtime profiles before relying on it.
 
 `Themis.Inference.WebGpu` wires the native ONNX Runtime WebGPU plugin (`Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.4.0) into Themis on **Linux x64**. It does not add browser WebGPU support or change CPU-only packages.
 

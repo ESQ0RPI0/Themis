@@ -38,8 +38,9 @@ Patch increments the patch component, minor increments the minor component
 and resets patch, and major increments major and resets minor and patch. A
 major bump from `0.x` advances to `1.0.0`. When several unhandled commits are
 processed together, the highest bump is applied once; a commit may contain at
-most one recognized bump marker. Stable packages use the shared version;
-designated preview packages use that version with a `-preview` suffix.
+most one recognized bump marker. Stable packages use the shared version; when any packages are designated as
+preview, they use that version with a `-preview` suffix (currently all
+published packages are stable).
 Successful `[RELEASE]` processing publishes both package groups and creates a
 matching `v<package-version>` GitHub release/tag. Pull requests run validation
 only and do not update the version or changelog.

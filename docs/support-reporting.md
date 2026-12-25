@@ -14,7 +14,7 @@ Copy this checklist into the
 - **What happened and what was expected:** concise observed-versus-expected
   behavior.
 - **Package ID and exact version:** for example, `Themis`, `Themis.Verdict.Tool`,
-  or a preview provider package and version. State whether NuGet prereleases
+  or an optional provider package and version. State whether NuGet prereleases
   were enabled.
 - **Environment:** target framework, .NET SDK/runtime, operating system,
   architecture/RID, and application host details relevant to the failure.

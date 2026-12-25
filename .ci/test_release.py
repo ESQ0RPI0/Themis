@@ -102,26 +102,26 @@ class ReleasePlanTests(unittest.TestCase):
             PACKAGES,
         )
 
-    def test_openvino_provider_package_is_published_as_preview(self) -> None:
+    def test_openvino_provider_package_is_published(self) -> None:
         self.assertIn(
             (
                 "src/Themis.Inference.OpenVINO/Themis.Inference.OpenVINO.csproj",
                 "Themis.Inference.OpenVINO",
             ),
-            PREVIEW_PACKAGES,
+            PACKAGES,
         )
 
-    def test_migraphx_provider_package_is_published_as_preview(self) -> None:
+    def test_migraphx_provider_package_is_published(self) -> None:
         self.assertIn(
             (
                 "src/Themis.Inference.MIGraphX/Themis.Inference.MIGraphX.csproj",
                 "Themis.Inference.MIGraphX",
             ),
-            PREVIEW_PACKAGES,
+            PACKAGES,
         )
 
-    def test_preview_packages_are_separate_from_stable_packages(self) -> None:
-        expected_preview_packages = {
+    def test_accelerator_packages_are_published_as_stable(self) -> None:
+        promoted_packages = {
             (
                 "src/Themis.Inference.CoreML/Themis.Inference.CoreML.csproj",
                 "Themis.Inference.CoreML",
@@ -151,7 +151,8 @@ class ReleasePlanTests(unittest.TestCase):
                 "Themis.Inference.WebGpu",
             ),
         }
-        self.assertEqual(expected_preview_packages, set(PREVIEW_PACKAGES))
+        self.assertTrue(promoted_packages.issubset(set(PACKAGES)))
+        self.assertEqual((), PREVIEW_PACKAGES)
         self.assertTrue(set(PACKAGES).isdisjoint(PREVIEW_PACKAGES))
 
     def test_project_preview_flags_match_preview_release_list(self) -> None:
@@ -336,6 +337,9 @@ class VersionAndChangelogTests(unittest.TestCase):
             self.assertEqual("1.2.3", _read_package_version(root))
 
     def test_pack_uses_stable_and_preview_versions_for_respective_packages(self) -> None:
+        sample_preview_packages = (
+            ("src/Themis.Sample.Preview/Themis.Sample.Preview.csproj", "Themis.Sample.Preview"),
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "Directory.Build.targets").write_text(
@@ -350,11 +354,12 @@ class VersionAndChangelogTests(unittest.TestCase):
             with (
                 patch("release._repository_root", return_value=root),
                 patch("release._run") as run,
+                patch("release.PREVIEW_PACKAGES", sample_preview_packages),
                 patch.dict("os.environ", {"PACKAGE_VERSION": "1.2.3"}),
             ):
                 pack_command()
 
-            self.assertEqual(len(PACKAGES) + len(PREVIEW_PACKAGES), run.call_count)
+            self.assertEqual(len(PACKAGES) + len(sample_preview_packages), run.call_count)
             self.assertTrue(
                 all(
                     call.args[0][-1] == "-p:Version=1.2.3"
@@ -369,6 +374,9 @@ class VersionAndChangelogTests(unittest.TestCase):
             )
 
     def test_publish_pushes_stable_and_preview_package_files(self) -> None:
+        sample_preview_packages = (
+            ("src/Themis.Sample.Preview/Themis.Sample.Preview.csproj", "Themis.Sample.Preview"),
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "Directory.Build.targets").write_text(
@@ -383,12 +391,13 @@ class VersionAndChangelogTests(unittest.TestCase):
             package_directory.mkdir(parents=True)
             for _, package_id in PACKAGES:
                 (package_directory / f"{package_id}.1.2.3.nupkg").touch()
-            for _, package_id in PREVIEW_PACKAGES:
+            for _, package_id in sample_preview_packages:
                 (package_directory / f"{package_id}.1.2.3-preview.nupkg").touch()
 
             with (
                 patch("release._repository_root", return_value=root),
                 patch("release._run") as run,
+                patch("release.PREVIEW_PACKAGES", sample_preview_packages),
                 patch.dict(
                     "os.environ",
                     {"PACKAGE_VERSION": "1.2.3", "NUGET_API_KEY": "test-key"},
@@ -396,7 +405,7 @@ class VersionAndChangelogTests(unittest.TestCase):
             ):
                 publish_command()
 
-            self.assertEqual(len(PACKAGES) + len(PREVIEW_PACKAGES), run.call_count)
+            self.assertEqual(len(PACKAGES) + len(sample_preview_packages), run.call_count)
             self.assertTrue(
                 all(
                     call.args[0][1] == "nuget"
@@ -410,7 +419,7 @@ class VersionAndChangelogTests(unittest.TestCase):
                 f"{package_id}.1.2.3.nupkg" for _, package_id in PACKAGES
             } | {
                 f"{package_id}.1.2.3-preview.nupkg"
-                for _, package_id in PREVIEW_PACKAGES
+                for _, package_id in sample_preview_packages
             }
             self.assertEqual(expected_packages, published_packages)
 
@@ -427,10 +436,8 @@ class VersionAndChangelogTests(unittest.TestCase):
             )
             package_directory = root / "artifacts" / "packages"
             package_directory.mkdir(parents=True)
-            for _, package_id in PACKAGES:
+            for _, package_id in PACKAGES[:-1]:
                 (package_directory / f"{package_id}.1.2.3.nupkg").touch()
-            for _, package_id in PREVIEW_PACKAGES[:-1]:
-                (package_directory / f"{package_id}.1.2.3-preview.nupkg").touch()
 
             with (
                 patch("release._repository_root", return_value=root),

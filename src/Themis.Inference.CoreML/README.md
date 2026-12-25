@@ -1,6 +1,6 @@
 # Themis.Inference.CoreML
 
-> **Preview prototype (`-preview`)**: CI validates build and packing only. No Apple-hosted consumer, signing/notarization, native Core ML runtime asset, model-shape, or hardware-profile validation has been performed yet.
+> **Hardware validation note**: CI validates build and packing only. No Apple-hosted consumer, signing/notarization, native Core ML runtime asset, model-shape, or hardware-profile validation has been performed yet.
 
 `Themis.Inference.CoreML` selects ONNX Runtime's `CoreMLExecutionProvider` for local typed-decision inference on Apple Silicon (`net10.0`, target assumption: macOS 12+ `osx-arm64`; macOS 13+ for Neural Engine). This package contains managed selection logic only — no Apple frameworks or native Core ML runtime binaries are bundled.
 

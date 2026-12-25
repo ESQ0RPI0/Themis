@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Themis.Core.Interfaces;
 
 namespace Themis.Inference.Extensions;
@@ -19,6 +20,12 @@ internal sealed class CudaInferenceRuntimeInitializer : IInferenceRuntimeInitial
     public Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture is not Architecture.X64)
+        {
+            throw new PlatformNotSupportedException(
+                "The CUDA execution provider currently targets Linux x64.");
+        }
+
         return Task.CompletedTask;
     }
 }

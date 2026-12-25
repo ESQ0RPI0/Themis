@@ -13,7 +13,7 @@ body:
     id: package
     attributes:
       label: Package ID and version
-      placeholder: "e.g., Themis 4.7.2, Themis.Verdict.Tool 4.7.2, Themis.Inference.Cuda 4.7.2-preview"
+      placeholder: "e.g., Themis 4.7.2, Themis.Verdict.Tool 4.7.2, Themis.Inference.Cuda 4.7.2"
     validations:
       required: true
   - type: input

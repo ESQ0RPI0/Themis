@@ -1,6 +1,6 @@
 # Themis.Inference.MIGraphX
 
-> **Preview (`-preview`)**: This package has **not** been validated on AMD GPU hardware yet. A registered provider or successful call alone does not prove nodes ran on the GPU.
+> **Hardware validation note**: This package has **not** been validated on AMD GPU hardware yet. A registered provider or successful call alone does not prove nodes ran on the GPU.
 
 `Themis.Inference.MIGraphX` registers AMD's MIGraphX ONNX Runtime plugin execution provider for Themis ONNX bundles on **Linux x64**. It does **not** ship ROCm, MIGraphX, or native plugin binaries — you supply the path to a compatible plugin library built for ONNX Runtime 1.31.0.
 

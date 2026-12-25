@@ -22,6 +22,7 @@ public sealed class OpenVinoServiceCollectionExtensionsTests
         Assert.AreEqual(
             InferenceExecutionPreference.RequireAccelerator,
             initializer.Configuration.ExecutionPreference);
+        Assert.AreEqual(OpenVINOEp.GetEpName(), initializer.Configuration.RequiredExecutionProviderName);
         Assert.AreEqual(1, policies.Length);
         Assert.AreEqual(OpenVINOEp.GetEpName(), policies[0].ExecutionProviderName);
     }

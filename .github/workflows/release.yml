@@ -135,7 +135,7 @@ jobs:
           --configuration Release
           --artifacts-path ./artifacts
           --filter "TestCategory!=ModelIntegration&TestCategory!=OllamaIntegration&TestCategory!=RlcdGgufIntegration&TestCategory!=OpenVINOIntegration&TestCategory!=MIGraphXIntegration"
-      - name: Run OpenVINO hardware integration tests (non-blocking preview check)
+      - name: Run OpenVINO hardware integration tests (non-blocking hardware check)
         continue-on-error: true
         run: >-
           dotnet test ./tests/Themis.Tests/Themis.Tests.csproj

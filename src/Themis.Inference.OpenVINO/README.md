@@ -1,6 +1,6 @@
 # Themis.Inference.OpenVINO
 
-> **Preview (`-preview`)**: Validate your exact OS, RID, Intel device, driver, and model before relying on accelerator placement. A successful call alone does not prove nodes executed on the GPU/NPU.
+> **Hardware validation note**: Validate your exact OS, RID, Intel device, driver, and model before relying on accelerator placement. A successful call alone does not prove nodes executed on the GPU/NPU.
 
 `Themis.Inference.OpenVINO` adds the Intel OpenVINO ONNX Runtime execution provider (`Intel.ML.OnnxRuntime.EP.OpenVINO`, MIT) for existing Themis ONNX bundles.
 

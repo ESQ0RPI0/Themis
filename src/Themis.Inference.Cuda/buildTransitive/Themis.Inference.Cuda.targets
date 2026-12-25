@@ -19,4 +19,24 @@
                                        '%(AssetType)' == 'native'" />
     </ItemGroup>
   </Target>
+
+  <Target Name="ThemisCudaPreferLinuxGpuRuntimePortable" AfterTargets="ResolvePackageAssets"
+          Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <_ThemisCudaPortableOnnxRuntime Include="@(RuntimeTargetsCopyLocalItems)"
+                                      Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                                 '%(RuntimeIdentifier)' == 'linux-x64' and
+                                                 '%(Filename)%(Extension)' == 'libonnxruntime.so'" />
+      <_ThemisCudaPortableProvider Include="@(RuntimeTargetsCopyLocalItems)"
+                                   Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Gpu.Linux' and
+                                              '%(RuntimeIdentifier)' == 'linux-x64' and
+                                              '%(Filename)%(Extension)' == 'libonnxruntime_providers_cuda.so'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_ThemisCudaPortableOnnxRuntime)' != '' and '@(_ThemisCudaPortableProvider)' != ''">
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime' and
+                                               '%(AssetType)' == 'native' and
+                                               '%(RuntimeIdentifier)' == 'linux-x64'" />
+    </ItemGroup>
+  </Target>
 </Project>

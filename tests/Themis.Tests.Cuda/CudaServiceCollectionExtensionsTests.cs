@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Themis.Core.Interfaces;
 using Themis.Inference.Extensions;
@@ -47,5 +48,20 @@ public sealed class CudaServiceCollectionExtensionsTests
         var initializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
 
         Assert.AreSame(configuration, initializer.Configuration);
+    }
+
+    [TestMethod]
+    public async Task InitializeAsync_WhenNotLinuxX64_ThrowsPlatformNotSupportedException()
+    {
+        if (OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture is Architecture.X64)
+            return;
+
+        var services = new ServiceCollection();
+        services.AddThemisCuda();
+        using var serviceProvider = services.BuildServiceProvider();
+        var initializer = serviceProvider.GetRequiredService<IInferenceRuntimeInitializer>();
+
+        await Assert.ThrowsExactlyAsync<PlatformNotSupportedException>(
+            () => initializer.InitializeAsync(CancellationToken.None));
     }
 }
